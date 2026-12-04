@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')"/>
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{BA770C4B-87EF-5627-9A99-B447F8C5F13A}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>IndependentDemo.Visualization</RootNamespace>
+    <AssemblyName>Demo.Visualization</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <ProjectTypeGuids>{60DC8134-EBA5-43B8-BCC9-BB4BC16C2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System"/>
+    <Reference Include="System.Core"/>
+    <Reference Include="System.Net.Http"/>
+    <Reference Include="System.Xaml"/>
+    <Reference Include="WindowsBase"/>
+    <Reference Include="PresentationCore"/>
+    <Reference Include="PresentationFramework"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Controls\PlotView.cs"/>
+    <Compile Include="ViewModels\OptionViewModel.cs"/>
+    <Compile Include="ViewModels\WaferMapViewModel.cs"/>
+    <ProjectReference Include="..\Demo.Core\Demo.Core.csproj"><Project>{D3B6E4A1-615C-4E59-9F27-49CA19FBD001}</Project><Name>Demo.Core</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Foundation\Demo.Foundation.csproj"><Project>{B8678F26-CCB8-58D6-8F96-0B59E45EA067}</Project><Name>Demo.Foundation</Name></ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+</Project>

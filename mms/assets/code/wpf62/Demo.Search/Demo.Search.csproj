@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')"/>
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{7DADB110-7879-5C93-9234-87A0FD377EB7}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>IndependentDemo.Search</RootNamespace>
+    <AssemblyName>Demo.Search</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <ProjectTypeGuids>{60DC8134-EBA5-43B8-BCC9-BB4BC16C2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System"/>
+    <Reference Include="System.Core"/>
+    <Reference Include="System.Net.Http"/>
+    <Reference Include="System.Xaml"/>
+    <Reference Include="WindowsBase"/>
+    <Reference Include="PresentationCore"/>
+    <Reference Include="PresentationFramework"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Models\StandardData.cs"/>
+    <Compile Include="ViewModels\StandardDataFinderViewModel.cs"/>
+    <Compile Include="Views\StandardDataFinderView.xaml.cs"><DependentUpon>StandardDataFinderView.xaml</DependentUpon></Compile>
+    <Page Include="Views\StandardDataFinderView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <ProjectReference Include="..\Demo.Foundation\Demo.Foundation.csproj"><Project>{B8678F26-CCB8-58D6-8F96-0B59E45EA067}</Project><Name>Demo.Foundation</Name></ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+</Project>

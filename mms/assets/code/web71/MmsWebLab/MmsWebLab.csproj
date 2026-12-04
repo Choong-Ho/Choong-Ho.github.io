@@ -1,0 +1,52 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <DefineSilverlight>true</DefineSilverlight>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenSilver" Version="3.3.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </ApplicationDefinition>
+    <Page Include="MainPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="App.xaml.cs" />
+    <Compile Include="MainPage.xaml.cs" />
+  </ItemGroup>
+
+<ItemGroup><Compile Remove="AnalysisChanged.cs" /><Compile Include="AnalysisChanged.cs" /><Compile Remove="AnalysisItemViewModel.cs" /><Compile Include="AnalysisItemViewModel.cs" /><Compile Remove="AnalysisPanelViewModel.cs" /><Compile Include="AnalysisPanelViewModel.cs" /><Compile Remove="AnalysisWorkspaceViewModel.cs" /><Compile Include="AnalysisWorkspaceViewModel.cs" /><Compile Remove="CachedReportTabControl.cs" /><Compile Include="CachedReportTabControl.cs" /><Compile Remove="ChartPanelView.xaml.cs" /><Compile Include="ChartPanelView.xaml.cs"><DependentUpon>ChartPanelView.xaml</DependentUpon></Compile><Compile Remove="CommonDialogService.cs" /><Compile Include="CommonDialogService.cs" /><Compile Remove="DetailPanelView.xaml.cs" /><Compile Include="DetailPanelView.xaml.cs"><DependentUpon>DetailPanelView.xaml</DependentUpon></Compile><Compile Remove="DetailedMeasureViewModel.cs" /><Compile Include="DetailedMeasureViewModel.cs" /><Compile Remove="GroupingLineChartViewModel.cs" /><Compile Include="GroupingLineChartViewModel.cs" /><Compile Remove="IAnalysisModule.cs" /><Compile Include="IAnalysisModule.cs" /><Compile Remove="LotStandardDataFinderViewModel.cs" /><Compile Include="LotStandardDataFinderViewModel.cs" /><Compile Remove="LotVariablePreviewModel.cs" /><Compile Include="LotVariablePreviewModel.cs" /><Compile Remove="MapOptionsDialogView.xaml.cs" /><Compile Include="MapOptionsDialogView.xaml.cs"><DependentUpon>MapOptionsDialogView.xaml</DependentUpon></Compile><Compile Remove="MapOptionsDialogViewModel.cs" /><Compile Include="MapOptionsDialogViewModel.cs" /><Compile Remove="MeasureDieMapViewModel.cs" /><Compile Include="MeasureDieMapViewModel.cs" /><Compile Remove="MeasureWaferMapViewModel.cs" /><Compile Include="MeasureWaferMapViewModel.cs" /><Compile Remove="OriginalImageViewModel.cs" /><Compile Include="OriginalImageViewModel.cs" /><Compile Remove="OriginalImageWindow.xaml.cs" /><Compile Include="OriginalImageWindow.xaml.cs"><DependentUpon>OriginalImageWindow.xaml</DependentUpon></Compile><Compile Remove="Preview.cs" /><Compile Include="Preview.cs" /><Compile Remove="PreviewDoubleClickConverter.cs" /><Compile Include="PreviewDoubleClickConverter.cs" /><Compile Remove="PreviewMapCache.cs" /><Compile Include="PreviewMapCache.cs" /><Compile Remove="PreviewMetadata.cs" /><Compile Include="PreviewMetadata.cs" /><Compile Remove="PreviewWorkspaceView.xaml.cs" /><Compile Include="PreviewWorkspaceView.xaml.cs"><DependentUpon>PreviewWorkspaceView.xaml</DependentUpon></Compile><Compile Remove="ReportSession.cs" /><Compile Include="ReportSession.cs" /><Compile Remove="ReportView.xaml.cs" /><Compile Include="ReportView.xaml.cs"><DependentUpon>ReportView.xaml</DependentUpon></Compile><Compile Remove="ScopedSelectionLink.cs" /><Compile Include="ScopedSelectionLink.cs" /><Compile Remove="SelectionRequest.cs" /><Compile Include="SelectionRequest.cs" /><Compile Remove="ThumbnailGroupViewModel.cs" /><Compile Include="ThumbnailGroupViewModel.cs" /><Compile Remove="ThumbnailPanelView.xaml.cs" /><Compile Include="ThumbnailPanelView.xaml.cs"><DependentUpon>ThumbnailPanelView.xaml</DependentUpon></Compile><Content Remove="ChartPanelView.xaml" /><None Remove="ChartPanelView.xaml" /><Page Remove="ChartPanelView.xaml" /><Page Include="ChartPanelView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <Content Remove="DetailPanelView.xaml" /><None Remove="DetailPanelView.xaml" /><Page Remove="DetailPanelView.xaml" /><Page Include="DetailPanelView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <Content Remove="LabTheme.xaml" /><None Remove="LabTheme.xaml" /><Page Remove="LabTheme.xaml" /><Page Include="LabTheme.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <Content Remove="MapOptionsDialogView.xaml" /><None Remove="MapOptionsDialogView.xaml" /><Page Remove="MapOptionsDialogView.xaml" /><Page Include="MapOptionsDialogView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <Content Remove="OriginalImageWindow.xaml" /><None Remove="OriginalImageWindow.xaml" /><Page Remove="OriginalImageWindow.xaml" /><Page Include="OriginalImageWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <Content Remove="PreviewWorkspaceView.xaml" /><None Remove="PreviewWorkspaceView.xaml" /><Page Remove="PreviewWorkspaceView.xaml" /><Page Include="PreviewWorkspaceView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <Content Remove="ReportView.xaml" /><None Remove="ReportView.xaml" /><Page Remove="ReportView.xaml" /><Page Include="ReportView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <Content Remove="ThumbnailPanelView.xaml" /><None Remove="ThumbnailPanelView.xaml" /><Page Remove="ThumbnailPanelView.xaml" /><Page Include="ThumbnailPanelView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" /><ProjectReference Include="../Demo.Web.Foundation/Demo.Web.Foundation.csproj" /><ProjectReference Include="../Demo.Web.Controls/Demo.Web.Controls.csproj" /><ProjectReference Include="../Demo.Web.Search/Demo.Web.Search.csproj" /><ProjectReference Include="../Demo.Web.Imaging/Demo.Web.Imaging.csproj" /><ProjectReference Include="../Demo.Web.Visualization/Demo.Web.Visualization.csproj" /><PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" /><PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" /><PackageReference Include="ReactiveUI" Version="20.1.63" /></ItemGroup></Project>

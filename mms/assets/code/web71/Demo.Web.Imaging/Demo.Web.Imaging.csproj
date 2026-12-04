@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <DefineSilverlight>true</DefineSilverlight>
+    <RootNamespace>MmsWebLab</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenSilver" Version="3.3.3" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
+    <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
+    <ProjectReference Include="../Demo.Web.Foundation/Demo.Web.Foundation.csproj" />
+    <ProjectReference Include="../Demo.Web.Controls/Demo.Web.Controls.csproj" />
+    <Compile Include="ThumbnailInputConverter.cs" />
+    <Compile Include="ThumbnailCell.xaml.cs">
+      <DependentUpon>ThumbnailCell.xaml</DependentUpon>
+    </Compile>
+    <Page Include="ThumbnailView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="ThumbnailCell.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Compile Include="SyntheticImage.cs" />
+    <Compile Include="MeasureDataInfo.cs" />
+    <Compile Include="ThumbnailListBox.cs" />
+    <Compile Include="ThumbnailImageStore.cs" />
+    <Compile Include="ThumbnailViewModel.cs" />
+    <Compile Include="ThumbnailView.xaml.cs">
+      <DependentUpon>ThumbnailView.xaml</DependentUpon>
+    </Compile>
+  </ItemGroup>
+</Project>

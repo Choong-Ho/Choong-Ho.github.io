@@ -1,0 +1,27 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
+    x:Class="MmsWebLab.StandardDataFinderView">
+    <Border
+        Background="White"
+        BorderBrush="{StaticResource LabBorder}"
+        BorderThickness="1"
+        Padding="6">
+        <StackPanel>
+            <TextBlock Text="{Binding Field, Mode=OneTime}" FontWeight="Bold"/>
+            <TextBox Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+            <CheckBox
+                Content="전체 선택"
+                IsChecked="{Binding IsAll, Mode=TwoWay}"
+                IsEnabled="{Binding HasItems}" />
+            <ListBox ItemsSource="{Binding StandardDatas}" Height="112">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <CheckBox Content="{Binding Name, Mode=OneWay}" IsChecked="{Binding Checked, Mode=TwoWay}"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+    </Border>
+</UserControl>

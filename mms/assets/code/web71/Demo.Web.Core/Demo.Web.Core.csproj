@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <DefineSilverlight>true</DefineSilverlight>
+    <RootNamespace>MmsWebLab</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MapPosition.cs" />
+    <Compile Include="CduField.cs" />
+    <Compile Include="AnalysisState.cs" />
+    <Compile Include="MapCoordinates.cs" />
+    <Compile Include="TabLifetime.cs" />
+    <Compile Include="TabEntry.cs" />
+    <Compile Include="TabWorkspace.cs" />
+    <Compile Include="ITabSession.cs" />
+    <Compile Include="Measurement.cs" />
+    <Compile Include="ViewCache.cs" />
+    <Compile Include="SyntheticPixel.cs" />
+  </ItemGroup>
+</Project>

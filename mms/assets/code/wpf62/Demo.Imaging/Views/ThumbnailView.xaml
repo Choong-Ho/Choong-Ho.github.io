@@ -1,0 +1,30 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:IndependentDemo.Imaging"
+    x:Class="IndependentDemo.Imaging.ThumbnailView">
+    <Grid Margin="2,2,2,6">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="146"/>
+        </Grid.ColumnDefinitions>
+        <local:ThumbnailListBox x:Name="Images"
+            ItemsSource="{Binding MeasureDataInfos, Mode=OneWay}"
+            SelectItemCommand="{Binding SelectItemCommand, Mode=OneWay}"
+            OpenOriginalCommand="{Binding OpenOriginalCommand, Mode=OneWay}"
+            NavigateCommand="{Binding NavigateCommand, Mode=OneWay}"
+            FocusTarget="{Binding FocusTarget, Mode=OneWay}"/>
+        <Border Grid.Column="1" Background="#EDF0E9" Padding="6">
+            <StackPanel>
+                <TextBlock Text="{Binding JobID, Mode=OneTime, StringFormat=Job {0}}" FontWeight="Bold"/>
+                <TextBlock Text="{Binding LotID, Mode=OneTime, StringFormat=Lot {0}}"/>
+                <TextBlock Text="{Binding Count, Mode=OneWay, StringFormat=Count {0:N0}}"/>
+                <TextBlock Text="{Binding Average, Mode=OneWay, StringFormat=Avg {0:F3}}"/>
+                <TextBlock Text="{Binding Max, Mode=OneWay, StringFormat=Max {0:F3}}"/>
+                <TextBlock Text="{Binding Min, Mode=OneWay, StringFormat=Min {0:F3}}"/>
+                <TextBlock Text="{Binding Range, Mode=OneWay, StringFormat=Range {0:F3}}"/>
+                <TextBlock Text="{Binding ThreeSigma, Mode=OneWay, StringFormat=3σ {0:F3}}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

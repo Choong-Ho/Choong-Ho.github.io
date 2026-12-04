@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <DefineSilverlight>true</DefineSilverlight>
+    <RootNamespace>MmsWebLab</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenSilver" Version="3.3.3" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
+    <PackageReference Include="ReactiveUI" Version="20.1.63" />
+    <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
+    <Compile Include="ICurrent.cs" />
+    <Compile Include="LifetimeViewModel.cs" />
+    <Compile Include="DisposableCollection.cs" />
+    <Compile Include="IViewType.cs" />
+    <Compile Include="IParent.cs" />
+    <Compile Include="ViewCommand.cs" />
+    <Compile Include="DialogBaseViewModel.cs" />
+    <Compile Include="BaseItemViewModel.cs" />
+    <Compile Include="NotifyPropertyChanged.cs" />
+    <Compile Include="BaseViewModel.cs" />
+    <Compile Include="TabItemContentViewModel.cs" />
+  </ItemGroup>
+</Project>

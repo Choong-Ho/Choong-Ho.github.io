@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')"/>
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{D3B6E4A1-615C-4E59-9F27-49CA19FBD002}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>IndependentDemo.Desktop</RootNamespace>
+    <AssemblyName>Demo.Desktop</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <ProjectTypeGuids>{60DC8134-EBA5-43B8-BCC9-BB4BC16C2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System"/>
+    <Reference Include="System.Core"/>
+    <Reference Include="System.Net.Http"/>
+    <Reference Include="System.Xaml"/>
+    <Reference Include="WindowsBase"/>
+    <Reference Include="PresentationCore"/>
+    <Reference Include="PresentationFramework"/>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.3"/>
+    <PackageReference Include="ReactiveUI" Version="9.15.1"/>
+    <PackageReference Include="System.Reactive" Version="4.1.5"/>
+    <Compile Include="App.xaml.cs"><DependentUpon>App.xaml</DependentUpon></Compile>
+    <Compile Include="ChartPanelView.xaml.cs"><DependentUpon>ChartPanelView.xaml</DependentUpon></Compile>
+    <Compile Include="Controls\ReportTabControl.cs"/>
+    <Compile Include="DetailPanelView.xaml.cs"><DependentUpon>DetailPanelView.xaml</DependentUpon></Compile>
+    <Compile Include="IOriginalImageWindowService.cs"/>
+    <Compile Include="MainWindow.xaml.cs"><DependentUpon>MainWindow.xaml</DependentUpon></Compile>
+    <Compile Include="MapOptionsDialogView.xaml.cs"><DependentUpon>MapOptionsDialogView.xaml</DependentUpon></Compile>
+    <Compile Include="MapOptionsDialogViewModel.cs"/>
+    <Compile Include="MapPanelView.xaml.cs"><DependentUpon>MapPanelView.xaml</DependentUpon></Compile>
+    <Compile Include="Models\PreviewMetadata.cs"/>
+    <Compile Include="OriginalImageWindowService.cs"/>
+    <Compile Include="OriginalWindow.xaml.cs"><DependentUpon>OriginalWindow.xaml</DependentUpon></Compile>
+    <Compile Include="PreviewWorkspaceView.xaml.cs"><DependentUpon>PreviewWorkspaceView.xaml</DependentUpon></Compile>
+    <Compile Include="ReportSession.cs"/>
+    <Compile Include="ReportView.xaml.cs"><DependentUpon>ReportView.xaml</DependentUpon></Compile>
+    <Compile Include="ThumbnailPanelView.xaml.cs"><DependentUpon>ThumbnailPanelView.xaml</DependentUpon></Compile>
+    <Compile Include="ViewModels\AnalysisChanged.cs"/>
+    <Compile Include="ViewModels\AnalysisItemViewModel.cs"/>
+    <Compile Include="ViewModels\AnalysisPanelViewModel.cs"/>
+    <Compile Include="ViewModels\AnalysisWorkspaceViewModel.cs"/>
+    <Compile Include="ViewModels\DetailedMeasureViewModel.cs"/>
+    <Compile Include="ViewModels\GroupingLineChartViewModel.cs"/>
+    <Compile Include="ViewModels\IAnalysisModule.cs"/>
+    <Compile Include="ViewModels\LotStandardDataFinderViewModel.cs"/>
+    <Compile Include="ViewModels\LotVariablePreviewModel.cs"/>
+    <Compile Include="ViewModels\MeasureDieMapViewModel.cs"/>
+    <Compile Include="ViewModels\MeasureWaferMapViewModel.cs"/>
+    <Compile Include="ViewModels\OriginalImagePopupViewModel.cs"/>
+    <Compile Include="ViewModels\Preview.cs"/>
+    <Compile Include="ViewModels\ScopedSelectionLink.cs"/>
+    <Compile Include="ViewModels\SelectionRequest.cs"/>
+    <Compile Include="ViewModels\ThumbnailGroupViewModel.cs"/>
+    <ApplicationDefinition Include="App.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></ApplicationDefinition>
+    <Page Include="ChartPanelView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="DetailPanelView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="MainWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="MapOptionsDialogView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="MapPanelView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="OriginalWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="PreviewWorkspaceView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="ReportView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="ThumbnailPanelView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <ProjectReference Include="..\Demo.Core\Demo.Core.csproj"><Project>{D3B6E4A1-615C-4E59-9F27-49CA19FBD001}</Project><Name>Demo.Core</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Foundation\Demo.Foundation.csproj"><Project>{B8678F26-CCB8-58D6-8F96-0B59E45EA067}</Project><Name>Demo.Foundation</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Controls\Demo.Controls.csproj"><Project>{A38CD2C6-3DBA-5FFA-BCB6-51E3E2E02C8C}</Project><Name>Demo.Controls</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Imaging\Demo.Imaging.csproj"><Project>{4BABCAE8-C277-5C09-BA01-86840AA58E45}</Project><Name>Demo.Imaging</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Visualization\Demo.Visualization.csproj"><Project>{BA770C4B-87EF-5627-9A99-B447F8C5F13A}</Project><Name>Demo.Visualization</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Search\Demo.Search.csproj"><Project>{7DADB110-7879-5C93-9234-87A0FD377EB7}</Project><Name>Demo.Search</Name></ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+</Project>

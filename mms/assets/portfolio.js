@@ -1,0 +1,210 @@
+'use strict';
+(() => {
+  const byId = id => document.getElementById(id);
+  const host = byId('wasm-host');
+  let frame = null;
+  let activeCard = null;
+  let codeEditor = null;
+  let codeAbort = null;
+  let codeGeneration = 0;
+  let editorLibrary = null;
+  let architecture = null;
+  let returnFocus = null;
+  let selectedSource = null;
+  let editorTextArea = null;
+  let architectureRequest = null;
+  let inspectionGeneration = 0;
+  let webIndexLoaded = false;
+  let webIndexLoading = false;
+  const inspector = byId('architectureInspector');
+
+  function loadEditorLibrary() {
+    if (!editorLibrary) {
+      editorLibrary = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = './assets/codemirror.js';
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); editorLibrary = null; reject(new Error('코드 편집기를 불러오지 못했습니다.')); };
+        document.head.append(script);
+      });
+    }
+    return editorLibrary;
+  }
+
+  function releaseEditor() {
+    ++codeGeneration;
+    codeAbort?.abort();
+    codeAbort = null;
+    if (codeEditor) {
+      codeEditor.setValue('');
+      codeEditor.clearHistory();
+      codeEditor.toTextArea();
+      codeEditor = null;
+      editorTextArea?.remove();
+      editorTextArea = null;
+    }
+    selectedSource = null;
+    activeCard = null;
+    byId('inspectEditor').replaceChildren();
+  }
+
+  async function showCode(container, path, mode, line = null) {
+    releaseEditor();
+    const generation = codeGeneration;
+    const controller = new AbortController();
+    codeAbort = controller;
+    container.textContent = '코드 불러오는 중…';
+    try {
+      const [, response] = await Promise.all([loadEditorLibrary(), fetch(path, {signal:controller.signal})]);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const source = await response.text();
+      if (generation !== codeGeneration) return;
+      container.replaceChildren();
+      editorTextArea = document.createElement('textarea');
+      editorTextArea.value = source;
+      container.append(editorTextArea);
+      codeEditor = CodeMirror.fromTextArea(editorTextArea, {mode, readOnly:true, lineNumbers:true, tabSize:4, indentUnit:4, foldGutter:true, gutters:['CodeMirror-linenumbers','CodeMirror-foldgutter'], viewportMargin:12, undoDepth:0});
+      codeEditor.setSize('100%', Math.min(520, Math.max(220, codeEditor.lineCount()*23+16)));
+      selectedSource = path;
+      if (line !== null) {
+        codeEditor.addLineClass(line-1,'background','inspect-line');
+        codeEditor.scrollIntoView({line:line-1,ch:0},55);
+      }
+      requestAnimationFrame(() => codeEditor?.refresh());
+    } catch (error) {
+      if (generation === codeGeneration && error.name !== 'AbortError') container.textContent = `코드 로딩 실패: ${error.message}`;
+    }
+  }
+
+  function startLab() {
+    if (frame) return;
+    if (!['https:','http:'].includes(location.protocol)) {
+      host.innerHTML='<p class="wasm-notice">WebAssembly 및 외부 소스는 HTTP/HTTPS로 제공되어야 합니다. 이 HTML은 배포용 폴더의 index.html이며 단독 파일 실행은 지원하지 않습니다.</p>';
+      byId('wasm-state').textContent='HTTP/HTTPS 필요';
+      return;
+    }
+    frame=document.createElement('iframe');
+    frame.title='실제 C#·XAML 계측 분석 클라이언트';
+    frame.src='./wasm/';
+    const currentFrame = frame;
+    frame.addEventListener('load', () => { if(frame === currentFrame) byId('wasm-state').textContent='실행 화면 로드'; }, {once:true});
+    host.replaceChildren(frame);
+    byId('wasm-state').textContent='런타임 로딩 중';
+  }
+
+  function stopLab() {
+    if (frame) {
+      const oldFrame = frame;
+      frame = null;
+      oldFrame.remove();
+    }
+    host.replaceChildren();
+    const p=document.createElement('p');p.className='wasm-notice';p.textContent='시연 세션이 종료되었습니다. 다시 시작 버튼을 눌러 실행할 수 있습니다.';host.append(p);
+    byId('wasm-state').textContent='세션 종료';
+  }
+
+  function navigate(request) {
+    const id = ['preview','lab'].includes(request) ? 'lab-page' : document.querySelector(`[data-page="${CSS.escape(request)}"]`) ? request : 'contribution';
+    ++inspectionGeneration;
+    releaseEditor();
+    for (const card of document.querySelectorAll('.code-file[open]')) card.open=false;
+    if (inspector.open) closeInspector(false);
+    if (id !== 'lab-page') stopLab();
+    for (const page of document.querySelectorAll('[data-page]')) page.hidden = page.dataset.page !== id;
+    for (const link of document.querySelectorAll('[data-nav]')) link.setAttribute('aria-current',link.dataset.nav===id?'page':'false');
+    const group=document.querySelector('.side-nav [aria-current="page"]')?.closest('.nav-group');
+    for (const other of document.querySelectorAll('.nav-group')) other.open=other===group;
+    if (location.hash !== '#'+id) history.replaceState(null,'','#'+id);
+    window.scrollTo(0,0);
+    if (id==='lab-page') startLab();
+  }
+
+  async function inspect(element) {
+    const generation = ++inspectionGeneration;
+    returnFocus=element;
+    if (!architecture) {
+      if (!architectureRequest) {
+        architectureRequest = fetch('./assets/architecture.json').then(response => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        }).finally(() => { architectureRequest = null; });
+      }
+      try { architecture = await architectureRequest; }
+      catch(error){console.error('Architecture source:',error);return;}
+    }
+    if (generation !== inspectionGeneration) return;
+    const info=architecture[element.dataset.inspect];
+    if (!info) return;
+    for(const card of document.querySelectorAll('.code-file[open]')) card.open=false;
+    releaseEditor();
+    byId('inspectType').textContent=info.type;
+    byId('inspectTitle').textContent=info.title;
+    byId('inspectSourceLabel').textContent='Windows WPF 62 · C#/XAML 독립 소스';
+    byId('inspectDesc').textContent=info.desc;
+    byId('inspectRefs').replaceChildren();
+    for(const id of ['inspectCodeTools','inspectEditor','inspectSourceLabel']) byId(id).hidden=!info.refs.length;
+    byId('inspectEmpty').hidden=!!info.refs.length;
+    if(!inspector.open) inspector.showModal();
+    const buttons=info.refs.map(ref=>{
+      const b=document.createElement('button');b.type='button';b.textContent=ref.file+' · L'+ref.line;
+      const small=document.createElement('small');small.textContent=ref.anchor;b.append(small);
+      b.onclick=()=>{for(const other of byId('inspectRefs').querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===b));byId('inspectLocation').textContent=ref.file+' · L'+ref.line;showCode(byId('inspectEditor'),'./assets/code/wpf62/'+ref.file,/\.(xaml|csproj)$/.test(ref.file)?'application/xml':'text/x-csharp',ref.line);};
+      byId('inspectRefs').append(b);return b;
+    });
+    buttons[0]?.click();byId('inspectClose').focus();
+  }
+
+  async function copy() {
+    if(!codeEditor) return;
+    const value=codeEditor.getValue();
+    try{await navigator.clipboard.writeText(value);}catch{const a=document.createElement('textarea');a.value=value;(inspector.open?inspector:document.body).append(a);a.select();document.execCommand('copy');a.remove();}
+  }
+
+  function editorAction(action,button) {
+    if(!codeEditor) return;
+    if(action==='wrap'){codeEditor.setOption('lineWrapping',!codeEditor.getOption('lineWrapping'));button.setAttribute('aria-pressed',String(codeEditor.getOption('lineWrapping')));}
+    else if(action==='fold')codeEditor.execCommand('foldAll');
+    else if(action==='unfold')codeEditor.execCommand('unfoldAll');
+    else if(action==='copy')copy();
+  }
+
+  document.addEventListener('toggle', async event=>{
+    const card=event.target;
+    if(card.matches('.code-file')){
+      if(!card.open){if(activeCard===card)releaseEditor();return;}
+      for(const other of document.querySelectorAll('.code-file[open]'))if(other!==card)other.open=false;
+      const target=card.querySelector('.editor-host');
+      const pending=showCode(target,target.dataset.source,target.dataset.mode);activeCard=card;await pending;
+    }
+    if(card.id==='web-source-list'&&card.open&&!webIndexLoaded&&!webIndexLoading){
+      webIndexLoading=true;
+      try{const res=await fetch('./assets/web-sources.json');if(!res.ok)throw new Error(`HTTP ${res.status}`);const files=await res.json();const frag=document.createDocumentFragment();for(const file of files){const d=document.createElement('details');d.className='code-file';const s=document.createElement('summary');s.textContent=file;const h=document.createElement('div');h.className='editor-host';h.dataset.source='./assets/code/web71/'+file;h.dataset.mode=/\.(xaml|csproj)$/.test(file)?'application/xml':'text/x-csharp';const tools=document.createElement('div');tools.className='code-tools';for(const [action,label] of [['copy','복사'],['wrap','줄 바꿈'],['fold','모두 접기'],['unfold','모두 펼치기']]){const b=document.createElement('button');b.dataset.editorAction=action;b.textContent=label;tools.append(b);}d.append(s,tools,h);frag.append(d);}byId('web-code-files').replaceChildren(frag);webIndexLoaded=true;}catch(e){byId('web-code-files').textContent=e.message;}finally{webIndexLoading=false;}
+    }
+  },true);
+
+  document.addEventListener('click',event=>{
+    const link=event.target.closest('[data-nav]');if(link){event.preventDefault();navigate(link.dataset.nav);return;}
+    const node=event.target.closest('[data-inspect]');if(node){inspect(node);return;}
+    const action=event.target.closest('[data-editor-action]');if(action){editorAction(action.dataset.editorAction,action);return;}
+    const h=event.target.closest('[data-hierarchy]');if(h){for(const other of document.querySelectorAll('[data-hierarchy]'))other.setAttribute('aria-pressed',String(other===h));for(const figure of document.querySelectorAll('.hierarchy-switch .typed-figure'))figure.hidden=figure.dataset.graph!==h.dataset.hierarchy;}
+  });
+  document.addEventListener('keydown',event=>{const node=event.target.closest('[data-inspect]');if(node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();inspect(node);}});
+  for(const group of document.querySelectorAll('.nav-group'))group.querySelector('summary').addEventListener('click',()=>{if(!group.open)for(const other of document.querySelectorAll('.nav-group'))if(other!==group)other.open=false;});
+  for(const el of document.querySelectorAll('.graph-edge,.edge-caption')){const toggle=active=>{for(const m of document.querySelectorAll(`[data-inspect="${el.dataset.inspect}"]`))m.classList.toggle('relation-highlight',active);};el.addEventListener('mouseenter',()=>toggle(true));el.addEventListener('mouseleave',()=>toggle(false));el.addEventListener('focus',()=>toggle(true));el.addEventListener('blur',()=>toggle(false));}
+  function closeInspector(restoreFocus = true) {
+    ++inspectionGeneration;
+    releaseEditor();
+    const focus = returnFocus;
+    returnFocus = null;
+    if (inspector.open) inspector.close();
+    if (restoreFocus) focus?.focus();
+  }
+  byId('inspectClose').onclick=()=>closeInspector();
+  inspector.addEventListener('cancel',event=>{event.preventDefault();closeInspector();});
+  for(const [id,action] of [['inspectWrap','wrap'],['inspectFold','fold'],['inspectUnfold','unfold'],['inspectCopy','copy']])byId(id).onclick=()=>editorAction(action,byId(id));
+  byId('wasm-restart').onclick=()=>{stopLab();startLab();};
+  byId('wasm-stop').onclick=stopLab;
+  window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));
+  window.addEventListener('pagehide',()=>{stopLab();releaseEditor();});
+  navigate(location.hash.slice(1)||'contribution');
+})();

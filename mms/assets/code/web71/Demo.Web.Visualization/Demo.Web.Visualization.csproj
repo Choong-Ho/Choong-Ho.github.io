@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <DefineSilverlight>true</DefineSilverlight>
+    <RootNamespace>MmsWebLab</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenSilver" Version="3.3.3" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
+    <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
+    <ProjectReference Include="../Demo.Web.Foundation/Demo.Web.Foundation.csproj" />
+    <Compile Include="DistributionPlot.cs" />
+    <Compile Include="MapView.xaml.cs">
+      <DependentUpon>MapView.xaml</DependentUpon>
+    </Compile>
+    <Page Include="MapView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Compile Include="WaferMapViewModel.cs" />
+    <Compile Include="MapSample.cs" />
+    <Compile Include="OptionViewModel.cs" />
+    <Compile Include="MapRegionSample.cs" />
+  </ItemGroup>
+</Project>

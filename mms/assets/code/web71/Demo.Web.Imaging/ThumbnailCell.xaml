@@ -1,0 +1,59 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
+    x:Class="MmsWebLab.ThumbnailCell"
+    Width="116"
+    Height="156"
+    x:Name="CellRoot">
+    <Border
+        Padding="3"
+        Margin="2"
+        BorderThickness="1"
+        BorderBrush="{StaticResource LabBorder}"
+        Background="White">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="90"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="{Binding ImageName, Mode=OneWay}" FontWeight="Bold"/>
+            <Image
+                x:Name="Picture"
+                Grid.Row="1"
+                Width="90"
+                Height="90"
+                Stretch="Uniform">
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="MouseLeftButtonDown">
+                        <i:InvokeCommandAction
+                            Command="{Binding FocusListCommand, ElementName=CellRoot, Mode=OneTime}"
+                            PassEventArgsToCommand="True" />
+                        <i:InvokeCommandAction
+                            Command="{Binding Owner.ImageInputCommand, Mode=OneWay}"
+                            EventArgsConverter="{StaticResource ThumbnailInput}"
+                            EventArgsConverterParameter="{Binding Mode=OneWay}" />
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+            </Image>
+            <Grid Grid.Row="2" Margin="0,4,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <CheckBox
+                    IsChecked="{Binding IsDataSelected, Mode=OneWay}"
+                    Content="선택"
+                    IsHitTestVisible="False" />
+                <Button
+                    Grid.Column="1"
+                    Content="원본"
+                    Command="{Binding Owner.OpenOriginalCommand}"
+                    CommandParameter="{Binding}"
+                    FontSize="10"
+                    Margin="4,0,0,0" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

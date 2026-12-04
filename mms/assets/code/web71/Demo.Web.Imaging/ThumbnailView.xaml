@@ -1,0 +1,85 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:MmsWebLab"
+    xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
+    xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
+    x:Class="MmsWebLab.ThumbnailView"
+    x:Name="ThumbnailRoot">
+    <Grid Margin="3" Height="224">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="144"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="30"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal">
+            <TextBlock
+                Text="{Binding JobID, StringFormat=Job {0}}"
+                FontWeight="Bold"
+                Margin="4" />
+            <controls:PathRepeatButton
+                Style="{StaticResource NavigationStyle}"
+                Data="{StaticResource NavigateFirst}"
+                Margin="4,0"
+                Command="{Binding NavigateViewCommand, ElementName=ThumbnailRoot}"
+                CommandParameter="first" AutomationProperties.Name="처음 썸네일" />
+            <controls:PathRepeatButton
+                Style="{StaticResource NavigationStyle}"
+                Data="{StaticResource NavigatePrevious}"
+                Margin="2,0"
+                Command="{Binding NavigateViewCommand, ElementName=ThumbnailRoot}"
+                CommandParameter="prev" AutomationProperties.Name="이전 썸네일" />
+            <controls:PathRepeatButton
+                Style="{StaticResource NavigationStyle}"
+                Data="{StaticResource NavigateNext}"
+                Margin="2,0"
+                Command="{Binding NavigateViewCommand, ElementName=ThumbnailRoot}"
+                CommandParameter="next" AutomationProperties.Name="다음 썸네일" />
+            <controls:PathRepeatButton
+                Style="{StaticResource NavigationStyle}"
+                Data="{StaticResource NavigateLast}"
+                Margin="4,0"
+                Command="{Binding NavigateViewCommand, ElementName=ThumbnailRoot}"
+                CommandParameter="last" AutomationProperties.Name="마지막 썸네일" />
+        </StackPanel>
+        <local:ThumbnailListBox
+            x:Name="Images"
+            Grid.Row="1"
+            ItemsSource="{Binding MeasureDataInfos}"
+            FocusTarget="{Binding FocusTarget}"
+            NavigateCommand="{Binding NavigateCommand}"
+            VirtualizingStackPanel.VirtualizationMode="Recycling"
+            ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+            ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <local:ThumbnailCell Item="{Binding}"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </local:ThumbnailListBox>
+        <Border
+            Grid.Column="1"
+            Grid.RowSpan="2"
+            Background="{StaticResource LabPanel}"
+            Padding="6">
+            <StackPanel>
+                <TextBlock Text="{Binding JobID, StringFormat=Job {0}}" FontWeight="Bold"/>
+                <TextBlock Text="{Binding LotID, StringFormat=Lot {0}}"/>
+                <TextBlock Text="{Binding Count, StringFormat=Count {0:N0}}"/>
+                <TextBlock Text="{Binding Average, StringFormat=Avg {0:F3}}"/>
+                <TextBlock Text="{Binding Min, StringFormat=Min {0:F3}}"/>
+                <TextBlock Text="{Binding Max, StringFormat=Max {0:F3}}"/>
+                <TextBlock Text="{Binding Range, StringFormat=Range {0:F3}}"/>
+                <TextBlock Text="{Binding ThreeSigma, StringFormat=3σ {0:F3}}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

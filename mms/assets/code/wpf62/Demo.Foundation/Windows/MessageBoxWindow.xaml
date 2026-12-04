@@ -1,0 +1,23 @@
+<local:CWindow
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:IndependentDemo.Foundation"
+    x:Class="IndependentDemo.Foundation.MessageBoxWindow"
+    x:Name="Root" Title="Confirm">
+    <local:CWindow.CommandBindings>
+        <CommandBinding Command="{x:Static local:MessageBoxWindow.YesCommand}" Executed="ChooseYes"/>
+        <CommandBinding Command="{x:Static local:MessageBoxWindow.NoCommand}" Executed="ChooseNo"/>
+    </local:CWindow.CommandBindings>
+    <DockPanel Margin="20" MaxWidth="420">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Yes" MinWidth="80" Margin="5"
+                    IsDefault="{Binding IsYesDefault, Mode=OneTime, ElementName=Root}"
+                    Command="{x:Static local:MessageBoxWindow.YesCommand}" CommandTarget="{Binding ElementName=Root, Mode=OneTime}"/>
+            <Button Content="No" MinWidth="80" Margin="5" IsCancel="True"
+                    IsDefault="{Binding IsNoDefault, Mode=OneTime, ElementName=Root}"
+                    Command="{x:Static local:MessageBoxWindow.NoCommand}" CommandTarget="{Binding ElementName=Root, Mode=OneTime}"/>
+        </StackPanel>
+        <TextBlock Text="{Binding Message, Mode=OneTime, ElementName=Root}" TextWrapping="Wrap"/>
+    </DockPanel>
+</local:CWindow>

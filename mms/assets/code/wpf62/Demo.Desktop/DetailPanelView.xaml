@@ -1,0 +1,25 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:IndependentDemo.Controls;assembly=Demo.Controls"
+    xmlns:local="clr-namespace:IndependentDemo.Desktop"
+    x:Class="IndependentDemo.Desktop.DetailPanelView">
+    <DockPanel>
+        <TextBlock Text="{Binding SummaryText, Mode=OneWay}" DockPanel.Dock="Top" TextWrapping="Wrap"/>
+        <controls:CommandDataGrid x:Name="Grid" SelectionCommand="{Binding SelectionChangedCommand, Mode=OneWay}" ItemsSource="{Binding Rows, Mode=OneTime}" AutoGenerateColumns="False" IsReadOnly="True"
+                  SelectionMode="Extended" SelectionUnit="FullRow"
+                  EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling">
+            <DataGrid.InputBindings>
+                <KeyBinding Key="A" Modifiers="Control" Command="{Binding SelectAllCommand, Mode=OneTime}"/>
+                <KeyBinding Key="Escape" Command="{Binding ClearCommand, Mode=OneTime}"/>
+            </DataGrid.InputBindings>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID" Binding="{Binding Id, Mode=OneTime}"/>
+                <DataGridTextColumn Header="Lot" Binding="{Binding Lot, Mode=OneTime}"/>
+                <DataGridTextColumn Header="Die" Binding="{Binding Die, Mode=OneTime}"/>
+                <DataGridTextColumn Header="CD" Binding="{Binding CD, Mode=OneTime, StringFormat=F3}"/>
+            </DataGrid.Columns>
+        </controls:CommandDataGrid>
+    </DockPanel>
+</UserControl>

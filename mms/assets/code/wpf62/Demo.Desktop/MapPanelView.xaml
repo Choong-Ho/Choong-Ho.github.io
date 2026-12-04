@@ -1,0 +1,12 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:visualization="clr-namespace:IndependentDemo.Visualization;assembly=Demo.Visualization"
+    xmlns:local="clr-namespace:IndependentDemo.Desktop"
+    x:Class="IndependentDemo.Desktop.MapPanelView">
+    <visualization:PlotView x:Name="Plot" IsDie="True"
+        SelectionCommand="{Binding SelectCommand, Mode=OneWay}"
+        MoveMode="{Binding DataContext.MoveMode, RelativeSource={RelativeSource AncestorType={x:Type local:ReportView}}, Mode=OneWay}"
+        ShowDefects="{Binding DataContext.ShowDefects, RelativeSource={RelativeSource AncestorType={x:Type local:ReportView}}, Mode=OneWay}"
+        ViewportRevision="{Binding DataContext.ViewportRevision, RelativeSource={RelativeSource AncestorType={x:Type local:ReportView}}, Mode=OneWay}"/>
+</UserControl>

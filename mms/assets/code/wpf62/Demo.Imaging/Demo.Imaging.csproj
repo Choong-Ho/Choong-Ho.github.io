@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')"/>
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{4BABCAE8-C277-5C09-BA01-86840AA58E45}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>IndependentDemo.Imaging</RootNamespace>
+    <AssemblyName>Demo.Imaging</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <ProjectTypeGuids>{60DC8134-EBA5-43B8-BCC9-BB4BC16C2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System"/>
+    <Reference Include="System.Core"/>
+    <Reference Include="System.Net.Http"/>
+    <Reference Include="System.Xaml"/>
+    <Reference Include="WindowsBase"/>
+    <Reference Include="PresentationCore"/>
+    <Reference Include="PresentationFramework"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Controls\ThumbnailListBox.cs"/>
+    <Compile Include="Models\MeasureDataInfo.cs"/>
+    <Compile Include="Services\Placeholder.cs"/>
+    <Compile Include="Services\ThumbnailImageStore.cs"/>
+    <Compile Include="ViewModels\ThumbnailViewModel.cs"/>
+    <Compile Include="Views\ThumbnailView.xaml.cs"><DependentUpon>ThumbnailView.xaml</DependentUpon></Compile>
+    <Page Include="ThumbnailStyles.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\ThumbnailView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <ProjectReference Include="..\Demo.Core\Demo.Core.csproj"><Project>{D3B6E4A1-615C-4E59-9F27-49CA19FBD001}</Project><Name>Demo.Core</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Foundation\Demo.Foundation.csproj"><Project>{B8678F26-CCB8-58D6-8F96-0B59E45EA067}</Project><Name>Demo.Foundation</Name></ProjectReference>
+    <ProjectReference Include="..\Demo.Controls\Demo.Controls.csproj"><Project>{A38CD2C6-3DBA-5FFA-BCB6-51E3E2E02C8C}</Project><Name>Demo.Controls</Name></ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+</Project>

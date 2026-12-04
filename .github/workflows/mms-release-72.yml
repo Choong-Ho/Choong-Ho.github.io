@@ -97,8 +97,11 @@ jobs:
                   assert page.locator('.mms-site-footer').count()==1
                   assert page.locator('.mms-site-footer a[href="../#mirero-mms"]').count()==1
                   mark('bilingual main navigation and detailed portfolio footer')
-                  page.locator('.side-nav details[data-group="lab"] > summary').click()
-                  page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True).first.click()
+                  nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
+                  if nav.count()==0:
+                      page.locator('.side-nav details[data-group="lab"] > summary').click()
+                      nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
+                  nav.first.click()
                   frame=page.frame_locator('#wasm-host iframe')
                   def exact(label):
                       return frame.get_by_text(label,exact=True).filter(visible=True)

@@ -20,6 +20,7 @@ with sync_playwright() as p:
         wait('MMS | C# · XAML Web Technical Lab')
         wait(r'검색 720 / 생성',True)
         print('BOOT_SECONDS',time.monotonic()-start,flush=True)
+        wait(r'보간 [1-9][0-9,]* / 색상 [1-9][0-9,]*',True)
         page.screenshot(path=str(D/'preview.png'))
         click('Report 열기 / 재사용')
         wait(r'전체 640 / 선택 0 / 제외 0',True)
@@ -31,7 +32,9 @@ with sync_playwright() as p:
         # 기존 640건 선택 상태를 보존하며 별도 대형 탭을 지연 등록한다.
         click('전체 선택')
         wait(r'전체 640 / 선택 640 / 제외 0',True)
-        click('10000')
+        combo=loc('10000').bounding_box()
+        assert combo, 'size selector not visible'
+        page.mouse.click(combo['x']+combo['width']/2,combo['y']+combo['height']/2)
         click('100000')
         click('Report 추가')
         wait('Report-1')

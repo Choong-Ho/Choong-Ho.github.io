@@ -37,6 +37,8 @@ jobs:
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   build:
+    permissions:
+      contents: write
     needs: index
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -52,7 +54,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Validate Python test syntax before expensive build
-        run: python -m py_compile mms-quality-72/acceptance.py mms-quality-72/prepare.py mms-quality-72/stage.py
+        run: python -m py_compile mms-quality-72/acceptance.py mms-quality-72/extra_acceptance.py mms-quality-72/prepare.py mms-quality-72/stage.py
       - name: Restore exact r6 package and apply candidate source overlay
         shell: bash
         run: |
@@ -87,6 +89,27 @@ jobs:
           python -m http.server 8766 --bind 127.0.0.1 --directory quality_site >diagnostics/static-server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:8766/mms/ >/dev/null && break; sleep 1; done
           timeout -k 5 240 python -u "$GITHUB_WORKSPACE/mms-quality-72/acceptance.py"
+          timeout -k 5 240 python -u "$GITHUB_WORKSPACE/mms-quality-72/extra_acceptance.py"
+      - name: Prepare exact release commit on isolated branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          BASE=74f4dd51b35e6b9f1039c3efba1215acacf7741e
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git worktree add --detach /tmp/mms-pages "$BASE"
+          cd /tmp/mms-pages
+          python "$GITHUB_WORKSPACE/mms-quality-72/patch_index.py"
+          cmp index.html /tmp/mms/quality_site/index.html
+          rm -rf mms
+          cp -a /tmp/mms/quality_site/mms mms
+          touch .nojekyll
+          git add -- index.html mms .nojekyll
+          git diff --cached --name-only | python -c "import sys; p=sys.stdin.read().splitlines(); assert p and all(x in ('index.html','.nojekyll') or x.startswith('mms/') for x in p); print('RELEASE_SCOPED_FILES',len(p))"
+          git diff --cached --check -- index.html
+          git -c user.name='MMS release verification' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish verified MMS 72 integrated OpenSilver portfolio'
+          git rev-parse HEAD | tee /tmp/mms/diagnostics/release-commit.txt
+          git push origin HEAD:refs/heads/mms-pages-candidate-72
       - name: Preserve actual candidate and diagnostics (no deployment)
         if: always()
         uses: actions/upload-artifact@v4

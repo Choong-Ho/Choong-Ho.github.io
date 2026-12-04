@@ -17,7 +17,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: mms68-published-candidate
-          run-id: 47255051966
+          run-id: 47256199970
           github-token: ${{ github.token }}
           path: /tmp/mms
       - run: pip install playwright Pillow && python -m playwright install --with-deps chromium
@@ -26,33 +26,46 @@ jobs:
           cd /tmp/mms
           mkdir -p diagnostics
           python server.py 8765 > diagnostics/server.log 2>&1 &
-          timeout -k 5 150 python -u - <<'PY'
+          timeout -k 5 240 python -u - <<'PY'
           from playwright.sync_api import sync_playwright
           from pathlib import Path
-          import re,time
+          import re,json
+          D=Path('diagnostics')
           with sync_playwright() as p:
-              print('BROWSER_START',flush=True)
-              browser=p.chromium.launch()
-              page=browser.new_page(viewport={'width':1440,'height':1100})
-              page.set_default_timeout(12000)
-              page.on('console',lambda m:print('CONSOLE',m.type,m.text[:1500],flush=True))
-              page.on('pageerror',lambda e:print('PAGEERROR',e,flush=True))
-              page.goto('http://127.0.0.1:8765/mms/wasm/',wait_until='domcontentloaded',timeout=20000)
-              print('NAVIGATED',flush=True)
-              btn=page.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first
-              btn.wait_for(timeout=45000)
-              print('PREVIEW_READY',page.locator('body').inner_text()[:300],flush=True)
-              page.screenshot(path='diagnostics/preview.png',timeout=5000)
-              print('CLICK',flush=True)
-              btn.click(timeout=10000)
-              print('CLICK_RETURN',flush=True)
-              page.wait_for_timeout(2000)
-              print('AFTER_CLICK',page.locator('body').inner_text(timeout=5000)[:2000],flush=True)
-              page.screenshot(path='diagnostics/report.png',timeout=5000)
-              page.get_by_text(re.compile(r'열린 Report 1')).filter(visible=True).first.wait_for(timeout=10000)
-              page.get_by_text(re.compile(r'전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=10000)
-              print('REPORT_OPEN_PASS',flush=True)
-              browser.close()
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1100})
+              page.set_default_timeout(20000)
+              page.on('pageerror',lambda e:print('PAGEERROR_STACK',e.stack,flush=True))
+              page.on('console',lambda m:print('CONSOLE',m.type,m.text[:8000],flush=True) if m.type in ('warning','error') else None)
+              def text(t,regex=False):
+                  return page.get_by_text(re.compile(t) if regex else t,exact=not regex).filter(visible=True).first
+              def click(t):
+                  print('CLICK',t,flush=True);text(t).click()
+              try:
+                  page.goto('http://127.0.0.1:8765/mms/wasm/',wait_until='domcontentloaded')
+                  text('Report 열기 / 재사용').wait_for(timeout=60000)
+                  click('Report 열기 / 재사용')
+                  text(r'전체 640 / 선택 0 / 제외 0',True).wait_for()
+                  click('전체 선택')
+                  text(r'전체 640 / 선택 640 / 제외 0',True).wait_for()
+                  click('선택 해제')
+                  text(r'전체 640 / 선택 0 / 제외 0',True).wait_for()
+                  combo=text('10000');box=combo.bounding_box()
+                  print('COMBO_BOX',box,flush=True)
+                  page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+                  text('100000').wait_for(timeout=10000)
+                  click('100000')
+                  click('Report 추가')
+                  text(r'전체 100,?000 / 선택 0 / 제외 0',True).wait_for(timeout=90000)
+                  print('LARGE_REPORT_PASS',text(r'실체화 이미지 .*최대 동시',True).inner_text(),flush=True)
+                  click('썸네일 보기')
+                  page.screenshot(path=str(D/'large.png'),timeout=10000)
+                  print('LARGE_REALIZED',text(r'실체화 이미지 .*최대 동시',True).inner_text(),flush=True)
+                  click('전체 닫기');text(r'열린 Report 0',True).wait_for(timeout=30000)
+                  print('CLOSE_PASS',flush=True)
+              finally:
+                  (D/'page.html').write_text(page.content())
+                  b.close()
           PY
       - uses: actions/upload-artifact@v4
         if: always()

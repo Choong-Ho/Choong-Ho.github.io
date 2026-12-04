@@ -8,20 +8,27 @@
         BorderBrush="{StaticResource LabBorder}"
         BorderThickness="1"
         Padding="6">
-        <StackPanel>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
             <TextBlock Text="{Binding Field, Mode=OneTime}" FontWeight="Bold"/>
-            <TextBox Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+            <TextBox Grid.Row="1" Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
             <CheckBox
+                Grid.Row="2"
                 Content="전체 선택"
                 IsChecked="{Binding IsAll, Mode=TwoWay}"
                 IsEnabled="{Binding HasItems}" />
-            <ListBox ItemsSource="{Binding StandardDatas}" Height="112">
+            <ListBox Grid.Row="3" ItemsSource="{Binding StandardDatas}" Margin="0,4,0,0">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <CheckBox Content="{Binding Name, Mode=OneWay}" IsChecked="{Binding Checked, Mode=TwoWay}"/>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-        </StackPanel>
+        </Grid>
     </Border>
 </UserControl>

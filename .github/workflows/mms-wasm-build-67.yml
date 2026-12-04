@@ -26,6 +26,59 @@ jobs:
           printf '%s\n' '{"sdk":{"version":"10.0.404","rollForward":"disable"}}' > global.json
           dotnet --info
           dotnet workload install wasm-tools --skip-manifest-update
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("build.py")
+          s = p.read_text()
+          anchor = "    # The package template owns XAML compilation."
+          assert s.count(anchor) == 1
+          patch = '''    # Register all newly added source files in the generated project.
+              import xml.etree.ElementTree as ET
+              project = apps[0]
+              tree = ET.parse(project)
+              root = tree.getroot()
+              ns = root.tag.split("}")[0]+"}" if "}" in root.tag else ""
+              if ns: ET.register_namespace("",ns[1:-1])
+              def tag(name): return ns+name
+              def normalized(value): return value.replace(chr(92),"/")
+              def existing(kind,path):
+                  return any(normalized(e.get("Include","")) == path for e in root.iter(tag(kind)))
+              from copy import deepcopy
+              group = ET.SubElement(root,tag("ItemGroup"))
+              for source in sorted(list((ROOT/"overlay").glob("*.cs"))+list(shared.glob("*.cs"))):
+                  relative = ("SharedCore/" if source.parent == shared else "")+source.name
+                  if existing("Compile",relative): continue
+                  ET.SubElement(group,tag("Compile"),{"Remove":relative})
+                  item=ET.SubElement(group,tag("Compile"),{"Include":relative})
+                  if relative.endswith(".xaml.cs"):
+                      ET.SubElement(item,tag("DependentUpon")).text=source.name[:-3]
+              template = next((e for e in root.iter() if normalized(e.get("Include","")) == "MainPage.xaml"),None)
+              for source in sorted((ROOT/"overlay").glob("*.xaml")):
+                  if source.name == "MainPage.xaml": continue
+                  for kind in ("Content","None","Page"):
+                      ET.SubElement(group,tag(kind),{"Remove":source.name})
+                  if template is not None:
+                      item=deepcopy(template)
+                      item.set("Include",source.name)
+                      group.append(item)
+                  else:
+                      item=ET.SubElement(group,tag("Content"),{"Include":source.name})
+                      ET.SubElement(item,tag("Generator")).text="MSBuild:Compile"
+              # Upgrade the two vulnerable dependencies reported by NuGet.
+              for name,version in (("System.Security.Cryptography.Pkcs","8.0.2"),("System.Security.Cryptography.Xml","8.0.5")):
+                  item=next((e for e in root.iter(tag("PackageReference")) if e.get("Include")==name),None)
+                  if item is None: item=ET.SubElement(group,tag("PackageReference"),{"Include":name})
+                  item.set("Version",version)
+                  for child in list(item):
+                      if child.tag==tag("Version"): item.remove(child)
+              tree.write(project,encoding="utf-8",xml_declaration=True)
+              print(project.read_text(),flush=True)
+          '''
+          s=s.replace(anchor,patch+anchor)
+          # Fail the publication build for NuGet vulnerabilities, not initial template restore.
+          s=s.replace("'-c','Release','-o',host/'published'","'-c','Release','-o',host/'published','-p:NuGetAudit=true','-p:NuGetAuditMode=all','-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904'")
+          p.write_text(s)
+          PY
           python build.py
       - name: Browser smoke test
         run: |

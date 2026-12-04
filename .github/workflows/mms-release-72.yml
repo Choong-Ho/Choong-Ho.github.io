@@ -1,0 +1,168 @@
+name: MMS 72 verified release preparation
+on:
+  push:
+    branches: [mms-quality-candidate-72]
+    paths: ['.github/workflows/mms-release-72.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 22920b6c71161453012d9f48dd1b904b9cf50f0d
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-quality-72-site
+          run-id: 47359804741
+          github-token: ${{ github.token }}
+          path: /tmp/verified
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-quality-72-diagnostics
+          run-id: 47359804741
+          github-token: ${{ github.token }}
+          path: /tmp/original-diagnostics
+      - name: Verify exact tested output and prepare isolated Pages candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          BASE=74f4dd51b35e6b9f1039c3efba1215acacf7741e
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git worktree add --detach /tmp/mms-pages "$BASE"
+          cd /tmp/mms-pages
+          python "$GITHUB_WORKSPACE/mms-quality-72/patch_index.py"
+          python - <<'PY'
+          import hashlib, json, shutil
+          from pathlib import Path
+          verified = Path('/tmp/verified')
+          manifest = json.loads(Path('/tmp/original-diagnostics/candidate-manifest.json').read_text())
+          assert set(manifest) == {p.relative_to(verified).as_posix() for p in verified.rglob('*') if p.is_file()}
+          for name, digest in manifest.items():
+              assert hashlib.sha256((verified/name).read_bytes()).hexdigest() == digest, name
+          assert Path('index.html').read_bytes() == (verified/'index.html').read_bytes()
+          assert (verified/'mms/assets/code/web71/Demo.Web.Controls/VirtualizingWrapPanel.cs').is_file()
+          assert not list((verified/'mms').rglob('MMS_WPF_Technical_Lab_62.zip'))
+          shutil.rmtree('mms')
+          shutil.copytree(verified/'mms','mms')
+          Path('.nojekyll').touch()
+          print('EXACT_VERIFIED_ARTIFACT', len(manifest))
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Re-run latest actual CSharp browser tests on release candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/release-diagnostics/diagnostics
+          cd /tmp/release-diagnostics
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/mms-pages >diagnostics/server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8766/mms/ >/dev/null && break; sleep 1; done
+          timeout -k 5 240 python -u "$GITHUB_WORKSPACE/mms-quality-72/acceptance.py"
+          python -u - <<'PY'
+          import re, json
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          D=Path('diagnostics')
+          passed=[]
+          errors=[]
+          def mark(name):
+              passed.append(name)
+              print('PASS',name,flush=True)
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1100})
+              page.set_default_timeout(30000)
+              page.on('pageerror',lambda e: errors.append(str(e)))
+              page.on('console',lambda m: errors.append(m.text) if m.type=='error' and 'Unhandled C#' in m.text else None)
+              try:
+                  page.goto('http://127.0.0.1:8766/?lang=ko#mirero-mms',wait_until='domcontentloaded')
+                  link=page.locator('#mirero-mms a[href="./mms/"]')
+                  assert '기술 설계·시연 보기' in link.inner_text()
+                  page.locator('[data-language-option="en"]').click()
+                  assert 'View MMS client architecture & interactive demo' in link.inner_text()
+                  page.locator('[data-language-option="ko"]').click()
+                  link.click()
+                  page.locator('[data-page="contribution"]').wait_for(state='visible')
+                  assert page.locator('.mms-site-footer').count()==1
+                  assert page.locator('.mms-site-footer a[href="../#mirero-mms"]').count()==1
+                  mark('bilingual main navigation and detailed portfolio footer')
+                  page.locator('.side-nav details[data-group="lab"] > summary').click()
+                  page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True).first.click()
+                  frame=page.frame_locator('#wasm-host iframe')
+                  def exact(label):
+                      return frame.get_by_text(label,exact=True).filter(visible=True)
+                  def wait(pattern):
+                      frame.get_by_text(re.compile(pattern)).filter(visible=True).first.wait_for(timeout=90000)
+                  wait(r'검색 720 / 생성')
+                  exact('분석 Report').click()
+                  exact('Report 추가').click()
+                  exact('Report-1').click()
+                  wait(r'전체 10,?000 / 선택 0 / 제외 0')
+                  exact('전체 선택').click()
+                  wait(r'전체 10,?000 / 선택 10,?000 / 제외 0')
+                  exact('전체 선택').click()
+                  wait(r'전체 10,?000 / 선택 0 / 제외 0')
+                  mark('single select-all checkbox toggles whole report')
+                  exact('썸네일 보기').click()
+                  exact('원본').first.click(timeout=45000)
+                  exact('현재 Job의 이미지 · 순환 탐색').wait_for()
+                  label=frame.get_by_text(re.compile(r'^\d[\d,]*/[\d,]+ · ')).filter(visible=True).first
+                  initial=label.inner_text()
+                  exact('다음').last.click()
+                  page.wait_for_function("true")
+                  for _ in range(30):
+                      if label.inner_text()!=initial: break
+                      page.wait_for_timeout(100)
+                  assert label.inner_text()!=initial,(initial,label.inner_text())
+                  page.screenshot(path=str(D/'original-image.png'))
+                  exact('닫기').last.click()
+                  exact('현재 Job의 이미지 · 순환 탐색').wait_for(state='hidden')
+                  mark('original image viewer opens and advances within group')
+                  exact('전체 닫기').click()
+                  wait(r'열린 Report 0 / 생성된 세션 0')
+                  page.locator('#open-web-source').click()
+                  page.locator('#web-code-files .code-file').first.wait_for()
+                  files=page.locator('#web-code-files .code-file')
+                  assert files.count()>=90
+                  files.first.locator('summary').click()
+                  page.locator('.CodeMirror').wait_for()
+                  files.nth(1).locator('summary').click()
+                  page.locator('.CodeMirror').wait_for()
+                  assert page.locator('.CodeMirror').count()==1
+                  page.locator('.side-nav [data-nav="contribution"]').click()
+                  assert page.locator('.CodeMirror').count()==0
+                  mark('one on-demand source editor and release on navigation')
+                  assert not errors,errors
+              finally:
+                  (D/'additional-result.json').write_text(json.dumps({'passed':passed,'errors':errors},ensure_ascii=False,indent=2))
+                  try: page.screenshot(path=str(D/'additional-last.png'),timeout=5000)
+                  except Exception: pass
+                  b.close()
+          PY
+      - name: Save release commit with only independent public portfolio changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/mms-pages
+          git add -- index.html mms .nojekyll
+          git diff --cached --name-only | python -c "import sys; p=sys.stdin.read().splitlines(); assert p and all(x in ('index.html','.nojekyll') or x.startswith('mms/') for x in p); print('RELEASE_SCOPED_FILES',len(p))"
+          git diff --cached --check -- index.html
+          git -c user.name='MMS release verification' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish verified MMS 72 integrated OpenSilver portfolio'
+          git rev-parse HEAD | tee /tmp/release-diagnostics/diagnostics/release-commit.txt
+          git push origin HEAD:refs/heads/mms-pages-candidate-72
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms72-release-diagnostics
+          path: /tmp/release-diagnostics/diagnostics

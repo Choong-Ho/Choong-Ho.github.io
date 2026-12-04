@@ -5,11 +5,14 @@
     xmlns:search="clr-namespace:MmsWebLab;assembly=Demo.Web.Search"
     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
     xmlns:local="clr-namespace:MmsWebLab"
-    x:Class="MmsWebLab.PreviewWorkspaceView">
+    x:Class="MmsWebLab.PreviewWorkspaceView"
+    x:Name="PreviewRoot">
     <UserControl.Resources>
         <local:PreviewDoubleClickConverter x:Key="PreviewDoubleClick"/>
     </UserControl.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer
+        HorizontalScrollBarVisibility="Disabled"
+        VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="12">
             <ItemsControl ItemsSource="{Binding Finders, Mode=OneTime}">
                 <ItemsControl.ItemsPanel>
@@ -32,9 +35,13 @@
                     Foreground="{StaticResource LabAccentText}" />
                 <Button
                     Content="이전 페이지"
-                    Command="{Binding PreviousCommand}"
+                    Command="{Binding PageCommand, ElementName=PreviewRoot, Mode=OneTime}"
+                    CommandParameter="previous"
                     Margin="8,0" />
-                <Button Content="다음 페이지" Command="{Binding NextCommand}"/>
+                <Button
+                    Content="다음 페이지"
+                    Command="{Binding PageCommand, ElementName=PreviewRoot, Mode=OneTime}"
+                    CommandParameter="next" />
                 <TextBlock Text="{Binding PreviewStatus}" TextWrapping="Wrap" Margin="12,5"/>
             </WrapPanel>
             <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
@@ -58,29 +65,21 @@
             </WrapPanel>
             <controls:ImageListBox
                 x:Name="PreviewList"
-                ItemsSource="{Binding PreviewRows}"
-                FocusTarget="{Binding PreviewFocus}"
-                ItemAppliedCommand="{Binding ItemAppliedCommand}"
-                ItemReleasedCommand="{Binding ItemReleasedCommand}"
+                ItemsSource="{Binding Previews, Mode=OneWay}"
+                ItemAppliedCommand="{Binding ItemAppliedCommand, Mode=OneTime}"
+                ItemReleasedCommand="{Binding ItemReleasedCommand, Mode=OneTime}"
                 Height="520"
-                VirtualizingStackPanel.VirtualizationMode="Recycling"
                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                 ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <VirtualizingStackPanel Orientation="Vertical"/>
+                        <controls:VirtualizingWrapPanel
+                            ItemWidth="198"
+                            ItemHeight="280" />
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <ItemsControl ItemsSource="{Binding Mode=OneTime}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
                         <Border
                             BorderBrush="{StaticResource LabBorder}"
                             BorderThickness="1"
@@ -120,9 +119,6 @@
                                     Foreground="{StaticResource LabAccentText}" />
                             </Grid>
                         </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </controls:ImageListBox>

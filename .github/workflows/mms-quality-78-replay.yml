@@ -32,7 +32,7 @@ jobs:
           p=Path('/tmp/integration78/browser.py')
           s=p.read_text()
           line=next(x for x in s.splitlines() if "loc('M-2').locator" in x)
-          s=s.replace(line,"        card=loc('M-2'); name=card.bounding_box(); assert name\n        buttons=frame.get_by_text('원본',exact=True).filter(visible=True); candidates=[(i,buttons.nth(i).bounding_box()) for i in range(buttons.count())]; matches=[i for i,box in candidates if box and 0<=box['x']-name['x']<120 and 0<box['y']-name['y']<180]; assert len(matches)==1,(name,candidates,matches); buttons.nth(matches[0]).click()")
+          s=s.replace(line, "        card=loc('M-2'); card.scroll_into_view_if_needed(); button=card.locator('xpath=ancestor::*[descendant::span[normalize-space(.)=\"원본\"]][1]').get_by_text('원본',exact=True); assert button.count()==1; button.click()")
           p.write_text(s)
           PY
       - name: Replay actual integrated browser

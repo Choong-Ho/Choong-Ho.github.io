@@ -35,6 +35,28 @@ with sync_playwright() as p:
         boxes = [buttons.nth(i).bounding_box() for i in range(min(buttons.count(), 20))]
         assert len({round(x['y']) for x in boxes if x}) > 1, boxes
         mark('CDU rows wrap and only limited containers are present')
+
+        # 좁은 화면에서도 여섯 검색 컨트롤을 한 줄에 강제하지 않는다.
+        page.set_viewport_size({'width': 1100, 'height': 1100})
+        fields = ['LOT', 'DEVICE', 'STEP', 'EQUIP', 'VARIABLE', 'PPID']
+        for field in fields:
+            exact(field).first.wait_for()
+        def search_boxes():
+            return [exact(field).first.bounding_box() for field in fields]
+        import time
+        deadline = time.monotonic() + 10
+        while True:
+            search = search_boxes()
+            host = page.locator('#wasm-host iframe').bounding_box()
+            if all(search) and host and len({round(x['y']) for x in search}) > 1 and all(x['x'] >= host['x'] - 1 and x['x'] + x['width'] <= host['x'] + host['width'] + 1 for x in search):
+                break
+            if time.monotonic() >= deadline:
+                raise AssertionError((search, host))
+            page.wait_for_timeout(100)
+        page.screenshot(path=str(D / 'preview-narrow.png'))
+        mark('six search controls wrap within the iframe at a narrower viewport')
+        page.set_viewport_size({'width': 1440, 'height': 1100'})
+
         exact('분석 Report').click()
         exact('Report 추가').click()
         wait(r'열린 Report 1 / 생성된 세션 0')

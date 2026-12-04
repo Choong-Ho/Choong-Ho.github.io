@@ -1,0 +1,68 @@
+name: MMS 71 MVVM and integrated portfolio verification
+on:
+  push:
+    branches: [mms-wasm-build-71]
+    paths: ['mms-build-71/candidate.b64']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build actual CSharp XAML and restore dependencies
+        run: |
+          mkdir /tmp/mms
+          base64 -d mms-build-71/candidate.b64 > /tmp/mms71.zip
+          unzip -q /tmp/mms71.zip -d /tmp/mms
+          cd /tmp/mms
+          dotnet --info
+          dotnet workload install wasm-tools --skip-manifest-update
+          pip install brotli
+          python source_audit.py
+          python -u build.py
+      - name: Preserve compile and deployment evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms71-published-candidate
+          include-hidden-files: true
+          path: |
+            /tmp/mms/staged_site
+            /tmp/mms/overlay
+            /tmp/mms/shared
+            /tmp/mms/acceptance.py
+            /tmp/mms/build.py
+            /tmp/mms/global.json
+            /tmp/mms/server.py
+            /tmp/mms/generated_host/*/*.csproj
+            /tmp/mms/split_projects.py
+            /tmp/mms/patch_input_bridge.py
+            /tmp/mms/integration_acceptance.py
+            /tmp/mms/source_audit.py
+            /tmp/mms/stage_portfolio.py
+          if-no-files-found: error
+      - name: Runtime and source acceptance
+        run: |
+          pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+          cd /tmp/mms
+          mkdir -p diagnostics
+          python server.py 8765 >diagnostics/server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/mms/wasm/ >diagnostics/index.html && break; sleep 1; done
+          status=0
+          timeout -k 5 240 python -u acceptance.py || status=1
+          timeout -k 5 240 python -u integration_acceptance.py || status=1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms71-runtime-diagnostics
+          path: /tmp/mms/diagnostics
+          if-no-files-found: warn

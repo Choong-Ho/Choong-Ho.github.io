@@ -90,6 +90,18 @@ jobs:
           for i in {1..30}; do curl -fsS http://127.0.0.1:8766/mms/ >/dev/null && break; sleep 1; done
           timeout -k 5 240 python -u "$GITHUB_WORKSPACE/mms-quality-72/acceptance.py"
           timeout -k 5 240 python -u "$GITHUB_WORKSPACE/mms-quality-72/extra_acceptance.py"
+          # Reuse the prior complete behavioral suite with explicit adaptations
+          # for the new deferred report creation and public static HTTP mode.
+          python - <<'PY'
+          from pathlib import Path
+          source=Path('acceptance.py').read_text()
+          source=source.replace('127.0.0.1:8765','127.0.0.1:8766')
+          old="click('100000');click('Report 추가')"
+          assert source.count(old)==1
+          source=source.replace(old,"click('100000');click('Report 추가');click('Report-2')")
+          Path('legacy72_acceptance.py').write_text(source)
+          PY
+          timeout -k 5 240 python -u legacy72_acceptance.py
       - name: Prepare exact release commit on isolated branch
         shell: bash
         run: |

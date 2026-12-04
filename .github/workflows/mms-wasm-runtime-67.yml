@@ -1,0 +1,131 @@
+name: MMS WASM runtime verification
+on:
+  push:
+    branches: [mms-wasm-build-67]
+    paths: ['.github/workflows/mms-wasm-runtime-67.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-wasm-published-candidate
+          run-id: 47247276419
+          github-token: ${{ github.token }}
+          path: /tmp/mms
+      - name: Verify compiled artifacts and correct case-sensitive loader path
+        run: |
+          cd /tmp/mms
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,json
+          root=Path("staged_site")
+          manifest=json.loads((root/"build-manifest.json").read_text())
+          for path,sha in manifest.items():
+              f=root/path
+              # Artifact upload excludes hidden files; restore the known empty marker.
+              if path==".nojekyll" and not f.exists(): f.touch()
+              assert f.is_file() and hashlib.sha256(f.read_bytes()).hexdigest()==sha,path
+          p=root/"mms/wasm/index.html"
+          s=p.read_text()
+          assert s.count("libs/opensilver.js")==1
+          assert not (p.parent/"libs/opensilver.js").exists()
+          assert (p.parent/"libs/OpenSilver.js").is_file()
+          p.write_text(s.replace("libs/opensilver.js","libs/OpenSilver.js"))
+          assert any((p.parent/"_framework").glob("MmsWebLab.*.wasm"))
+          manifest[str(p.relative_to(root))]=hashlib.sha256(p.read_bytes()).hexdigest()
+          (root/"build-manifest.json").write_text(json.dumps(manifest,indent=2))
+          # Make the same correction reproducible in the source build.
+          b=Path("build.py")
+          s=b.read_text()
+          marker="    index.write_text(replaced,encoding='utf-8')"
+          assert s.count(marker)==1
+          s=s.replace(marker,"    replaced=replaced.replace('libs/opensilver.js','libs/OpenSilver.js')\n"+marker)
+          b.write_text(s)
+          print("Verified previous compiled artifact; corrected exact loader filename.",flush=True)
+          PY
+      - name: Verify browser functionality
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          cd /tmp/mms
+          mkdir -p diagnostics
+          python -m http.server 8765 --bind 127.0.0.1 --directory staged_site >diagnostics/http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/mms/wasm/ >diagnostics/served-index.html && break; sleep 1; done
+          python -u - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import re,json
+          from pathlib import Path
+          d=Path("diagnostics")
+          events=[]; errors=[]; wasm=[]
+          def record(kind,value):
+              events.append([kind,str(value)])
+              if kind!="response": print(kind,str(value)[:5000],flush=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={"width":1440,"height":1000})
+              page.set_default_timeout(25000)
+              page.on("console",lambda m:record("console:"+m.type,m.text))
+              page.on("pageerror",lambda e:(errors.append(str(e)),record("pageerror",e)))
+              page.on("requestfailed",lambda r:record("requestfailed",f"{r.url}: {r.failure}"))
+              def response(r):
+                  if ".wasm" in r.url and r.ok: wasm.append(r.url)
+                  record("response" if r.ok or r.status==304 else "http-error",f"{r.status} {r.url}")
+              page.on("response",response)
+              def wait(t,regex=False):
+                  page.get_by_text(re.compile(t) if regex else t,exact=not regex).filter(visible=True).first.wait_for(timeout=45000)
+              def click(t):
+                  page.get_by_text(t,exact=True).filter(visible=True).first.click()
+              try:
+                  page.goto("http://127.0.0.1:8765/mms/wasm/",wait_until="domcontentloaded")
+                  wait("MMS | C# · XAML Web Technical Lab")
+                  print("STARTUP_PASS",flush=True)
+                  page.screenshot(path=str(d/"startup.png"))
+                  wait(r"검색 720 / 표시 6 / 생성 6 / 캐시 6",True)
+                  click("다음 페이지"); wait(r"검색 720 / 표시 6 / 생성 12 / 캐시 12",True)
+                  click("이전 페이지"); wait(r"검색 720 / 표시 6 / 생성 12 / 캐시 12",True)
+                  click("검색"); wait(r"검색 720 / 표시 6 / 생성 6 / 캐시 6",True)
+                  print("PREVIEW_CACHE_PASS",flush=True)
+                  click("Report 열기 / 재사용"); wait(r"열린 Report 1",True)
+                  wait(r"전체 640 / 선택 0 / 제외 0",True)
+                  click("재사용"); wait(r"열린 Report 1",True)
+                  print("TAB_REUSE_PASS",flush=True)
+                  page.screenshot(path=str(d/"report.png"))
+                  click("전체 선택"); wait(r"전체 640 / 선택 640 / 제외 0",True)
+                  click("제외"); wait(r"전체 640 / 선택 0 / 제외 640",True)
+                  click("복원"); wait(r"전체 640 / 선택 0 / 제외 0",True)
+                  click("전체 선택"); click("선택 해제"); wait(r"전체 640 / 선택 0 / 제외 0",True)
+                  print("SELECTION_PASS",flush=True)
+                  click("색상 범위 변경"); wait(r"수치 필드 3회 / 색상 생성 4회",True)
+                  print("COLOR_CACHE_PASS",flush=True)
+                  click("원본"); wait("합성 원본 이미지 탐색")
+                  page.screenshot(path=str(d/"original.png"))
+                  assert wasm,"No WASM resource fetched"
+                  assert not errors,errors
+                  print("BROWSER_SMOKE_PASS",flush=True)
+                  (d/"passed.json").write_text(json.dumps({"passed":True,"wasm":wasm},indent=2))
+              finally:
+                  print("BODY",page.locator("body").inner_text(timeout=5000)[:4000],flush=True)
+                  print("ERRORS",errors,flush=True)
+                  print("WASM_COUNT",len(wasm),flush=True)
+                  (d/"events.json").write_text(json.dumps(events,ensure_ascii=False,indent=2))
+                  (d/"page.html").write_text(page.content())
+                  page.screenshot(path=str(d/"last.png"),timeout=10000)
+                  browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-wasm-runtime-evidence
+          path: /tmp/mms/diagnostics
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: mms-wasm-runtime-verified
+          path: /tmp/mms
+          include-hidden-files: true

@@ -1,0 +1,68 @@
+name: MMS 79r2 input and remaining integration diagnosis
+on:
+  push:
+    branches: [mms-quality-candidate-79r3]
+    paths: ['.github/workflows/mms-quality-79r2-input-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-79r2-integrated-site
+          run-id: 47416133026
+          github-token: ${{ github.token }}
+          path: /tmp/site79
+      - run: |
+          mkdir -p /tmp/integration79
+          base64 -d mms-quality-79r2/integration-input.b64 > /tmp/integration79.zip
+          unzip -q /tmp/integration79.zip -d /tmp/integration79
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration79/browser.py')
+          s=p.read_text()
+          a=s.index('        # Keyboard is supported')
+          b=s.index("        page.screenshot(path=str(D/'original.png'))",a)
+          code = """        root=loc('현재 Job의 이미지 · 순환 탐색').locator('xpath=../../..')
+                  image=root.locator('img')
+                  image.scroll_into_view_if_needed()
+                  image.hover()
+                  print('WINDOW_DOM',root.evaluate("(e)=>{const c=e.cloneNode(true);c.querySelectorAll('img').forEach(i=>i.removeAttribute('src'));return c.outerHTML}"),flush=True)
+                  retry=root.get_by_text('재조회',exact=True)
+                  retry.click()
+                  print('FOCUS',retry.evaluate("e=>({active:document.activeElement?.outerHTML?.slice(0,700),tag:document.activeElement?.tagName})"),flush=True)
+                  page.keyboard.press('ArrowRight')
+                  page.wait_for_timeout(700)
+                  print('KEY_RESULT',label.inner_text(),flush=True)
+                  if label.inner_text()==initial:
+                      image.hover()
+                      nav=image.locator('xpath=../following-sibling::div').filter(visible=True)
+                      print('NAV_COUNT',nav.count(),flush=True)
+                      assert nav.count()==2
+                      nav.last.click()
+                      page.wait_for_timeout(700)
+                      print('POINTER_RESULT',label.inner_text(),flush=True)
+                  assert '#4 /' in label.inner_text(),label.inner_text()
+          """
+          s=s[:a]+code+s[b:]
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          
+          PY
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site79 >/tmp/input-server.log 2>&1 &
+          python /tmp/integration79/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-79r2-input-evidence
+          path: /tmp/integration79/evidence

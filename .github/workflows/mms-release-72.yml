@@ -13,18 +13,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 22920b6c71161453012d9f48dd1b904b9cf50f0d
+          ref: 025bd5ed853284e5a3e898e11c875c9dc315650e
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          name: mms-quality-72-site
-          run-id: 47359804741
+          name: mms-quality-72-staged-unverified
+          run-id: 47365901367
           github-token: ${{ github.token }}
           path: /tmp/verified
       - uses: actions/download-artifact@v4
         with:
           name: mms-quality-72-diagnostics
-          run-id: 47359804741
+          run-id: 47365901367
           github-token: ${{ github.token }}
           path: /tmp/original-diagnostics
       - name: Verify exact tested output and prepare isolated Pages candidate
@@ -69,90 +69,37 @@ jobs:
           python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/mms-pages >diagnostics/server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:8766/mms/ >/dev/null && break; sleep 1; done
           timeout -k 5 240 python -u "$GITHUB_WORKSPACE/mms-quality-72/acceptance.py"
-          python -u - <<'PY'
-          import re, json
+          cp "$GITHUB_WORKSPACE/mms-quality-72/extra_acceptance.py" extra_acceptance.py
+          python - <<'PY'
           from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          D=Path('diagnostics')
-          passed=[]
-          errors=[]
-          def mark(name):
-              passed.append(name)
-              print('PASS',name,flush=True)
-          with sync_playwright() as p:
-              b=p.chromium.launch()
-              page=b.new_page(viewport={'width':1440,'height':1100})
-              page.set_default_timeout(30000)
-              page.on('pageerror',lambda e: errors.append(str(e)))
-              page.on('console',lambda m: errors.append(m.text) if m.type=='error' and 'Unhandled C#' in m.text else None)
-              try:
-                  page.goto('http://127.0.0.1:8766/?lang=ko#mirero-mms',wait_until='domcontentloaded')
-                  link=page.locator('#mirero-mms a[href="./mms/"]')
-                  assert '기술 설계·시연 보기' in link.inner_text()
-                  page.locator('[data-language-option="en"]').click()
-                  assert 'View MMS client architecture & interactive demo' in link.inner_text()
-                  page.locator('[data-language-option="ko"]').click()
-                  link.click()
-                  page.locator('[data-page="contribution"]').wait_for(state='visible')
-                  assert page.locator('.mms-site-footer').count()==1
-                  assert page.locator('.mms-site-footer a[href="../#mirero-mms"]').count()==1
-                  mark('bilingual main navigation and detailed portfolio footer')
-                  nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
-                  if nav.count()==0:
-                      page.locator('.side-nav details[data-group="lab"] > summary').click()
-                      nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
-                  nav.first.click()
-                  frame=page.frame_locator('#wasm-host iframe')
-                  def exact(label):
-                      return frame.get_by_text(label,exact=True).filter(visible=True)
-                  def wait(pattern):
-                      frame.get_by_text(re.compile(pattern)).filter(visible=True).first.wait_for(timeout=90000)
-                  wait(r'검색 720 / 생성')
-                  exact('분석 Report').click()
-                  exact('Report 추가').click()
-                  exact('Report-1').click()
-                  wait(r'전체 10,?000 / 선택 0 / 제외 0')
-                  exact('전체 선택').click()
-                  wait(r'전체 10,?000 / 선택 10,?000 / 제외 0')
-                  exact('전체 선택').click()
-                  wait(r'전체 10,?000 / 선택 0 / 제외 0')
-                  mark('single select-all checkbox toggles whole report')
-                  exact('썸네일 보기').click()
-                  exact('원본').first.click(timeout=45000)
-                  exact('현재 Job의 이미지 · 순환 탐색').wait_for()
-                  label=frame.get_by_text(re.compile(r'^\d[\d,]*/[\d,]+ · ')).filter(visible=True).first
-                  initial=label.inner_text()
-                  exact('다음').last.click()
-                  page.wait_for_function("true")
-                  for _ in range(30):
-                      if label.inner_text()!=initial: break
-                      page.wait_for_timeout(100)
-                  assert label.inner_text()!=initial,(initial,label.inner_text())
-                  page.screenshot(path=str(D/'original-image.png'))
-                  exact('닫기').last.click()
-                  exact('현재 Job의 이미지 · 순환 탐색').wait_for(state='hidden')
-                  mark('original image viewer opens and advances within group')
-                  exact('전체 닫기').click()
-                  wait(r'열린 Report 0 / 생성된 세션 0')
-                  page.locator('#open-web-source').click()
-                  page.locator('#web-code-files .code-file').first.wait_for()
-                  files=page.locator('#web-code-files .code-file')
-                  assert files.count()>=90
-                  files.first.locator('summary').click()
-                  page.locator('.CodeMirror').wait_for()
-                  files.nth(1).locator('summary').click()
-                  page.locator('.CodeMirror').wait_for()
-                  assert page.locator('.CodeMirror').count()==1
-                  page.locator('.side-nav [data-nav="contribution"]').click()
-                  assert page.locator('.CodeMirror').count()==0
-                  mark('one on-demand source editor and release on navigation')
-                  assert not errors,errors
-              finally:
-                  (D/'additional-result.json').write_text(json.dumps({'passed':passed,'errors':errors},ensure_ascii=False,indent=2))
-                  try: page.screenshot(path=str(D/'additional-last.png'),timeout=5000)
-                  except Exception: pass
-                  b.close()
+          p=Path('extra_acceptance.py')
+          s=p.read_text()
+          old="""        files.nth(1).locator('summary').click()
+        page.locator('.CodeMirror').wait_for()
+        assert page.locator('.CodeMirror').count()==1"""
+          new="""        files.nth(1).locator('summary').click()
+        # Wait for the new editor, not the previous editor which is released asynchronously.
+        files.nth(1).locator('.CodeMirror').wait_for()
+        from playwright.sync_api import expect
+        expect(page.locator('.CodeMirror')).to_have_count(1)"""
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
           PY
+          timeout -k 5 240 python -u extra_acceptance.py
+          git -C "$GITHUB_WORKSPACE" show e614160ec61546434aafb42576266d0b07b2b81f:mms-build-71/candidate.b64 > /tmp/legacy.b64 || { git -C "$GITHUB_WORKSPACE" fetch origin mms-release-71-r6; git -C "$GITHUB_WORKSPACE" show e614160ec61546434aafb42576266d0b07b2b81f:mms-build-71/candidate.b64 > /tmp/legacy.b64; }
+          base64 -d /tmp/legacy.b64 > /tmp/legacy.zip
+          test "$(sha256sum /tmp/legacy.zip | cut -d' ' -f1)" = f8e87e3553a5a8ddc0a79f3714acc9322134328be6b2e9a3b04209b192bc9d11
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          with zipfile.ZipFile('/tmp/legacy.zip') as z: source=z.read('acceptance.py').decode()
+          source=source.replace('127.0.0.1:8765','127.0.0.1:8766')
+          old="click('100000');click('Report 추가')"
+          assert source.count(old)==1
+          source=source.replace(old,"click('100000');click('Report 추가');click('Report-1')")
+          Path('legacy72_acceptance.py').write_text(source)
+          PY
+          timeout -k 5 240 python -u legacy72_acceptance.py
       - name: Save release commit with only independent public portfolio changes
         shell: bash
         run: |

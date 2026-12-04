@@ -45,11 +45,12 @@
     <SolidColorBrush x:Key="LabAccent" Color="#354739" />
     <SolidColorBrush x:Key="LabAccentText" Color="#FFFFFF" />
     <Style TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
     </Style>
     <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
@@ -67,7 +68,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="Padding" Value="9,5" />
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="Template">
@@ -122,6 +123,7 @@
         </Setter>
     </Style>
     <Style TargetType="ComboBox">
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
         <Setter Property="Background" Value="{StaticResource LabSurface}" />
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
@@ -129,6 +131,7 @@
         <Setter Property="MinHeight" Value="30" />
     </Style>
     <Style TargetType="TextBox">
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
@@ -137,12 +140,14 @@
         <Setter Property="Padding" Value="5,3" />
     </Style>
     <Style TargetType="CheckBox">
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="2" />
     </Style>
     <Style TargetType="TabItem">
+        <Setter Property="FontFamily" Value="Arial" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
         <Setter Property="Background" Value="{StaticResource LabPanel}" />
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />

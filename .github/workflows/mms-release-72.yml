@@ -75,13 +75,13 @@ jobs:
           p=Path('extra_acceptance.py')
           s=p.read_text()
           old="""        files.nth(1).locator('summary').click()
-        page.locator('.CodeMirror').wait_for()
-        assert page.locator('.CodeMirror').count()==1"""
+                  page.locator('.CodeMirror').wait_for()
+                  assert page.locator('.CodeMirror').count()==1"""
           new="""        files.nth(1).locator('summary').click()
-        # Wait for the new editor, not the previous editor which is released asynchronously.
-        files.nth(1).locator('.CodeMirror').wait_for()
-        from playwright.sync_api import expect
-        expect(page.locator('.CodeMirror')).to_have_count(1)"""
+                  # Wait for the new editor, not the previous editor which is released asynchronously.
+                  files.nth(1).locator('.CodeMirror').wait_for()
+                  from playwright.sync_api import expect
+                  expect(page.locator('.CodeMirror')).to_have_count(1)"""
           assert s.count(old)==1
           p.write_text(s.replace(old,new))
           PY

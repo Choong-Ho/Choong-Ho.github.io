@@ -76,6 +76,14 @@
     }
   }
 
+  // One origin-checked notification for the live iframe; no polling or retained frame references.
+  window.addEventListener('message', event => {
+    if (frame && event.origin===location.origin && event.source===frame.contentWindow && event.data?.type==='mms-lab-ready') {
+      frame.dataset.ready='true';
+      byId('wasm-state').textContent='실행 중 · 분석 준비 완료';
+    }
+  });
+
   function startLab() {
     if (frame) return;
     byId('wasm-stop').hidden=false;
@@ -90,7 +98,7 @@
     const currentFrame = frame;
     frame.addEventListener('load', () => {
       if (frame !== currentFrame) return;
-      byId('wasm-state').textContent='실행 문서 로드 · 런타임 초기화';
+      if (currentFrame.dataset.ready!=='true') byId('wasm-state').textContent='실행 문서 로드 · 런타임 초기화';
       // 로딩 완료 신호는 실제 시연 문서에서 전달하며 iframe의 수명과 함께 정리한다.
     }, {once:true});
     host.replaceChildren(frame);

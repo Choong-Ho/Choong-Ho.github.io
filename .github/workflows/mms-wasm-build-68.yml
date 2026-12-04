@@ -2,7 +2,7 @@ name: MMS 66 contract WebAssembly port
 on:
   push:
     branches: [mms-wasm-build-68]
-    paths: ['mms-build-68/candidate.b64', '.github/workflows/mms-wasm-build-68.yml']
+    paths: ['mms-build-68/candidate.b64']
 permissions:
   contents: read
 jobs:
@@ -35,6 +35,7 @@ jobs:
             /tmp/mms/staged_site
             /tmp/mms/overlay
             /tmp/mms/shared
+            /tmp/mms/acceptance.py
             /tmp/mms/build.py
             /tmp/mms/global.json
             /tmp/mms/server.py
@@ -49,74 +50,7 @@ jobs:
           mkdir -p diagnostics
           python server.py 8765 >diagnostics/server.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/mms/wasm/ >diagnostics/index.html && break; sleep 1; done
-          python -u - <<'PY'
-          from playwright.sync_api import sync_playwright
-          from pathlib import Path
-          import re,json,time
-          diag=Path("diagnostics")
-          errors=[]; wasm=[]; events=[]; measurements=[]
-          def record(kind,value):
-              events.append([kind,str(value)])
-              if kind not in ("response",): print(kind,str(value)[:3000],flush=True)
-          with sync_playwright() as p:
-              b=p.chromium.launch()
-              page=b.new_page(viewport={"width":1440,"height":1100})
-              page.set_default_timeout(30000)
-              page.on("pageerror",lambda e:(errors.append(str(e)),record("pageerror",e)))
-              page.on("console",lambda m:record("console:"+m.type,m.text) if m.type in ("error","warning") else None)
-              page.on("requestfailed",lambda r:record("requestfailed",f"{r.url}: {r.failure}"))
-              def response(r):
-                  if ".wasm" in r.url and r.ok: wasm.append(r.url)
-                  if not r.ok and r.status!=304: record("http-error",f"{r.status} {r.url}")
-              page.on("response",response)
-              def visible(t,regex=False):
-                  return page.get_by_text(re.compile(t) if regex else t,exact=not regex).filter(visible=True).first
-              def wait(t,regex=False):
-                  visible(t,regex).wait_for(timeout=60000)
-              def click(t):
-                  visible(t).click()
-              def snapshot(label):
-                  data=page.evaluate("""() => ({dom:document.querySelectorAll('*').length,virtualPanels:document.querySelectorAll('[class*="VirtualizingStackPanel"]').length,images:document.querySelectorAll('img').length,heap:performance.memory?.usedJSHeapSize??null})""")
-                  measurements.append({"label":label,**data})
-                  print("MEASURE",label,data,flush=True)
-                  page.screenshot(path=str(diag/(label+".png")))
-              try:
-                  page.goto("http://127.0.0.1:8765/mms/wasm/",wait_until="domcontentloaded")
-                  wait("MMS | C# · XAML Web Technical Lab")
-                  wait(r"검색 720 / 생성",True)
-                  wait("Report 열기 / 재사용")
-                  snapshot("preview")
-                  assert len(wasm)>0
-                  click("Report 열기 / 재사용")
-                  wait(r"열린 Report 1",True)
-                  wait(r"전체 640 / 선택 0 / 제외 0",True)
-                  wait("Job별 썸네일 · 수직 Standard / 수평 Recycling")
-                  snapshot("report640")
-                  click("재사용")
-                  wait(r"열린 Report 1",True)
-                  click("전체 선택")
-                  wait(r"전체 640 / 선택 640 / 제외 0",True)
-                  click("제외")
-                  wait(r"전체 640 / 선택 0 / 제외 640",True)
-                  click("복원")
-                  wait(r"전체 640 / 선택 0 / 제외 0",True)
-                  click("원본")
-                  wait("합성 원본 이미지 탐색")
-                  snapshot("original")
-                  # The native child window chrome closes the popup; keyboard escape is also exercised if supported.
-                  page.keyboard.press("Escape")
-                  print("RUNTIME_BASIC_PASS",flush=True)
-                  assert any("ReactiveUI" in u for u in wasm), "ReactiveUI assembly not loaded"
-                  assert not errors,errors
-                  (diag/"result.json").write_text(json.dumps({"passed":True,"wasm_count":len(wasm),"measurements":measurements},ensure_ascii=False,indent=2))
-              finally:
-                  print("BODY",page.locator("body").inner_text(timeout=5000)[:6000],flush=True)
-                  print("ERRORS",errors,"WASM_COUNT",len(wasm),flush=True)
-                  (diag/"events.json").write_text(json.dumps(events,ensure_ascii=False,indent=2))
-                  (diag/"page.html").write_text(page.content())
-                  page.screenshot(path=str(diag/"last.png"),timeout=10000)
-                  b.close()
-          PY
+          timeout -k 5 240 python -u acceptance.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

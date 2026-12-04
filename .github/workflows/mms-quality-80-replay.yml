@@ -1,0 +1,52 @@
+name: MMS 80 exact staged site interaction verification
+on:
+  push:
+    branches: [mms-quality-candidate-80]
+    paths: ['.github/workflows/mms-quality-80-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-80-integrated-site
+          run-id: 47420360099
+          github-token: ${{ github.token }}
+          path: /tmp/site80
+      - run: |
+          mkdir -p /tmp/integration80
+          base64 -d mms-quality-80/integration-input.b64 > /tmp/integration80.zip
+          echo "1a44b55a53305e44cfad14a32882ea9995d971f2deb66b8da26eb2cc557bb8cd  /tmp/integration80.zip" | sha256sum -c
+          unzip -q /tmp/integration80.zip -d /tmp/integration80
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration80/browser.py')
+          s=p.read_text()
+          s=s.replace("box=loc(current).bounding_box();assert box,current","loc(current).scroll_into_view_if_needed();box=loc(current).bounding_box();assert box,current")
+          s=s.replace("            click(target)","            frame.locator('.opensilver-popup').filter(visible=True).get_by_text(target,exact=True).filter(visible=True).last.click()")
+          a=s.index('        next_button=original.locator(')
+          b=s.index('        next_button.click()',a)
+          s=s[:a]+"""        nav=image.locator('xpath=../following-sibling::div').filter(visible=True)
+                  assert nav.count()==2,nav.count()
+                  next_button=nav.last
+          """.replace('\n                  ','\n        ')+s[b:]
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site80 > /tmp/integration80/server.log 2>&1 &
+          python /tmp/integration80/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-80-replay-evidence
+          path: /tmp/integration80/evidence

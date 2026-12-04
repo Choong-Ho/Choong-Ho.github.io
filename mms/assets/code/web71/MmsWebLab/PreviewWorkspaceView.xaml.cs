@@ -1,34 +1,64 @@
-using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using IndependentDemo.Core;
 
 namespace MmsWebLab
 {
     public partial class PreviewWorkspaceView : UserControl
     {
+        #region Commands
+        private ICommand _pageCommand;
+        public ICommand PageCommand
+            => _pageCommand ??= new ViewCommand<string>(MovePage);
+        #endregion
+
         #region Constructors
         public PreviewWorkspaceView()
         {
             InitializeComponent();
-            PreviewList.SizeChanged += OnPreviewSizeChanged;
-            Loaded += OnLoaded;
         }
         #endregion
 
         #region Methods
-        private void OnLoaded(object sender, RoutedEventArgs e)
-            => ResizePreview();
-
-        private void OnPreviewSizeChanged(object sender, SizeChangedEventArgs e)
-            => ResizePreview();
-
-        private void ResizePreview()
+        // 페이지 이동은 업무 모델 대신 실제 패널의 뷰포트에 위임한다.
+        private void MovePage(string direction)
         {
-            if (DataContext is LotVariablePreviewModel model)
+            var panel = FindPanel(PreviewList);
+            if (panel == null)
             {
-                // 스크롤바 및 테두리 폭을 제외한 실제 배치 가능 폭을 전달한다.
-                model.ResizeViewport(Math.Max(0, PreviewList.ActualWidth - 24));
+                return;
             }
+
+            if (direction == "previous")
+            {
+                panel.PageUp();
+            }
+            else if (direction == "next")
+            {
+                panel.PageDown();
+            }
+        }
+
+        private static VirtualizingWrapPanel FindPanel(DependencyObject parent)
+        {
+            if (parent is VirtualizingWrapPanel panel)
+            {
+                return panel;
+            }
+
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                var result = FindPanel(VisualTreeHelper.GetChild(parent, i));
+                if (result != null)
+                {
+                    return result;
+                }
+            }
+
+            return null;
         }
         #endregion
     }

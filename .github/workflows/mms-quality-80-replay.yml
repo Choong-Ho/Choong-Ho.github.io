@@ -32,6 +32,8 @@ jobs:
           s=p.read_text()
           s=s.replace("box=loc(current).bounding_box();assert box,current","loc(current).scroll_into_view_if_needed();box=loc(current).bounding_box();assert box,current")
           s=s.replace("            click(target)","            frame.locator('.opensilver-popup').filter(visible=True).get_by_text(target,exact=True).filter(visible=True).last.click()")
+          s=s.replace("combo=loc('10000').bounding_box();assert combo", "loc('10000').scroll_into_view_if_needed();combo=loc('10000').bounding_box();assert combo")
+          s=s.replace("click('100000');click('Report 추가')", "frame.locator('.opensilver-popup').filter(visible=True).get_by_text('100000',exact=True).filter(visible=True).last.click();click('Report 추가')")
           a=s.index('        next_button=original.locator(')
           b=s.index('        next_button.click()',a)
           s=s[:a]+"""        nav=image.locator('xpath=../following-sibling::div').filter(visible=True)

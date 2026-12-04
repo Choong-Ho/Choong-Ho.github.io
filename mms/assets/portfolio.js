@@ -206,6 +206,7 @@
   byId('inspectClose').onclick=()=>closeInspector();
   inspector.addEventListener('cancel',event=>{event.preventDefault();closeInspector();});
   for(const [id,action] of [['inspectWrap','wrap'],['inspectFold','fold'],['inspectUnfold','unfold'],['inspectCopy','copy']])byId(id).onclick=()=>editorAction(action,byId(id));
+  byId('open-web-source')?.addEventListener('click', event=>{event.preventDefault();const catalog=byId('web-source-list');catalog.open=true;catalog.scrollIntoView({block:'start'});});
   byId('wasm-restart').onclick=()=>{stopLab();startLab();};
   window.addEventListener('pageshow',event=>{if(event.persisted && !byId('lab-page').hidden) startLab();});
   byId('wasm-stop').onclick=stopLab;

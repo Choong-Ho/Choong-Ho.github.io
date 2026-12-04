@@ -34,7 +34,29 @@ with sync_playwright() as p:
         assert buttons.count() < 100, buttons.count()
         boxes = [buttons.nth(i).bounding_box() for i in range(min(buttons.count(), 20))]
         assert len({round(x['y']) for x in boxes if x}) > 1, boxes
-        mark('CDU rows wrap and only limited containers are present')
+        mark('individual CDU cards wrap and only limited containers are present')
+        source = page.request.get('http://127.0.0.1:8766/mms/assets/code/web71/MmsWebLab/PreviewWorkspaceView.xaml').text()
+        panel_source = page.request.get('http://127.0.0.1:8766/mms/assets/code/web71/Demo.Web.Controls/VirtualizingWrapPanel.cs').text()
+        assert 'controls:VirtualizingWrapPanel' in source and 'PreviewRows' not in source
+        assert 'VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo' in panel_source
+        assert 'recycler.Recycle(position, 1)' in panel_source
+        status = frame.get_by_text(re.compile(r'검색 720 / 생성')).filter(visible=True).first
+        def preview_counts():
+            match = re.search(r'생성 ([0-9,]+) / 캐시 ([0-9,]+)', status.inner_text())
+            assert match, status.inner_text()
+            return tuple(int(value.replace(',', '')) for value in match.groups())
+        initial = preview_counts()
+        assert 0 < initial[0] < 100, initial
+        for _ in range(3):
+            exact('다음 페이지').click()
+            page.wait_for_timeout(300)
+            assert buttons.count() < 100, buttons.count()
+        moved = preview_counts()
+        assert moved[0] > initial[0] and moved[1] < 100, (initial, moved)
+        exact('이전 페이지').click()
+        page.wait_for_timeout(300)
+        assert buttons.count() < 100
+        mark('real per-item panel scrolls and creates only bounded visible maps')
 
         # 좁은 화면에서도 여섯 검색 컨트롤을 한 줄에 강제하지 않는다.
         page.set_viewport_size({'width': 1100, 'height': 1100})
@@ -87,7 +109,6 @@ with sync_playwright() as p:
         page.locator('.side-nav [data-nav="contribution"]').click()
         assert page.locator('#wasm-host iframe').count() == 1
         mark('runtime preserved across page navigation')
-        page.locator('.side-nav details[data-group="lab"] > summary').click()
         page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True).first.click()
         assert page.locator('#wasm-host iframe').count() == 1
         wait(r'열린 Report 0 / 생성된 세션 0')
@@ -98,8 +119,15 @@ with sync_playwright() as p:
         links = page.locator('a[href="./mms/"]')
         assert links.count() == 2
         for i in range(2):
-            assert 'design-jump' in links.nth(i).get_attribute('class').split()
-        mark('main link uses existing project design class')
+            link = links.nth(i)
+            assert link.get_attribute('class').split() == ['design-jump', 'resource-action']
+            assert 'MMS 클라이언트 기술 설계·시연 보기' in link.inner_text()
+        expected = page.locator('a[data-analytics-id="mirero-service-design"]').first
+        keys = ['display', 'alignItems', 'gap', 'fontSize', 'fontWeight', 'color', 'textDecorationLine']
+        def style(locator):
+            return locator.evaluate('(el, keys) => Object.fromEntries(keys.map(k => [k, getComputedStyle(el)[k]]))', keys)
+        assert style(links.first) == style(expected), (style(links.first), style(expected))
+        mark('main link text, layout and computed style match existing project design link')
         assert not errors, errors
     finally:
         (D / 'quality-result.json').write_text(json.dumps({'passed': passed, 'errors': errors}, ensure_ascii=False, indent=2))

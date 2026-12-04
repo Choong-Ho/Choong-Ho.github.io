@@ -55,7 +55,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(100)
         page.screenshot(path=str(D / 'preview-narrow.png'))
         mark('six search controls wrap within the iframe at a narrower viewport')
-        page.set_viewport_size({'width': 1440, 'height': 1100'})
+        page.set_viewport_size({'width': 1440, 'height': 1100})
 
         exact('분석 Report').click()
         exact('Report 추가').click()
@@ -75,12 +75,25 @@ with sync_playwright() as p:
         wait(r'열린 Report 2 / 생성된 세션 2')
         mark('explicit selection realizes once; reselection does not construct a new session')
         page.screenshot(path=str(D / 'report.png'))
+        # 비활성 Report를 닫고 다시 선택해도 이미 열린 Report는 재생성되지 않는다.
+        exact('Report 추가').click()
+        wait(r'열린 Report 3 / 생성된 세션 2')
+        exact('다른 탭 닫기').click()
+        wait(r'열린 Report 1 / 생성된 세션 1')
+        mark('close inactive and unrealized tabs without realizing them')
         exact('전체 닫기').click()
         wait(r'열린 Report 0 / 생성된 세션 0')
         mark('close all releases report sessions')
         page.locator('.side-nav [data-nav="contribution"]').click()
         assert page.locator('#wasm-host iframe').count() == 1
         mark('runtime preserved across page navigation')
+        page.locator('.side-nav details[data-group="lab"] > summary').click()
+        page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True).first.click()
+        assert page.locator('#wasm-host iframe').count() == 1
+        wait(r'열린 Report 0 / 생성된 세션 0')
+        page.locator('#wasm-stop').click()
+        assert page.locator('#wasm-host iframe').count() == 0
+        mark('explicit stop removes runtime after navigation and releases iframe')
         page.goto('http://127.0.0.1:8766/#mirero-mms', wait_until='domcontentloaded')
         links = page.locator('a[href="./mms/"]')
         assert links.count() == 2

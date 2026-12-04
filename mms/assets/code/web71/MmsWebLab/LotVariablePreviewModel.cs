@@ -13,7 +13,8 @@ namespace MmsWebLab
     public sealed class LotVariablePreviewModel : BaseViewModel
     {
 #region Fields
-        private const int PageSize = 6;
+        private const double CardWidth = 198;
+        private int _columns = 3;
         private static readonly string[] Fields =
         {
             "LOT",
@@ -35,8 +36,19 @@ namespace MmsWebLab
         private Preview[] _previews = Array.Empty<Preview>();
         public Preview[] Previews { get => _previews; private set => SetPropertyChanged(ref _previews, value); }
 
-        private Preview _previewFocus;
-        public Preview PreviewFocus { get => _previewFocus; private set => SetPropertyChanged(ref _previewFocus, value); }
+        private Preview[][] _previewRows = Array.Empty<Preview[]>();
+        public Preview[][] PreviewRows
+        {
+            get => _previewRows;
+            private set => SetPropertyChanged(ref _previewRows, value);
+        }
+
+        private Preview[] _previewFocus;
+        public Preview[] PreviewFocus
+        {
+            get => _previewFocus;
+            private set => SetPropertyChanged(ref _previewFocus, value);
+        }
 
         public string PreviewStatus => $"검색 {Previews.Length:N0} / 생성 {_cache.Created:N0} / 캐시 {_cache.Count} / 보간 {_cache.Maps.Sum(map => map.FieldBuilds)} / 색상 {_cache.Maps.Sum(map => map.ColorBuilds)}";
 
@@ -88,10 +100,22 @@ namespace MmsWebLab
         public ICommand NextCommand => _nextCommand ??= CreateCommand(() => MovePage(1));
 
         private ICommand _itemAppliedCommand;
-        public ICommand ItemAppliedCommand => _itemAppliedCommand ??= CreateCommand<Preview>(preview => preview.SetView());
+        public ICommand ItemAppliedCommand => _itemAppliedCommand ??= CreateCommand<Preview[]>(row =>
+        {
+            foreach (var preview in row)
+            {
+                preview.SetView();
+            }
+        });
 
         private ICommand _itemReleasedCommand;
-        public ICommand ItemReleasedCommand => _itemReleasedCommand ??= CreateCommand<Preview>(preview => preview.ReleaseView());
+        public ICommand ItemReleasedCommand => _itemReleasedCommand ??= CreateCommand<Preview[]>(row =>
+        {
+            foreach (var preview in row)
+            {
+                preview.ReleaseView();
+            }
+        });
 
         private ICommand _openReportCommand;
         public ICommand OpenReportCommand => _openReportCommand ??= CreateCommand<PreviewMetadata>(OpenReport);
@@ -130,6 +154,7 @@ namespace MmsWebLab
             _page = 0;
             PreviewFocus = null;
             Previews = _metadata.Where(m => Matches(m, filters)).Select(m => new Preview(m, () => Acquire(cache, m), () => Release(cache, m.Key), OpenReportCommand)).ToArray();
+            RebuildRows();
             foreach (var preview in previous)
             {
                 preview.Dispose();
@@ -152,21 +177,52 @@ namespace MmsWebLab
             return true;
         }
 
-        private void MovePage(int offset)
+        // 줄바꿈은 뷰포트 폭에 따라 계산하고 가상화 단위는 한 행으로 유지한다.
+        public void ResizeViewport(double width)
         {
-            if (Previews.Length == 0)
+            if (!double.IsFinite(width) || width <= 0)
             {
                 return;
             }
 
-            int next = Math.Max(0, Math.Min((Previews.Length - 1) / PageSize, _page + offset));
+            int columns = Math.Max(1, (int)(width / CardWidth));
+            if (columns == _columns)
+            {
+                return;
+            }
+
+            int anchor = _page * _columns;
+            _columns = columns;
+            _page = anchor / _columns;
+            RebuildRows();
+        }
+
+        private void RebuildRows()
+        {
+            PreviewFocus = null;
+            PreviewRows = Previews.Chunk(_columns).ToArray();
+            if (PreviewRows.Length > 0)
+            {
+                _page = Math.Min(_page, PreviewRows.Length - 1);
+                PreviewFocus = PreviewRows[_page];
+            }
+        }
+
+        private void MovePage(int offset)
+        {
+            if (PreviewRows.Length == 0)
+            {
+                return;
+            }
+
+            int next = Math.Max(0, Math.Min(PreviewRows.Length - 1, _page + offset * 2));
             if (next == _page)
             {
                 return;
             }
 
             _page = next;
-            PreviewFocus = Previews[_page * PageSize];
+            PreviewFocus = PreviewRows[_page];
         }
 
         private WaferMapViewModel Acquire(PreviewMapCache cache, PreviewMetadata metadata)
@@ -217,6 +273,7 @@ namespace MmsWebLab
             }
 
             _cache.Dispose();
+            PreviewRows = Array.Empty<Preview[]>();
             Previews = Array.Empty<Preview>();
         }
 #endregion

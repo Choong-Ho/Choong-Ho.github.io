@@ -1,0 +1,106 @@
+name: MMS 69 integrated acceptance
+on:
+  push:
+    branches: [mms-wasm-build-68]
+    paths: ['.github/workflows/mms-69-final.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms68-published-candidate
+          run-id: 47285276081
+          github-token: ${{ github.token }}
+          path: /tmp/mms
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms68-runtime-diagnostics
+          run-id: 47285276081
+          github-token: ${{ github.token }}
+          path: /tmp/mms/diagnostics
+      - name: Finalize and verify portfolio entry
+        run: |
+          python mms-build-68/finalize69.py /tmp/mms
+          cd /tmp/mms
+          pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+          python server.py 8765 >diagnostics/integration_server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/mms/ >/dev/null && break; sleep 1; done
+          python -u - <<'PY'
+          from pathlib import Path
+          import json, re, hashlib, zipfile, io
+          from playwright.sync_api import sync_playwright
+          from PIL import Image
+          import urllib.request, urllib.error
+          root=Path('.')
+          errors=[]
+          stages=[]
+          def mark(s): stages.append(s);print('PASS',s,flush=True)
+          with sync_playwright() as p:
+            b=p.chromium.launch()
+            page=b.new_page(viewport={'width':1440,'height':1100})
+            page.set_default_timeout(30000)
+            page.on('pageerror',lambda e:errors.append(str(e)))
+            page.goto('http://127.0.0.1:8765/mms/',wait_until='domcontentloaded')
+            page.locator('details[data-group="lab"] > summary').click()
+            page.locator('.side-nav a[data-nav="lab-page"]').click()
+            page.locator('#lab-page #add').click()
+            mark('existing 66 JavaScript lab opens report')
+            with page.expect_download() as d:
+              page.locator('#lab-page a[href="./downloads/MMS_CSharp_XAML_WebLab_69.zip"]').click()
+            d.value.save_as('diagnostics/downloaded_web_source.zip')
+            assert Path('diagnostics/downloaded_web_source.zip').read_bytes()==Path('staged_site/mms/downloads/MMS_CSharp_XAML_WebLab_69.zip').read_bytes()
+            assert zipfile.ZipFile('diagnostics/downloaded_web_source.zip').testzip() is None
+            mark('exact 69 CSharp/XAML source download')
+            page.screenshot(path='diagnostics/portfolio.png')
+            with page.expect_popup() as pop:
+              page.locator('#lab-page a[href="./wasm/"]').click()
+            app=pop.value
+            app.on('pageerror',lambda e:errors.append(str(e)))
+            app.get_by_text('MMS | C# · XAML Web Technical Lab',exact=True).wait_for(timeout=90000)
+            app.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.click()
+            app.get_by_text(re.compile(r'전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for()
+            app.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+            app.get_by_text(re.compile(r'전체 640 / 선택 640 / 제외 0')).filter(visible=True).first.wait_for()
+            mark('portfolio link launches actual WASM, report and selection')
+            app.screenshot(path='diagnostics/integrated_report.png')
+            app.get_by_text('전체 닫기',exact=True).filter(visible=True).first.click()
+            app.get_by_text(re.compile(r'열린 Report 0')).filter(visible=True).first.wait_for()
+            mark('integrated report closes')
+            assert not errors,errors
+            b.close()
+          data=[]
+          for size in [100,600]:
+            content=urllib.request.urlopen('http://127.0.0.1:8765/image?id=1&size='+str(size)).read()
+            assert Image.open(io.BytesIO(content)).size==(size,size)
+            data.append({'size':size,'bytes':len(content)})
+          assert data[0]['bytes']<data[1]['bytes']
+          try: urllib.request.urlopen('http://127.0.0.1:8765/image?id=97&size=100')
+          except urllib.error.HTTPError as ex: assert ex.code==404
+          else: raise AssertionError('missing-image contract')
+          mark('HTTP resize 100/600 and missing-image response')
+          Path('diagnostics/integration.json').write_text(json.dumps({'passed':stages,'errors':errors,'http':data},ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms69-integration-evidence
+          path: /tmp/mms/diagnostics
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: mms69-final-verified
+          include-hidden-files: true
+          path: |
+            /tmp/mms/staged_site
+            /tmp/mms/server.py
+            /tmp/mms/diagnostics

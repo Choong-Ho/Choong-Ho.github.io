@@ -1,0 +1,62 @@
+name: MMS 68 bounded browser diagnostics
+on:
+  push:
+    branches: [mms-wasm-build-68]
+    paths: ['.github/workflows/mms68-diagnostics.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms68-published-candidate
+          run-id: 47255051966
+          github-token: ${{ github.token }}
+          path: /tmp/mms
+      - run: pip install playwright Pillow && python -m playwright install --with-deps chromium
+      - name: Probe exact compiled artifact
+        run: |
+          cd /tmp/mms
+          mkdir -p diagnostics
+          python server.py 8765 > diagnostics/server.log 2>&1 &
+          timeout -k 5 150 python -u - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import re,time
+          with sync_playwright() as p:
+              print('BROWSER_START',flush=True)
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':1440,'height':1100})
+              page.set_default_timeout(12000)
+              page.on('console',lambda m:print('CONSOLE',m.type,m.text[:1500],flush=True))
+              page.on('pageerror',lambda e:print('PAGEERROR',e,flush=True))
+              page.goto('http://127.0.0.1:8765/mms/wasm/',wait_until='domcontentloaded',timeout=20000)
+              print('NAVIGATED',flush=True)
+              btn=page.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first
+              btn.wait_for(timeout=45000)
+              print('PREVIEW_READY',page.locator('body').inner_text()[:300],flush=True)
+              page.screenshot(path='diagnostics/preview.png',timeout=5000)
+              print('CLICK',flush=True)
+              btn.click(timeout=10000)
+              print('CLICK_RETURN',flush=True)
+              page.wait_for_timeout(2000)
+              print('AFTER_CLICK',page.locator('body').inner_text(timeout=5000)[:2000],flush=True)
+              page.screenshot(path='diagnostics/report.png',timeout=5000)
+              page.get_by_text(re.compile(r'열린 Report 1')).filter(visible=True).first.wait_for(timeout=10000)
+              page.get_by_text(re.compile(r'전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=10000)
+              print('REPORT_OPEN_PASS',flush=True)
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms68-bounded-diagnostics
+          path: /tmp/mms/diagnostics
+          if-no-files-found: warn

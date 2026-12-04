@@ -37,7 +37,7 @@ jobs:
           s=s[:a]+"""        nav=image.locator('xpath=../following-sibling::div').filter(visible=True)
                   assert nav.count()==2,nav.count()
                   next_button=nav.last
-          """.replace('\n                  ','\n        ')+s[b:]
+          """.replace('\n                  ','\n        ').rstrip()+"\n"+s[b:]
           compile(s,str(p),'exec')
           p.write_text(s)
           PY

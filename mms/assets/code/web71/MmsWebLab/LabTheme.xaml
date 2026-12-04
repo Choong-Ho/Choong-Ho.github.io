@@ -183,4 +183,64 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- ScrollViewer의 ItemsPresenter 계약을 유지하고 탐색 UI를 공통 템플릿에 결합한다. -->
+    <Style x:Key="ThumbnailNavigationListStyle" TargetType="imaging:ThumbnailListBox">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="imaging:ThumbnailListBox">
+                    <Grid>
+                        <ScrollViewer
+                            x:Name="ScrollViewer"
+                            HorizontalScrollBarVisibility="Hidden"
+                            VerticalScrollBarVisibility="Disabled"
+                            Padding="32,0">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                        <StackPanel
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding LeftNavigation, RelativeSource={RelativeSource TemplatedParent}}">
+                            <controls:PathRepeatButton
+                                Style="{StaticResource NavigationStyle}"
+                                Data="{StaticResource NavigateFirst}"
+                                PathBgOpacity="0.55"
+                                Margin="0,2"
+                                Command="{Binding ScrollCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                CommandParameter="first"
+                                AutomationProperties.Name="처음 썸네일"/>
+                            <controls:PathRepeatButton
+                                Style="{StaticResource NavigationStyle}"
+                                Data="{StaticResource NavigatePrevious}"
+                                PathBgOpacity="0.55"
+                                Margin="0,2"
+                                Command="{Binding ScrollCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                CommandParameter="prev"
+                                AutomationProperties.Name="이전 썸네일"/>
+                        </StackPanel>
+                        <StackPanel
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding RightNavigation, RelativeSource={RelativeSource TemplatedParent}}">
+                            <controls:PathRepeatButton
+                                Style="{StaticResource NavigationStyle}"
+                                Data="{StaticResource NavigateNext}"
+                                PathBgOpacity="0.55"
+                                Margin="0,2"
+                                Command="{Binding ScrollCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                CommandParameter="next"
+                                AutomationProperties.Name="다음 썸네일"/>
+                            <controls:PathRepeatButton
+                                Style="{StaticResource NavigationStyle}"
+                                Data="{StaticResource NavigateLast}"
+                                PathBgOpacity="0.55"
+                                Margin="0,2"
+                                Command="{Binding ScrollCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                CommandParameter="last"
+                                AutomationProperties.Name="마지막 썸네일"/>
+                        </StackPanel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

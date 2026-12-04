@@ -12,9 +12,7 @@ namespace MmsWebLab
     // 검색 조건/미리보기/분석 탭 요청을 독립 ViewModel이 소유한다.
     public sealed class LotVariablePreviewModel : BaseViewModel
     {
-#region Fields
-        private const double CardWidth = 198;
-        private int _columns = 3;
+        #region Fields
         private static readonly string[] Fields =
         {
             "LOT",
@@ -27,28 +25,13 @@ namespace MmsWebLab
         private readonly PreviewMetadata[] _metadata = Enumerable.Range(0, 720).Select(i => new PreviewMetadata(i)).ToArray();
         private readonly Action<PreviewMetadata> _openReport;
         private PreviewMapCache _cache = new PreviewMapCache(12);
-        private int _page;
         private double _minimum = 27, _maximum = 35;
-#endregion
-#region Properties
+        #endregion
+        #region Properties
         public LotStandardDataFinderViewModel[] Finders { get; }
 
         private Preview[] _previews = Array.Empty<Preview>();
         public Preview[] Previews { get => _previews; private set => SetPropertyChanged(ref _previews, value); }
-
-        private Preview[][] _previewRows = Array.Empty<Preview[]>();
-        public Preview[][] PreviewRows
-        {
-            get => _previewRows;
-            private set => SetPropertyChanged(ref _previewRows, value);
-        }
-
-        private Preview[] _previewFocus;
-        public Preview[] PreviewFocus
-        {
-            get => _previewFocus;
-            private set => SetPropertyChanged(ref _previewFocus, value);
-        }
 
         public string PreviewStatus => $"검색 {Previews.Length:N0} / 생성 {_cache.Created:N0} / 캐시 {_cache.Count} / 보간 {_cache.Maps.Sum(map => map.FieldBuilds)} / 색상 {_cache.Maps.Sum(map => map.ColorBuilds)}";
 
@@ -88,42 +71,26 @@ namespace MmsWebLab
 
         private string _rangeError;
         public string RangeError { get => _rangeError; private set => SetPropertyChanged(ref _rangeError, value); }
-#endregion
-#region Commands
+        #endregion
+        #region Commands
         private ICommand _searchCommand;
         public ICommand SearchCommand => _searchCommand ??= CreateCommand(Search);
 
-        private ICommand _previousCommand;
-        public ICommand PreviousCommand => _previousCommand ??= CreateCommand(() => MovePage(-1));
-
-        private ICommand _nextCommand;
-        public ICommand NextCommand => _nextCommand ??= CreateCommand(() => MovePage(1));
-
         private ICommand _itemAppliedCommand;
-        public ICommand ItemAppliedCommand => _itemAppliedCommand ??= CreateCommand<Preview[]>(row =>
-        {
-            foreach (var preview in row)
-            {
-                preview.SetView();
-            }
-        });
+        public ICommand ItemAppliedCommand
+            => _itemAppliedCommand ??= CreateCommand<Preview>(ApplyPreview);
 
         private ICommand _itemReleasedCommand;
-        public ICommand ItemReleasedCommand => _itemReleasedCommand ??= CreateCommand<Preview[]>(row =>
-        {
-            foreach (var preview in row)
-            {
-                preview.ReleaseView();
-            }
-        });
+        public ICommand ItemReleasedCommand
+            => _itemReleasedCommand ??= CreateCommand<Preview>(ReleasePreview);
 
         private ICommand _openReportCommand;
         public ICommand OpenReportCommand => _openReportCommand ??= CreateCommand<PreviewMetadata>(OpenReport);
 
         private ICommand _applyRangeCommand;
         public ICommand ApplyRangeCommand => _applyRangeCommand ??= CreateCommand(ApplyRange);
-#endregion
-#region Constructors
+        #endregion
+        #region Constructors
         public LotVariablePreviewModel(Action<PreviewMetadata> openReport)
         {
             _openReport = openReport;
@@ -135,8 +102,8 @@ namespace MmsWebLab
 
             Search();
         }
-#endregion
-#region Methods
+        #endregion
+        #region Methods
         private void OpenReport(PreviewMetadata metadata)
         {
             if (metadata != null)
@@ -151,10 +118,7 @@ namespace MmsWebLab
             var previous = Previews;
             var previousCache = _cache;
             var cache = _cache = new PreviewMapCache(12);
-            _page = 0;
-            PreviewFocus = null;
             Previews = _metadata.Where(m => Matches(m, filters)).Select(m => new Preview(m, () => Acquire(cache, m), () => Release(cache, m.Key), OpenReportCommand)).ToArray();
-            RebuildRows();
             foreach (var preview in previous)
             {
                 preview.Dispose();
@@ -177,52 +141,14 @@ namespace MmsWebLab
             return true;
         }
 
-        // 줄바꿈은 뷰포트 폭에 따라 계산하고 가상화 단위는 한 행으로 유지한다.
-        public void ResizeViewport(double width)
+        private static void ApplyPreview(Preview preview)
         {
-            if (!double.IsFinite(width) || width <= 0)
-            {
-                return;
-            }
-
-            int columns = Math.Max(1, (int)(width / CardWidth));
-            if (columns == _columns)
-            {
-                return;
-            }
-
-            int anchor = _page * _columns;
-            _columns = columns;
-            _page = anchor / _columns;
-            RebuildRows();
+            preview.SetView();
         }
 
-        private void RebuildRows()
+        private static void ReleasePreview(Preview preview)
         {
-            PreviewFocus = null;
-            PreviewRows = Previews.Chunk(_columns).ToArray();
-            if (PreviewRows.Length > 0)
-            {
-                _page = Math.Min(_page, PreviewRows.Length - 1);
-                PreviewFocus = PreviewRows[_page];
-            }
-        }
-
-        private void MovePage(int offset)
-        {
-            if (PreviewRows.Length == 0)
-            {
-                return;
-            }
-
-            int next = Math.Max(0, Math.Min(PreviewRows.Length - 1, _page + offset * 2));
-            if (next == _page)
-            {
-                return;
-            }
-
-            _page = next;
-            PreviewFocus = PreviewRows[_page];
+            preview.ReleaseView();
         }
 
         private WaferMapViewModel Acquire(PreviewMapCache cache, PreviewMetadata metadata)
@@ -273,9 +199,8 @@ namespace MmsWebLab
             }
 
             _cache.Dispose();
-            PreviewRows = Array.Empty<Preview[]>();
             Previews = Array.Empty<Preview>();
         }
-#endregion
+        #endregion
     }
 }

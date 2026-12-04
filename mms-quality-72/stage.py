@@ -40,7 +40,13 @@ changes = subprocess.check_output(['git','diff','--name-only','74f4dd51b35e6b9f1
 for name in changes:
     source = repo / name
     if source.suffix in ('.cs','.xaml') and source.is_file():
-        assert source.read_bytes() == (site / name).read_bytes(), f'Changed source omitted from actual build: {name}'
+        rel = source.relative_to(repo / 'mms/assets/code/web71').as_posix()
+        preformat = json.loads((root / 'diagnostics/source-overlay.json').read_text())
+        assert preformat[rel] == hashlib.sha256(source.read_bytes()).hexdigest(), f'Changed source omitted from overlay: {name}'
+        # build.py uses Roslyn CodeQuality to normalize braces and whitespace.
+        # Its post-format input must exactly match the compiled project mirror.
+        formatted = root / ('shared' if rel.startswith('Demo.Web.Core/') else 'overlay') / source.name
+        assert formatted.read_bytes() == (site / name).read_bytes(), f'Compiled input/mirror differs: {name}'
 assert b'private int _delay;' in (target / 'assets/code/web71/Demo.Web.Imaging/ThumbnailImageStore.cs').read_bytes()
 print('ALL_CHANGED_CSHARP_XAML_VERIFIED', len(changes))
 (site / '.nojekyll').touch()

@@ -80,6 +80,13 @@ jobs:
       - name: Stage complete independent candidate with current portfolio shell
         run: |
           python mms-quality-72/stage.py "$GITHUB_WORKSPACE" /tmp/mms
+      - name: Preserve exact staged build for diagnostic replay
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms-quality-72-staged-unverified
+          path: /tmp/mms/quality_site
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Real browser regression on candidate
         shell: bash
         run: |
@@ -98,7 +105,7 @@ jobs:
           source=source.replace('127.0.0.1:8765','127.0.0.1:8766')
           old="click('100000');click('Report 추가')"
           assert source.count(old)==1
-          source=source.replace(old,"click('100000');click('Report 추가');click('Report-2')")
+          source=source.replace(old,"click('100000');click('Report 추가');click('Report-1')")
           Path('legacy72_acceptance.py').write_text(source)
           PY
           timeout -k 5 240 python -u legacy72_acceptance.py

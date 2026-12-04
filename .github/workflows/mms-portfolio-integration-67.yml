@@ -1,0 +1,112 @@
+name: MMS integrated portfolio acceptance
+on:
+  push:
+    branches: [mms-wasm-build-67]
+    paths: ['.github/workflows/mms-portfolio-integration-67.yml','mms-build/portfolio67.html']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-wasm-runtime-verified
+          run-id: 47247881622
+          github-token: ${{ github.token }}
+          path: /tmp/mms
+      - name: Stage exact integrated portfolio and validate source downloads
+        run: |
+          cp mms-build/portfolio67.html /tmp/mms/staged_site/mms/index.html
+          python - <<'PY'
+          from pathlib import Path
+          import re,base64,hashlib,json,zipfile,io
+          p=Path("/tmp/mms")
+          site=p/"staged_site"
+          html=(site/"mms/index.html").read_text()
+          old=Path("mms/index.html").read_text()
+          scripts=lambda x:re.findall(r"<script\b[^>]*>.*?</script\s*>",x,re.S|re.I)
+          assert scripts(html)==scripts(old) and len(scripts(old))==14
+          def get_zip(h,name):
+              m=re.search(r'download="'+re.escape(name)+r'" href="data:application/zip;base64,([^"]+)"',h)
+              assert m,name
+              return base64.b64decode(m.group(1))
+          wpf="MMS_WPF_Technical_Lab_62.zip"
+          assert get_zip(html,wpf)==get_zip(old,wpf)
+          z=zipfile.ZipFile(io.BytesIO(get_zip(html,"MMS_CSharp_XAML_WebLab_67_source.zip")))
+          assert z.testzip() is None
+          for folder in ("shared","overlay"):
+              for f in (p/folder).glob("*"):
+                  assert z.read(folder+"/"+f.name)==f.read_bytes(),f
+          assert b"libs/OpenSilver.js" in z.read("build.py")
+          assert (site/"mms/wasm/index.html").is_file()
+          (site/".nojekyll").touch()
+          manifest={str(f.relative_to(site)):hashlib.sha256(f.read_bytes()).hexdigest() for f in site.rglob("*") if f.is_file() and f.name!="build-manifest.json"}
+          (site/"build-manifest.json").write_text(json.dumps(manifest,indent=2))
+          print("SOURCE_AND_EXISTING_SCRIPTS_PASS")
+          PY
+      - name: Verify browser launch from portfolio and existing JS behavior
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          cd /tmp/mms
+          mkdir -p integration
+          python -m http.server 8765 --bind 127.0.0.1 --directory staged_site >integration/http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/mms/ >/dev/null && break; sleep 1; done
+          python -u - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import re,json
+          d=Path("integration")
+          errors=[]; wasm=[]; result={"passed":False}
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              ctx=b.new_context(viewport={"width":1440,"height":1000})
+              def listen(pg):
+                  pg.on("pageerror",lambda e:errors.append(str(e)))
+                  pg.on("response",lambda r:wasm.append(r.url) if r.ok and ".wasm" in r.url else None)
+              ctx.on("page",listen)
+              page=ctx.new_page()
+              try:
+                  page.goto("http://127.0.0.1:8765/mms/",wait_until="domcontentloaded")
+                  page.locator('details[data-group="lab"] > summary').click()
+                  page.locator('a[data-nav="lab-page"]').click()
+                  page.locator("#lab-page").wait_for(state="visible")
+                  page.locator("#add").click()
+                  page.screenshot(path=str(d/"existing-js.png"))
+                  print("EXISTING_JS_PASS",flush=True)
+                  with page.expect_popup() as info:
+                      page.locator('#lab-page a[href="./wasm/"]').click()
+                  app=info.value
+                  app.get_by_text("MMS | C# · XAML Web Technical Lab",exact=True).wait_for(timeout=60000)
+                  app.get_by_text(re.compile(r"검색 720 / 표시 6")).first.wait_for(timeout=20000)
+                  app.get_by_text("Report 열기 / 재사용",exact=True).first.click()
+                  app.get_by_text(re.compile(r"열린 Report 1")).first.wait_for(timeout=20000)
+                  app.get_by_text("전체 선택",exact=True).filter(visible=True).first.click()
+                  app.get_by_text(re.compile(r"전체 640 / 선택 640")).first.wait_for(timeout=20000)
+                  app.screenshot(path=str(d/"actual-wasm-report.png"))
+                  assert any("MmsWebLab." in x for x in wasm),wasm
+                  assert not errors,errors
+                  result={"passed":True,"entry":"portfolio -> WASM -> Report selection","wasm_count":len(wasm),"errors":errors}
+                  print("INTEGRATION_PASS",result,flush=True)
+              finally:
+                  (d/"result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
+                  print("ERRORS",errors,flush=True)
+                  page.screenshot(path=str(d/"portfolio-last.png"))
+                  b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-portfolio-integration-evidence
+          path: /tmp/mms/integration
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: mms-portfolio-67-deploy-ready
+          path: /tmp/mms/staged_site
+          include-hidden-files: true

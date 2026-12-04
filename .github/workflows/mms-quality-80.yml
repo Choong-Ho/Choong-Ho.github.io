@@ -1,0 +1,62 @@
+name: MMS 80 scope transaction and popup input regression
+on:
+  push:
+    branches: [mms-quality-candidate-80]
+    paths: ['.github/workflows/mms-quality-80.yml']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact source and integration input
+        run: |
+          base64 -d mms-quality-80/build-input.b64 > /tmp/mms80.zip
+          echo "fcb16b757cdabb6347c18b1c7a8036163d011b2359947f37db3fa498e9a75de8  /tmp/mms80.zip" | sha256sum -c
+          base64 -d mms-quality-80/integration-input.b64 > /tmp/integration80.zip
+          echo "1a44b55a53305e44cfad14a32882ea9995d971f2deb66b8da26eb2cc557bb8cd  /tmp/integration80.zip" | sha256sum -c
+          mkdir -p /tmp/mms80 /tmp/integration80
+          unzip -q /tmp/mms80.zip -d /tmp/mms80
+          unzip -q /tmp/integration80.zip -d /tmp/integration80
+          python -m py_compile /tmp/integration80/browser.py /tmp/integration80/stage.py
+      - name: Install required workload and dependencies
+        working-directory: /tmp/mms80
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Run core regression and compile actual CSharp and XAML
+        working-directory: /tmp/mms80
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms80-build.log
+      - name: Stage exact public candidate
+        run: python /tmp/integration80/stage.py "$GITHUB_WORKSPACE" /tmp/mms80 /tmp/site80 /tmp/mms80.zip /tmp/integration80/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-80-integrated-site
+          path: /tmp/site80
+          include-hidden-files: true
+      - name: Actual integrated browser verification
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site80 > /tmp/integration80/server.log 2>&1 &
+          python /tmp/integration80/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-80-verification-evidence
+          path: |
+            /tmp/mms80-build.log
+            /tmp/mms80/site-manifest.json
+            /tmp/integration80/server.log
+            /tmp/integration80/evidence
+          if-no-files-found: warn

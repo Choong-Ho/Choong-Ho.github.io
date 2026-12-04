@@ -25,6 +25,7 @@ jobs:
           cd /tmp/mms
           dotnet --info
           dotnet workload install wasm-tools --skip-manifest-update
+          pip install brotli
           python -u build.py
       - name: Preserve compile and deployment evidence
         uses: actions/upload-artifact@v4
@@ -39,8 +40,9 @@ jobs:
             /tmp/mms/build.py
             /tmp/mms/global.json
             /tmp/mms/server.py
-            /tmp/mms/generated_host/MmsWebLab/MmsWebLab.csproj
-            /tmp/mms/generated_host/MmsWebLab.Browser/MmsWebLab.Browser.csproj
+            /tmp/mms/generated_host/*/*.csproj
+            /tmp/mms/split_projects.py
+            /tmp/mms/patch_input_bridge.py
           if-no-files-found: error
       - name: Runtime and source acceptance
         run: |

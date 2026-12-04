@@ -26,7 +26,11 @@ jobs:
           mkdir /tmp/mms76
           unzip -q /tmp/mms76.zip -d /tmp/mms76
       - name: Install WASM build workload
-        run: dotnet workload install wasm-tools --skip-manifest-update
+        working-directory: /tmp/mms76
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          dotnet workload list
       - name: Compile actual CSharp and XAML and execute core regression
         shell: bash
         run: |

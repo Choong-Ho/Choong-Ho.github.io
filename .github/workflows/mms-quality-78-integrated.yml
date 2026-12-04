@@ -1,0 +1,64 @@
+name: MMS 78 exact runtime and portfolio integration
+on:
+  push:
+    branches: [mms-quality-candidate-78-integrated]
+    paths: ['mms-quality-78/**','.github/workflows/mms-quality-78-integrated.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact integration and source inputs
+        run: |
+          base64 -d mms-quality-78/build-input.b64 > /tmp/mms78.zip
+          echo "b40cbcef8ef19a4def57cb70edfa457d819b8fc8c7b7bf3d42bea6203197c07c  /tmp/mms78.zip" | sha256sum -c
+          mkdir -p /tmp/mms78 /tmp/integration78
+          unzip -q /tmp/mms78.zip -d /tmp/mms78
+          base64 -d mms-quality-78/integration-input.b64 > /tmp/integration78.zip
+          echo "8fbc0d3ddfbd17be3332bedda5fda41c39bbbbe94cdb2b630e13d5b8fdb0927a  /tmp/integration78.zip" | sha256sum -c
+          unzip -q /tmp/integration78.zip -d /tmp/integration78
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-78-compiled-runtime
+          run-id: 47410423965
+          github-token: ${{ github.token }}
+          path: /tmp/mms78/published/wwwroot
+      - name: Verify runtime file bytes and stage exact public candidate
+        run: |
+          python -m pip install brotli playwright
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          p=Path('/tmp/mms78/published/wwwroot')
+          h=hashlib.sha256()
+          fs=sorted(x for x in p.rglob('*') if x.is_file())
+          for f in fs: h.update(f.relative_to(p).as_posix().encode()+b'\0'+hashlib.sha256(f.read_bytes()).digest())
+          assert len(fs)==817 and h.hexdigest()=='885fc2e6daa3469abdcc04c26f800faf7535c6a936a50ddd6ebc90303cfafb1f'
+          print('EXACT_RUNTIME_MATCH',len(fs))
+          PY
+          python /tmp/integration78/stage.py "$GITHUB_WORKSPACE" /tmp/mms78 /tmp/site78 /tmp/mms78.zip /tmp/integration78/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-78-integrated-site
+          path: /tmp/site78
+          include-hidden-files: true
+      - name: Execute real integrated browser regression
+        run: |
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --directory /tmp/site78 > /tmp/integration78/server.log 2>&1 &
+          python /tmp/integration78/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-78-integrated-evidence
+          path: |
+            /tmp/integration78/evidence
+            /tmp/integration78/server.log
+            /tmp/mms78/site-manifest.json

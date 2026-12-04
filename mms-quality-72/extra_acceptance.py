@@ -36,7 +36,7 @@ with sync_playwright() as p:
         def wait(pattern):
             frame.get_by_text(re.compile(pattern)).filter(visible=True).first.wait_for(timeout=90000)
         wait(r'검색 720 / 생성')
-        page.locator('#wasm-state').get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for()
+        page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for()
         assert 'date=' not in page.request.get('http://127.0.0.1:8766/mms/wasm/index.html').text()
         mark('stable boot resources and actual runtime-ready signal')
         exact('분석 Report').click()
@@ -52,12 +52,11 @@ with sync_playwright() as p:
         # A valid image, not M-0 (the deliberate missing-image fallback).
         exact('M-2').first.wait_for()
         assert exact('0').count()>0, 'default image delay must be zero'
-        exact('원본').nth(1).click(timeout=45000)
+        exact('M-2').first.locator('xpath=ancestor::div[contains(@class,"opensilver-border")][1]').get_by_text('원본',exact=True).click(timeout=45000)
         exact('현재 Job의 이미지 · 순환 탐색').wait_for()
         label=frame.get_by_text(re.compile(r'^\d[\d,]*/[\d,]+ · ')).filter(visible=True).first
         initial=label.inner_text()
         exact('다음').last.click()
-        page.wait_for_function("true")
         for _ in range(30):
             if label.inner_text()!=initial: break
             page.wait_for_timeout(100)

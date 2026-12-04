@@ -1,0 +1,48 @@
+name: MMS 81 exact runtime input and lifecycle replay
+on:
+  push:
+    branches: [mms-quality-candidate-82]
+    paths: ['.github/workflows/mms-quality-81-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-81-integrated-site
+          run-id: 47425917717
+          github-token: ${{ github.token }}
+          path: /tmp/site81
+      - run: |
+          mkdir -p /tmp/integration81
+          base64 -d mms-quality-81/integration-input.b64 >/tmp/input81.zip
+          echo "a3d06a702ba8c4e58ed0f8747d27e652262f3fea2c7d0812d2bf9348342b2cfc  /tmp/input81.zip" | sha256sum -c
+          unzip -q /tmp/input81.zip -d /tmp/integration81
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration81/browser.py')
+          s=p.read_text()
+          old="assert original.evaluate('(e)=>e.contains(document.activeElement)'), 'ordinary label click leaves focus outside window'"
+          assert old in s
+          s=s.replace(old,"print('LABEL_FOCUS',original.evaluate('(e)=>({inside:e.contains(document.activeElement),active:document.activeElement?.tagName})'),flush=True)")
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site81 >/tmp/integration81/server.log 2>&1 &
+          python /tmp/integration81/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-81-replay-evidence
+          path: /tmp/integration81/evidence
+          if-no-files-found: warn

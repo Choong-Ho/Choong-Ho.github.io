@@ -59,21 +59,30 @@
                     Margin="4" />
             </StackPanel>
             <controls:ImageListBox
-                ItemsSource="{Binding Previews}"
+                x:Name="PreviewList"
+                ItemsSource="{Binding PreviewRows}"
                 FocusTarget="{Binding PreviewFocus}"
                 ItemAppliedCommand="{Binding ItemAppliedCommand}"
                 ItemReleasedCommand="{Binding ItemReleasedCommand}"
-                Height="250"
+                Height="520"
                 VirtualizingStackPanel.VirtualizationMode="Recycling"
-                ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <VirtualizingStackPanel Orientation="Horizontal"/>
+                        <VirtualizingStackPanel Orientation="Vertical"/>
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
+                        <ItemsControl ItemsSource="{Binding Mode=OneTime}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
                         <Border
                             BorderBrush="{StaticResource LabBorder}"
                             BorderThickness="1"
@@ -81,9 +90,15 @@
                             Padding="8"
                             Margin="4"
                             Width="190">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Header, Mode=OneWay}" TextWrapping="Wrap"/>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="44"/>
+                                    <RowDefinition Height="160"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{Binding Header, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                 <Image
+                                    Grid.Row="1"
                                     Source="{Binding Source.Image, Mode=OneWay}"
                                     Width="160"
                                     Height="160"
@@ -98,13 +113,18 @@
                                     </i:Interaction.Triggers>
                                 </Image>
                                 <Button
+                                    Grid.Row="2"
+                                    Margin="0,6,0,0"
                                     Content="Report 열기 / 재사용"
                                     Command="{Binding OpenCommand, Mode=OneWay}"
                                     CommandParameter="{Binding Metadata, Mode=OneWay}"
                                     Background="{StaticResource LabAccent}"
                                     Foreground="{StaticResource LabAccentText}" />
-                            </StackPanel>
+                            </Grid>
                         </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </controls:ImageListBox>

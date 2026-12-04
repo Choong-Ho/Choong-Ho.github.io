@@ -41,6 +41,45 @@ namespace IndependentDemo.Core
 
         public event Action SelectionChanged;
 
+        // 단순 추가는 선택이나 분석 데이터 생성을 유발하지 않는다.
+        public TabEntry<T> AddDeferred(string key, string title, bool isPinned, Func<T> factory)
+        {
+            Check();
+
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                throw new ArgumentException("A stable key is required.", nameof(key));
+            }
+
+            if (_closing.ContainsKey(key))
+            {
+                throw new InvalidOperationException("This tab is still closing.");
+            }
+
+            if (_index.TryGetValue(key, out var existing))
+            {
+                return existing;
+            }
+
+            if (_items.Count + _closing.Count >= _maxOpen)
+            {
+                throw new InvalidOperationException("Workspace capacity reached. Close a report first.");
+            }
+
+            _mutating = true;
+            try
+            {
+                var entry = new TabEntry<T>(key, title, isPinned, factory);
+                _index.Add(key, entry);
+                _items.Add(entry);
+                return entry;
+            }
+            finally
+            {
+                _mutating = false;
+            }
+        }
+
         public TabEntry<T> Open(string key, Func<T> factory)
         {
             Check();
@@ -102,6 +141,17 @@ namespace IndependentDemo.Core
             _mutating = true;
             try
             {
+                if (!entry.IsRealized)
+                {
+                    var session = entry.CreateSession() ?? throw new InvalidOperationException("Session factory returned null.");
+                    if (_items.Any(x => ReferenceEquals(x.Session, session)) || _closing.Values.Any(x => ReferenceEquals(x, session)))
+                    {
+                        throw new InvalidOperationException("A session can have only one owner.");
+                    }
+
+                    entry.AttachSession(session);
+                }
+
                 SetSelected(entry);
             }
             finally
@@ -234,6 +284,7 @@ namespace IndependentDemo.Core
             {
                 int position = _items.IndexOf(entry);
                 _closing.Add(entry.Key, entry.Session);
+                entry.ReleaseFactory();
                 _index.Remove(entry.Key);
                 // 컬렉션 제거 및 모델 종료 전에 View를 분리한다.
                 try
@@ -259,7 +310,26 @@ namespace IndependentDemo.Core
                 {
                     try
                     {
-                        SetSelected(_items.Count == 0 ? null : _items[Math.Min(position, _items.Count - 1)]);
+                        // 닫기 때문에 아직 열지 않은 분석을 실행하지 않는다.
+                        TabEntry<T> next = null;
+                        for (int distance = 0; distance < _items.Count; distance++)
+                        {
+                            int right = position + distance;
+                            int left = position - distance - 1;
+                            if (right < _items.Count && _items[right].IsRealized)
+                            {
+                                next = _items[right];
+                                break;
+                            }
+
+                            if (left >= 0 && _items[left].IsRealized)
+                            {
+                                next = _items[left];
+                                break;
+                            }
+                        }
+
+                        SetSelected(next);
                     }
                     catch (Exception ex)
                     {
@@ -283,7 +353,10 @@ namespace IndependentDemo.Core
         {
             try
             {
-                await entry.Session.CloseAsync();
+                if (entry.IsRealized)
+                {
+                    await entry.Session.CloseAsync();
+                }
             }
             catch (Exception ex)
             {

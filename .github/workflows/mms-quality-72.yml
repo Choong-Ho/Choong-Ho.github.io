@@ -1,0 +1,69 @@
+name: MMS 72 candidate build and regression
+on:
+  push:
+    branches: [mms-quality-candidate-72]
+    paths: ['.github/workflows/mms-quality-72.yml', 'mms/assets/code/web71/**', 'mms/assets/portfolio.*', 'mms-quality-72/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact r6 package and apply candidate source overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin mms-release-71-r6
+          git show e614160ec61546434aafb42576266d0b07b2b81f:mms-build-71/candidate.b64 | base64 -d > /tmp/mms71.zip
+          test "$(sha256sum /tmp/mms71.zip | cut -d' ' -f1)" = f8e87e3553a5a8ddc0a79f3714acc9322134328be6b2e9a3b04209b192bc9d11
+          mkdir /tmp/mms
+          unzip -q /tmp/mms71.zip -d /tmp/mms
+          python mms-quality-72/prepare.py "$GITHUB_WORKSPACE" /tmp/mms
+      - name: Test actual workspace source
+        run: |
+          dotnet run --project mms-quality-72/WorkspaceTests.csproj -c Release
+      - name: Build actual OpenSilver CSharp and XAML
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/mms
+          python -m pip install Pillow brotli playwright
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -u build.py
+          python -m playwright install --with-deps chromium
+      - name: Stage complete independent candidate with current portfolio shell
+        run: |
+          python mms-quality-72/stage.py "$GITHUB_WORKSPACE" /tmp/mms
+      - name: Real browser regression on candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mms/diagnostics
+          cd /tmp/mms
+          python -m http.server 8766 --bind 127.0.0.1 --directory quality_site >diagnostics/static-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8766/mms/ >/dev/null && break; sleep 1; done
+          timeout -k 5 240 python -u "$GITHUB_WORKSPACE/mms-quality-72/acceptance.py"
+      - name: Preserve actual candidate and diagnostics (no deployment)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms-quality-72-diagnostics
+          path: /tmp/mms/diagnostics
+          if-no-files-found: warn
+      - name: Preserve built site only after successful tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms-quality-72-site
+          path: /tmp/mms/quality_site
+          include-hidden-files: true
+          if-no-files-found: error

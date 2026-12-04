@@ -1,4 +1,4 @@
-name: MMS 68 bounded browser diagnostics
+name: MMS JSInterop callback diagnostic
 on:
   push:
     branches: [mms-wasm-build-68]
@@ -7,9 +7,9 @@ permissions:
   actions: read
   contents: read
 jobs:
-  test:
+  trace:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 6
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -17,59 +17,39 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: mms68-published-candidate
-          run-id: 47256199970
+          run-id: 47257766981
           github-token: ${{ github.token }}
           path: /tmp/mms
-      - run: pip install playwright Pillow && python -m playwright install --with-deps chromium
-      - name: Probe exact compiled artifact
+      - run: pip install playwright Pillow && python -m playwright install chromium
+      - name: Trace callback contract in compiled runtime
         run: |
           cd /tmp/mms
           mkdir -p diagnostics
-          python server.py 8765 > diagnostics/server.log 2>&1 &
-          timeout -k 5 240 python -u - <<'PY'
+          python server.py 8765 >diagnostics/server.log 2>&1 &
+          timeout -k 5 100 python -u - <<'PY'
           from playwright.sync_api import sync_playwright
-          from pathlib import Path
-          import re,json
-          D=Path('diagnostics')
+          import re
           with sync_playwright() as p:
               b=p.chromium.launch()
               page=b.new_page(viewport={'width':1440,'height':1100})
-              page.set_default_timeout(20000)
-              page.on('pageerror',lambda e:print('PAGEERROR_STACK',e.stack,flush=True))
-              page.on('console',lambda m:print('CONSOLE',m.type,m.text[:8000],flush=True) if m.type in ('warning','error') else None)
-              def text(t,regex=False):
-                  return page.get_by_text(re.compile(t) if regex else t,exact=not regex).filter(visible=True).first
-              def click(t):
-                  print('CLICK',t,flush=True);text(t).click()
-              try:
-                  page.goto('http://127.0.0.1:8765/mms/wasm/',wait_until='domcontentloaded')
-                  text('Report 열기 / 재사용').wait_for(timeout=60000)
-                  click('Report 열기 / 재사용')
-                  text(r'전체 640 / 선택 0 / 제외 0',True).wait_for()
-                  click('전체 선택')
-                  text(r'전체 640 / 선택 640 / 제외 0',True).wait_for()
-                  click('선택 해제')
-                  text(r'전체 640 / 선택 0 / 제외 0',True).wait_for()
-                  combo=text('10000');box=combo.bounding_box()
-                  print('COMBO_BOX',box,flush=True)
-                  page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
-                  text('100000').wait_for(timeout=10000)
-                  click('100000')
-                  click('Report 추가')
-                  text(r'전체 100,?000 / 선택 0 / 제외 0',True).wait_for(timeout=90000)
-                  print('LARGE_REPORT_PASS',text(r'실체화 이미지 .*최대 동시',True).inner_text(),flush=True)
-                  click('썸네일 보기')
-                  page.screenshot(path=str(D/'large.png'),timeout=10000)
-                  print('LARGE_REALIZED',text(r'실체화 이미지 .*최대 동시',True).inner_text(),flush=True)
-                  click('전체 닫기');text(r'열린 Report 0',True).wait_for(timeout=30000)
-                  print('CLOSE_PASS',flush=True)
-              finally:
-                  (D/'page.html').write_text(page.content())
-                  b.close()
+              page.set_default_timeout(15000)
+              page.on('console',lambda m:print(m.type,m.text[:15000],flush=True) if m.type in ('error','warning') or 'CALLBACK' in m.text else None)
+              page.on('pageerror',lambda e:print('PAGEERROR',str(e),flush=True))
+              page.goto('http://127.0.0.1:8765/mms/wasm/',wait_until='domcontentloaded')
+              page.get_by_text('Report 열기 / 재사용',exact=True).first.wait_for(timeout=40000)
+              page.evaluate("""() => {
+                const old=DotNet.invokeMethod;
+                DotNet.invokeMethod=function(...args){
+                  try{return old.apply(this,args)}
+                  catch(e){console.error('CALLBACK_THROW',JSON.stringify(args).slice(0,3000),String(e),new Error().stack);throw e}
+                };
+              }""")
+              page.get_by_text('Report 열기 / 재사용',exact=True).first.click()
+              page.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).first.wait_for()
+              page.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+              page.get_by_text(re.compile('전체 640 / 선택 640 / 제외 0')).first.wait_for()
+              page.get_by_text('선택 해제',exact=True).filter(visible=True).first.click()
+              page.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).first.wait_for()
+              page.wait_for_timeout(1000)
+              b.close()
           PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mms68-bounded-diagnostics
-          path: /tmp/mms/diagnostics
-          if-no-files-found: warn

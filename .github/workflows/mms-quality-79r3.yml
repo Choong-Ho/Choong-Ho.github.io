@@ -1,0 +1,61 @@
+name: MMS 79r3 actual content keyboard and integrated verification
+on:
+  push:
+    branches: [mms-quality-candidate-79r3]
+    paths: ['.github/workflows/mms-quality-79r3.yml']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact source and integration input
+        run: |
+          base64 -d mms-quality-79r3/build-input.b64 > /tmp/mms79.zip
+          echo "c44b357c6227827b68e04b091d391f0e48e00f5630cbc97b6579657722b9febc  /tmp/mms79.zip" | sha256sum -c
+          base64 -d mms-quality-79r3/integration-input.b64 > /tmp/integration79.zip
+          echo "57c1adeb30b78dd0d3b9c672015556315e5d1cac0580b73eb6670a55f75f43b2  /tmp/integration79.zip" | sha256sum -c
+          mkdir -p /tmp/mms79 /tmp/integration79
+          unzip -q /tmp/mms79.zip -d /tmp/mms79
+          unzip -q /tmp/integration79.zip -d /tmp/integration79
+      - name: Install required workload and dependencies
+        working-directory: /tmp/mms79
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Run core regression and compile actual CSharp and XAML
+        working-directory: /tmp/mms79
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms79-build.log
+      - name: Stage exact public candidate
+        run: python /tmp/integration79/stage.py "$GITHUB_WORKSPACE" /tmp/mms79 /tmp/site79 /tmp/mms79.zip /tmp/integration79/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-79r3-integrated-site
+          path: /tmp/site79
+          include-hidden-files: true
+      - name: Actual integrated browser verification
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site79 > /tmp/integration79/server.log 2>&1 &
+          python /tmp/integration79/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-79r3-verification-evidence
+          path: |
+            /tmp/mms79-build.log
+            /tmp/mms79/site-manifest.json
+            /tmp/integration79/server.log
+            /tmp/integration79/evidence
+          if-no-files-found: warn

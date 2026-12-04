@@ -6,12 +6,44 @@ on:
 permissions:
   contents: read
 jobs:
+  index:
+    # The 5 MB HTML exceeds the direct connector write limit. Patch the actual
+    # candidate branch file, not just the staged website. No main deployment.
+    if: github.ref == 'refs/heads/mms-quality-candidate-72'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.patch.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - id: patch
+        name: Normalize actual candidate index and preserve exact commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 mms-quality-72/patch_index.py
+          if ! git diff --quiet -- index.html; then
+            test "$(git diff --name-only)" = index.html
+            git diff --check -- index.html
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- index.html
+            git commit -m 'MMS 72: match existing design link text and style'
+            git push origin HEAD:refs/heads/mms-quality-candidate-72
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   build:
+    needs: index
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.index.outputs.sha }}
           fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:

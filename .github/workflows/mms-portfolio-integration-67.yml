@@ -73,7 +73,7 @@ jobs:
               try:
                   page.goto("http://127.0.0.1:8765/mms/",wait_until="domcontentloaded")
                   page.locator('details[data-group="lab"] > summary').click()
-                  page.locator('a[data-nav="lab-page"]').click()
+                  page.locator('.side-nav a[data-nav="lab-page"]').click()
                   page.locator("#lab-page").wait_for(state="visible")
                   page.locator("#add").click()
                   page.screenshot(path=str(d/"existing-js.png"))

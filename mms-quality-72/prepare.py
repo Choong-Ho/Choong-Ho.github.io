@@ -8,6 +8,7 @@ paths = [
     'MmsWebLab/AnalysisWorkspaceViewModel.cs', 'MmsWebLab/LotVariablePreviewModel.cs',
     'MmsWebLab/PreviewWorkspaceView.xaml', 'MmsWebLab/PreviewWorkspaceView.xaml.cs',
     'Demo.Web.Imaging/ThumbnailListBox.cs', 'Demo.Web.Imaging/ThumbnailView.xaml',
+    'Demo.Web.Imaging/ThumbnailImageStore.cs', 'Demo.Web.Search/StandardDataFinderView.xaml',
     'Demo.Web.Imaging/ThumbnailView.xaml.cs', 'MmsWebLab/LabTheme.xaml',
     'MmsWebLab/ReportSession.cs', 'MmsWebLab/ReportView.xaml',
     'MmsWebLab/OriginalImageWindow.xaml', 'MmsWebLab/OriginalImageWindow.xaml.cs',

@@ -1,0 +1,48 @@
+name: MMS 76 isolated build and core regression
+on:
+  push:
+    branches: [mms-quality-candidate-76]
+    paths: ['.github/workflows/mms-quality-76.yml', 'mms-quality-76/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact independent source input
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d mms-quality-76/build-input.b64 > /tmp/mms76.zip
+          test "$(sha256sum /tmp/mms76.zip | cut -d' ' -f1)" = 457a3b1b573436e33643064915fd6321f0a22099889110f426746d88c4b9c5d8
+          mkdir /tmp/mms76
+          unzip -q /tmp/mms76.zip -d /tmp/mms76
+      - name: Install WASM build workload
+        run: dotnet workload install wasm-tools --skip-manifest-update
+      - name: Compile actual CSharp and XAML and execute core regression
+        shell: bash
+        run: |
+          set -o pipefail
+          cd /tmp/mms76
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms76-build.log
+      - name: Preserve actual published runtime (not deployed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms-76-compiled-runtime
+          path: /tmp/mms76/published/wwwroot
+          if-no-files-found: error
+      - name: Preserve build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms-76-build-log
+          path: /tmp/mms76-build.log
+          if-no-files-found: warn

@@ -11,21 +11,19 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="12">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Finders, Mode=OneTime}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <search:StandardDataFinderView Width="140" Margin="3"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-            <StackPanel Orientation="Horizontal" Margin="0,10">
+            <ItemsControl ItemsSource="{Binding Finders, Mode=OneTime}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <search:StandardDataFinderView Width="140" Height="218" Margin="3"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel Orientation="Horizontal" Margin="0,10">
                 <Button
                     Content="검색"
                     Command="{Binding SearchCommand}"
@@ -37,9 +35,9 @@
                     Command="{Binding PreviousCommand}"
                     Margin="8,0" />
                 <Button Content="다음 페이지" Command="{Binding NextCommand}"/>
-                <TextBlock Text="{Binding PreviewStatus}" Margin="12,5"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="{Binding PreviewStatus}" TextWrapping="Wrap" Margin="12,5"/>
+            </WrapPanel>
+            <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBlock Text="팔레트" Margin="4"/>
                 <ComboBox
                     Width="90"
@@ -54,10 +52,10 @@
                     Command="{Binding ApplyRangeCommand}"
                     Margin="8,0" />
                 <TextBlock
-                    Text="{Binding RangeError}"
+                    Text="{Binding RangeError}" TextWrapping="Wrap"
                     Foreground="Red"
                     Margin="4" />
-            </StackPanel>
+            </WrapPanel>
             <controls:ImageListBox
                 x:Name="PreviewList"
                 ItemsSource="{Binding PreviewRows}"

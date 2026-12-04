@@ -32,7 +32,7 @@ namespace MmsWebLab
 
         public LotVariablePreviewModel PreviewModel { get; }
 
-        public string ReportStatus => $"열린 Report {Workspace.Items.Count} / {_error}";
+        public string ReportStatus => $"열린 Report {Workspace.Items.Count} / 생성된 세션 {Workspace.Items.Count(entry => entry.IsRealized)} / {_error}";
 
         public int[] Counts { get; } = new[]
         {

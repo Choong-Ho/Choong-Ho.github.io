@@ -95,10 +95,10 @@
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <StackPanel Margin="0,4,0,10">
+                <WrapPanel Orientation="Horizontal" Margin="0,4,0,10">
                     <Border
                         Style="{StaticResource PanelCard}"
-                        Margin="0,0,0,8">
+                        Margin="0,0,8,8">
                         <StackPanel>
                             <TextBlock Text="WaferMap · Die 개요" Style="{StaticResource SectionTitle}"/>
                             <WrapPanel Orientation="Horizontal">
@@ -178,7 +178,7 @@
                             </WrapPanel>
                         </StackPanel>
                     </Border>
-                </StackPanel>
+                </WrapPanel>
                 <Border Style="{StaticResource PanelCard}" Margin="0,0,0,10">
                     <local:ChartPanelView DataContext="{Binding ChartModule, Mode=OneTime}" Margin="0"/>
                 </Border>

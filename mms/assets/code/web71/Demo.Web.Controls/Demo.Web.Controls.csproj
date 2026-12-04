@@ -13,6 +13,7 @@
     <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
     <Compile Include="ImageListBox.cs" />
     <Compile Include="CachedTabControl.cs" />
+    <Compile Include="VirtualizingWrapPanel.cs" />
     <Compile Include="CachedTabItem.cs" />
     <Compile Include="PathRepeatButton.cs" />
   </ItemGroup>

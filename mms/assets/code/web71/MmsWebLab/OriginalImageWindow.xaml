@@ -5,6 +5,7 @@
     xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
     x:Class="MmsWebLab.OriginalImageWindow"
     x:Name="OriginalRoot"
+    IsModal="False"
     Title="합성 원본 이미지 탐색"
     Width="480"
     Height="520">
@@ -31,7 +32,7 @@
                 VerticalAlignment="Center"
                 Width="36"
                 Height="52"
-                PathBgOpacity="0.65"
+                PathBgOpacity="0.5"
                 Content="이전" AutomationProperties.Name="이전" />
             <controls:PathRepeatButton
                 Style="{StaticResource OriginalNavigationStyle}"
@@ -41,7 +42,7 @@
                 VerticalAlignment="Center"
                 Width="36"
                 Height="52"
-                PathBgOpacity="0.65"
+                PathBgOpacity="0.5"
                 Content="다음" AutomationProperties.Name="다음" />
         </Grid>
         <TextBlock Grid.Row="2" Text="{Binding Label, Mode=OneWay}" TextWrapping="Wrap" />

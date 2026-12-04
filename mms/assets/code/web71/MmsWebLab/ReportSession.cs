@@ -168,6 +168,41 @@ namespace MmsWebLab
 
         public int[] Dies { get; } = Enumerable.Range(-1, 21).ToArray();
 
+        public string[] LotLabels { get; } = new[]
+        {
+            "전체 Lot",
+            "LOT A",
+            "LOT B"
+        };
+
+        public string[] DieLabels { get; } = Enumerable.Range(-1, 21).Select(index => index < 0 ? "전체 Die" : $"Die {index + 1}").ToArray();
+
+        public string SelectedLotLabel
+        {
+            get => LotLabels[SelectedLot + 1];
+            set
+            {
+                int index = Array.IndexOf(LotLabels, value);
+                if (index >= 0)
+                {
+                    SelectedLot = index - 1;
+                }
+            }
+        }
+
+        public string SelectedDieLabel
+        {
+            get => DieLabels[SelectedDie + 1];
+            set
+            {
+                int index = Array.IndexOf(DieLabels, value);
+                if (index >= 0)
+                {
+                    SelectedDie = index - 1;
+                }
+            }
+        }
+
         public int SelectedLot
         {
             get => _state.Lot ?? -1;
@@ -180,6 +215,7 @@ namespace MmsWebLab
 
                 _state.Filter(value < 0 ? null : (int? )value, _state.Die);
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedLotLabel));
                 OnPropertyChanged(nameof(LotAVisibility));
                 OnPropertyChanged(nameof(LotBVisibility));
                 RebuildMaps();
@@ -198,6 +234,7 @@ namespace MmsWebLab
 
                 _state.Filter(_state.Lot, value < 0 ? null : (int? )value);
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedDieLabel));
                 RebuildMaps();
             }
         }
@@ -461,9 +498,11 @@ namespace MmsWebLab
         {
             _state.Filter(null, null);
             OnPropertyChanged(nameof(SelectedLot));
+            OnPropertyChanged(nameof(SelectedLotLabel));
             OnPropertyChanged(nameof(LotAVisibility));
             OnPropertyChanged(nameof(LotBVisibility));
             OnPropertyChanged(nameof(SelectedDie));
+            OnPropertyChanged(nameof(SelectedDieLabel));
             RebuildMaps();
         }
 

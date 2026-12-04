@@ -1,21 +1,28 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Collections.Specialized;
 using IndependentDemo.Core;
 
 namespace MmsWebLab
 {
+    // 원본 이미지 탐색은 분석 화면을 차단하지 않는 독립 창이다.
     public partial class OriginalImageWindow : ChildWindow
     {
 #region Commands
         private ICommand _closeWindowCommand;
-        public ICommand CloseWindowCommand => _closeWindowCommand ??= new ViewCommand<System.Windows.RoutedEventArgs>(CloseWindow);
+        public ICommand CloseWindowCommand => _closeWindowCommand ??= new ViewCommand<RoutedEventArgs>(CloseWindow);
 #endregion
-        public OriginalImageWindow() => InitializeComponent();
-
-        private void CloseWindow(System.Windows.RoutedEventArgs e) => Close();
+#region Constructors
+        public OriginalImageWindow()
+        {
+            InitializeComponent();
+        }
+#endregion
+#region Methods
+        private void CloseWindow(RoutedEventArgs e)
+        {
+            Close();
+        }
+#endregion
     }
 }

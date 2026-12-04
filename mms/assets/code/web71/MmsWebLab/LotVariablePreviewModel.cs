@@ -13,7 +13,6 @@ namespace MmsWebLab
     public sealed class LotVariablePreviewModel : BaseViewModel
     {
 #region Fields
-        private const int PageSize = 6;
         private static readonly string[] Fields =
         {
             "LOT",
@@ -26,7 +25,6 @@ namespace MmsWebLab
         private readonly PreviewMetadata[] _metadata = Enumerable.Range(0, 720).Select(i => new PreviewMetadata(i)).ToArray();
         private readonly Action<PreviewMetadata> _openReport;
         private PreviewMapCache _cache = new PreviewMapCache(12);
-        private int _page;
         private double _minimum = 27, _maximum = 35;
 #endregion
 #region Properties
@@ -34,9 +32,6 @@ namespace MmsWebLab
 
         private Preview[] _previews = Array.Empty<Preview>();
         public Preview[] Previews { get => _previews; private set => SetPropertyChanged(ref _previews, value); }
-
-        private Preview _previewFocus;
-        public Preview PreviewFocus { get => _previewFocus; private set => SetPropertyChanged(ref _previewFocus, value); }
 
         public string PreviewStatus => $"검색 {Previews.Length:N0} / 생성 {_cache.Created:N0} / 캐시 {_cache.Count} / 보간 {_cache.Maps.Sum(map => map.FieldBuilds)} / 색상 {_cache.Maps.Sum(map => map.ColorBuilds)}";
 
@@ -81,17 +76,11 @@ namespace MmsWebLab
         private ICommand _searchCommand;
         public ICommand SearchCommand => _searchCommand ??= CreateCommand(Search);
 
-        private ICommand _previousCommand;
-        public ICommand PreviousCommand => _previousCommand ??= CreateCommand(() => MovePage(-1));
-
-        private ICommand _nextCommand;
-        public ICommand NextCommand => _nextCommand ??= CreateCommand(() => MovePage(1));
-
         private ICommand _itemAppliedCommand;
-        public ICommand ItemAppliedCommand => _itemAppliedCommand ??= CreateCommand<Preview>(preview => preview.SetView());
+        public ICommand ItemAppliedCommand => _itemAppliedCommand ??= CreateCommand<Preview>(ApplyPreview);
 
         private ICommand _itemReleasedCommand;
-        public ICommand ItemReleasedCommand => _itemReleasedCommand ??= CreateCommand<Preview>(preview => preview.ReleaseView());
+        public ICommand ItemReleasedCommand => _itemReleasedCommand ??= CreateCommand<Preview>(ReleasePreview);
 
         private ICommand _openReportCommand;
         public ICommand OpenReportCommand => _openReportCommand ??= CreateCommand<PreviewMetadata>(OpenReport);
@@ -127,8 +116,6 @@ namespace MmsWebLab
             var previous = Previews;
             var previousCache = _cache;
             var cache = _cache = new PreviewMapCache(12);
-            _page = 0;
-            PreviewFocus = null;
             Previews = _metadata.Where(m => Matches(m, filters)).Select(m => new Preview(m, () => Acquire(cache, m), () => Release(cache, m.Key), OpenReportCommand)).ToArray();
             foreach (var preview in previous)
             {
@@ -152,21 +139,14 @@ namespace MmsWebLab
             return true;
         }
 
-        private void MovePage(int offset)
+        private static void ApplyPreview(Preview preview)
         {
-            if (Previews.Length == 0)
-            {
-                return;
-            }
+            preview.SetView();
+        }
 
-            int next = Math.Max(0, Math.Min((Previews.Length - 1) / PageSize, _page + offset));
-            if (next == _page)
-            {
-                return;
-            }
-
-            _page = next;
-            PreviewFocus = Previews[_page * PageSize];
+        private static void ReleasePreview(Preview preview)
+        {
+            preview.ReleaseView();
         }
 
         private WaferMapViewModel Acquire(PreviewMapCache cache, PreviewMetadata metadata)

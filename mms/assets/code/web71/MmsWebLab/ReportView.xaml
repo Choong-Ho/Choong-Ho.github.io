@@ -13,17 +13,17 @@
         </Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,8">
             <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
-                <TextBlock Text="Lot (-1=전체)" VerticalAlignment="Center"/>
+                <TextBlock Text="Lot" VerticalAlignment="Center"/>
                 <ComboBox
-                    Width="64"
-                    ItemsSource="{Binding Lots, Mode=OneTime}"
-                    SelectedItem="{Binding SelectedLot, Mode=TwoWay}"
+                    Width="94"
+                    ItemsSource="{Binding LotLabels, Mode=OneTime}"
+                    SelectedItem="{Binding SelectedLotLabel, Mode=TwoWay}"
                     Margin="6,0" />
-                <TextBlock Text="Die (-1=전체)" VerticalAlignment="Center"/>
+                <TextBlock Text="Die" VerticalAlignment="Center"/>
                 <ComboBox
-                    Width="64"
-                    ItemsSource="{Binding Dies, Mode=OneTime}"
-                    SelectedItem="{Binding SelectedDie, Mode=TwoWay}"
+                    Width="94"
+                    ItemsSource="{Binding DieLabels, Mode=OneTime}"
+                    SelectedItem="{Binding SelectedDieLabel, Mode=TwoWay}"
                     Margin="6,0" />
                 <Button
                     Content="필터 초기화"
@@ -95,23 +95,14 @@
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <Grid Margin="0,4,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
+                <WrapPanel Orientation="Horizontal" Margin="0,4,0,10">
                     <Border
-                        Grid.Column="0"
                         Style="{StaticResource PanelCard}"
-                        Margin="0,0,5,0">
+                        Margin="0,0,8,8">
                         <StackPanel>
                             <TextBlock Text="WaferMap · Die 개요" Style="{StaticResource SectionTitle}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Visibility="{Binding LotAVisibility}">
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotAVisibility}">
                                     <TextBlock
                                         Text="LOT A / Wafer"
                                         FontWeight="SemiBold"
@@ -127,7 +118,7 @@
                                         Visibility="{Binding LotAVisibility}"
                                         HorizontalAlignment="Center" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="1" Visibility="{Binding LotBVisibility}">
+                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotBVisibility}">
                                     <TextBlock
                                         Text="LOT B / Wafer"
                                         FontWeight="SemiBold"
@@ -143,21 +134,16 @@
                                         Visibility="{Binding LotBVisibility}"
                                         HorizontalAlignment="Center" />
                                 </StackPanel>
-                            </Grid>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                     <Border
-                        Grid.Column="1"
                         Style="{StaticResource PanelCard}"
-                        Margin="5,0,0,0">
+                        Margin="0">
                         <StackPanel>
                             <TextBlock Text="DieMap · Shot 상세" Style="{StaticResource SectionTitle}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Visibility="{Binding LotAVisibility}">
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotAVisibility}">
                                     <TextBlock
                                         Text="LOT A / Die"
                                         FontWeight="SemiBold"
@@ -173,7 +159,7 @@
                                         Visibility="{Binding LotAVisibility}"
                                         HorizontalAlignment="Center" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="1" Visibility="{Binding LotBVisibility}">
+                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotBVisibility}">
                                     <TextBlock
                                         Text="LOT B / Die"
                                         FontWeight="SemiBold"
@@ -189,10 +175,10 @@
                                         Visibility="{Binding LotBVisibility}"
                                         HorizontalAlignment="Center" />
                                 </StackPanel>
-                            </Grid>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
-                </Grid>
+                </WrapPanel>
                 <Border Style="{StaticResource PanelCard}" Margin="0,0,0,10">
                     <local:ChartPanelView DataContext="{Binding ChartModule, Mode=OneTime}" Margin="0"/>
                 </Border>

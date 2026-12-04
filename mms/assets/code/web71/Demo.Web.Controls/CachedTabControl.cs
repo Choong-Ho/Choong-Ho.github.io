@@ -68,6 +68,12 @@ namespace MmsWebLab
 
         private void OnItemsChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
+            if (e.Action == NotifyCollectionChangedAction.Add)
+            {
+                Synchronize();
+                return;
+            }
+
             if (e.Action == NotifyCollectionChangedAction.Move)
             {
                 _synchronizing = true;
@@ -99,12 +105,10 @@ namespace MmsWebLab
                         continue;
                     }
 
-                    var view = (FrameworkElement)Activator.CreateInstance(GetViewType(entry.Session));
-                    view.DataContext = entry.Session;
+                    // 헤더를 추가할 때 View는 생성하지 않는다.
                     var tab = new CachedTabItem
                     {
                         Header = entry.Title,
-                        Content = view,
                         IsButtonVisible = !entry.IsPinned
                     };
                     _tabs.Add(entry.Key, tab);
@@ -113,7 +117,22 @@ namespace MmsWebLab
 
                 RefreshIndices();
                 var selected = _workspace.Selected;
-                SelectedItem = selected == null ? null : _tabs[selected.Key];
+                if (selected == null)
+                {
+                    SelectedIndex = -1;
+                    SelectedItem = null;
+                    return;
+                }
+
+                var activeTab = _tabs[selected.Key];
+                if (activeTab.Content == null && selected.IsRealized)
+                {
+                    var view = (FrameworkElement)Activator.CreateInstance(GetViewType(selected.Session));
+                    view.DataContext = selected.Session;
+                    activeTab.Content = view;
+                }
+
+                SelectedItem = activeTab;
             }
             finally
             {

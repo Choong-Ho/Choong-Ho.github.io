@@ -32,7 +32,7 @@ namespace MmsWebLab
 
         public LotVariablePreviewModel PreviewModel { get; }
 
-        public string ReportStatus => $"열린 Report {Workspace.Items.Count} / {_error}";
+        public string ReportStatus => $"열린 Report {Workspace.Items.Count} / 생성된 세션 {Workspace.Items.Count(entry => entry.IsRealized)} / {_error}";
 
         public int[] Counts { get; } = new[]
         {
@@ -45,7 +45,7 @@ namespace MmsWebLab
 #endregion
 #region Commands
         private ICommand _addCommand;
-        public ICommand AddCommand => _addCommand ??= CreateCommand(() => Open($"Report-{++_reportId}", DataCount, _reportId));
+        public ICommand AddCommand => _addCommand ??= CreateCommand(AddReport);
 
         private ICommand _moveLeftCommand;
         public ICommand MoveLeftCommand => _moveLeftCommand ??= CreateCommand(() => MoveTab(-1));
@@ -100,6 +100,26 @@ namespace MmsWebLab
             {
                 Workspace.Move(selected.Key, target);
             }
+        }
+
+        private void AddReport()
+        {
+            int seed = ++_reportId;
+            int count = DataCount;
+            string key = $"Report-{seed}";
+            try
+            {
+                // 등록 시점의 입력만 캡처하고 실제 데이터와 모듈은 선택 시점에 생성한다.
+                Workspace.AddDeferred(key, key, false, () => new ReportSession(CurrentGUID, key, count, seed));
+                _error = null;
+            }
+            catch (Exception error)
+            {
+                _error = error.Message;
+                Console.Error.WriteLine(error);
+            }
+
+            OnPropertyChanged(nameof(ReportStatus));
         }
 
         private void Open(string key, int count, int seed)

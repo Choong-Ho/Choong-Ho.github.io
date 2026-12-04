@@ -52,7 +52,8 @@ namespace IndependentDemo.Imaging
             }
         }
 
-        private int _delay = 75;
+        // 정상 시연에서는 인위적인 지연 없이 조회한다. 지연 시험은 사용자 선택으로만 실행한다.
+        private int _delay;
         public int Delay
         {
             get => _delay;
@@ -253,7 +254,13 @@ namespace IndependentDemo.Imaging
                     if (!http)
                     {
                         // 합성 시연에도 지연을 두어 재활용 도중 취소되는 경로가 실제로 실행된다.
-                        await Task.Delay(Delay, token);
+                        int delay = Delay;
+                        if (delay > 0)
+                        {
+                            await Task.Delay(delay, token);
+                        }
+
+                        token.ThrowIfCancellationRequested();
                         if (row.Id % 97 == 0)
                         {
                             Failures++;
@@ -271,7 +278,13 @@ namespace IndependentDemo.Imaging
                     else
                     {
                         // 정적 Pages에서도 실제 HTTP 다운로드·취소를 실행한다. 지연은 클라이언트 시험값이다.
-                        await Task.Delay(Delay, token);
+                        int delay = Delay;
+                        if (delay > 0)
+                        {
+                            await Task.Delay(delay, token);
+                        }
+
+                        token.ThrowIfCancellationRequested();
                         if (row.Id % 97 == 0)
                         {
                             Failures++;

@@ -76,8 +76,17 @@
     }
   }
 
+  // One origin-checked notification for the live iframe; no polling or retained frame references.
+  window.addEventListener('message', event => {
+    if (frame && event.origin===location.origin && event.source===frame.contentWindow && event.data?.type==='mms-lab-ready') {
+      frame.dataset.ready='true';
+      byId('wasm-state').textContent='실행 중 · 분석 준비 완료';
+    }
+  });
+
   function startLab() {
     if (frame) return;
+    byId('wasm-stop').hidden=false;
     if (!['https:','http:'].includes(location.protocol)) {
       host.innerHTML='<p class="wasm-notice">WebAssembly 및 외부 소스는 HTTP/HTTPS로 제공되어야 합니다. 이 HTML은 배포용 폴더의 index.html이며 단독 파일 실행은 지원하지 않습니다.</p>';
       byId('wasm-state').textContent='HTTP/HTTPS 필요';
@@ -87,9 +96,14 @@
     frame.title='실제 C#·XAML 계측 분석 클라이언트';
     frame.src='./wasm/';
     const currentFrame = frame;
-    frame.addEventListener('load', () => { if(frame === currentFrame) byId('wasm-state').textContent='실행 화면 로드'; }, {once:true});
+    frame.addEventListener('load', () => {
+      if (frame !== currentFrame) return;
+      if (currentFrame.dataset.ready!=='true') byId('wasm-state').textContent='실행 문서 로드 · 런타임 초기화';
+      // 로딩 완료 신호는 실제 시연 문서에서 전달하며 iframe의 수명과 함께 정리한다.
+    }, {once:true});
     host.replaceChildren(frame);
     byId('wasm-state').textContent='런타임 로딩 중';
+    byId('wasm-stop').hidden=false;
   }
 
   function stopLab() {
@@ -101,6 +115,7 @@
     host.replaceChildren();
     const p=document.createElement('p');p.className='wasm-notice';p.textContent='시연 세션이 종료되었습니다. 다시 시작 버튼을 눌러 실행할 수 있습니다.';host.append(p);
     byId('wasm-state').textContent='세션 종료';
+    byId('wasm-stop').hidden=true;
   }
 
   function navigate(request) {
@@ -109,7 +124,8 @@
     releaseEditor();
     for (const card of document.querySelectorAll('.code-file[open]')) card.open=false;
     if (inspector.open) closeInspector(false);
-    if (id !== 'lab-page') stopLab();
+    // Keep one explicitly opened lab session across section navigation.
+    // The user can release it at any time; pagehide also releases it.
     for (const page of document.querySelectorAll('[data-page]')) page.hidden = page.dataset.page !== id;
     for (const link of document.querySelectorAll('[data-nav]')) link.setAttribute('aria-current',link.dataset.nav===id?'page':'false');
     const group=document.querySelector('.side-nav [aria-current="page"]')?.closest('.nav-group');
@@ -139,7 +155,7 @@
     releaseEditor();
     byId('inspectType').textContent=info.type;
     byId('inspectTitle').textContent=info.title;
-    byId('inspectSourceLabel').textContent='Windows WPF 62 · C#/XAML 독립 소스';
+    byId('inspectSourceLabel').textContent='Windows WPF · 독립 설계 참고 코드 (웹 실행 소스와 구분)';
     byId('inspectDesc').textContent=info.desc;
     byId('inspectRefs').replaceChildren();
     for(const id of ['inspectCodeTools','inspectEditor','inspectSourceLabel']) byId(id).hidden=!info.refs.length;
@@ -202,7 +218,9 @@
   byId('inspectClose').onclick=()=>closeInspector();
   inspector.addEventListener('cancel',event=>{event.preventDefault();closeInspector();});
   for(const [id,action] of [['inspectWrap','wrap'],['inspectFold','fold'],['inspectUnfold','unfold'],['inspectCopy','copy']])byId(id).onclick=()=>editorAction(action,byId(id));
+  byId('open-web-source')?.addEventListener('click', event=>{event.preventDefault();const catalog=byId('web-source-list');catalog.open=true;catalog.scrollIntoView({block:'start'});});
   byId('wasm-restart').onclick=()=>{stopLab();startLab();};
+  window.addEventListener('pageshow',event=>{if(event.persisted && !byId('lab-page').hidden) startLab();});
   byId('wasm-stop').onclick=stopLab;
   window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));
   window.addEventListener('pagehide',()=>{stopLab();releaseEditor();});

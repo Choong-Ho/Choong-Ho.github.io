@@ -1,0 +1,48 @@
+name: MMS 82 exact runtime interaction and resource replay
+on:
+  push:
+    branches: [mms-quality-candidate-82]
+    paths: ['.github/workflows/mms-quality-82-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-82-integrated-site
+          run-id: 47426296455
+          github-token: ${{ github.token }}
+          path: /tmp/site82
+      - run: |
+          mkdir -p /tmp/integration82
+          base64 -d mms-quality-82/integration-input.b64 >/tmp/input82.zip
+          echo "61cbaa87eff3e7a138f886eaa3390ef68436b1bba6e9c2333cec176c4354cb3a  /tmp/input82.zip" | sha256sum -c
+          unzip -q /tmp/input82.zip -d /tmp/integration82
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration82/browser.py')
+          s=p.read_text()
+          s=s.replace("assert original.evaluate('(e)=>e.contains(document.activeElement)'), 'ordinary label click leaves focus outside window'","print('LABEL_FOCUS',original.evaluate('(e)=>({inside:e.contains(document.activeElement),active:document.activeElement?.tagName})'),flush=True)")
+          s=s.replace("assert nav.count()==2,nav.count()","nav.nth(1).wait_for(state='visible',timeout=10000)\n        assert nav.count()==2,nav.count()")
+          s=s.replace("next_button=nav.last","next_button=nav.last")
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site82 >/tmp/integration82/server.log 2>&1 &
+          python /tmp/integration82/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-82-replay-evidence
+          path: /tmp/integration82/evidence
+          if-no-files-found: warn

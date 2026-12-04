@@ -1,0 +1,153 @@
+name: MMS r6 release preparation
+on:
+  push:
+    branches: [mms-release-71-r6]
+    paths: ['.github/workflows/mms-release-71-r6.yml', 'mms-build-71/**']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Actual CSharp XAML build
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d mms-build-71/candidate.b64 > /tmp/mms71.zip
+          test "$(sha256sum /tmp/mms71.zip | cut -d' ' -f1)" = f8e87e3553a5a8ddc0a79f3714acc9322134328be6b2e9a3b04209b192bc9d11
+          mkdir /tmp/mms
+          unzip -q /tmp/mms71.zip -d /tmp/mms
+          cd /tmp/mms
+          python -m pip install Pillow brotli playwright
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -u build.py
+          python -m playwright install --with-deps chromium
+      - name: Verify dynamic service, static Pages HTTP, and portfolio integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/mms
+          mkdir -p diagnostics
+          python -u server.py 8765 > diagnostics/server.log 2>&1 &
+          python -m http.server 8766 --bind 127.0.0.1 --directory staged_site > diagnostics/static-server.log 2>&1 &
+          for port in 8765 8766; do
+            for i in {1..30}; do curl -fsS "http://127.0.0.1:$port/mms/" >/dev/null && break; sleep 1; done
+          done
+          timeout -k 5 240 python -u acceptance.py
+          timeout -k 5 240 python -u integration_acceptance.py
+          timeout -k 5 180 python -u static_acceptance.py
+          python - <<'PY'
+          import json, hashlib
+          from pathlib import Path
+          root=Path('staged_site')
+          manifest=json.loads((root/'build-manifest.json').read_text())
+          assert all(hashlib.sha256((root/name).read_bytes()).hexdigest()==digest for name,digest in manifest.items())
+          assert set(manifest)=={p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file() and p.name!='build-manifest.json'}
+          assert len(list((root/'mms/images').glob('*.jpg')))==64
+          print('MANIFEST_PASS',len(manifest))
+          PY
+      - name: Prepare atomic release candidate from unchanged public main
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=5519a38e7b6dd6f272b865c696b562ad3c58326b
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git worktree add --detach /tmp/mms-pages "$BASE"
+          python - <<'PY'
+          from pathlib import Path
+          import re, json, shutil, hashlib
+          root=Path('/tmp/mms-pages')
+          index=root/'index.html'
+          original=index.read_bytes()
+          # Match the exact original main blob, not a stale Drive copy.
+          assert hashlib.sha1(f'blob {len(original)}\0'.encode()+original).hexdigest()=='1250c26cf688e3dbed94c1f3fc8c0af064865f8e'
+          s=original.decode('utf-8')
+          def section_replace(s,start,end,old,new):
+              a=s.index(start);b=s.index(end,a+len(start))
+              part=s[a:b]; assert part.count(old)==1,(start,old)
+              return s[:a]+part.replace(old,new,1)+s[b:]
+          label='MMS 클라이언트 기술 설계 및 실행 시연'
+          en='MMS client architecture & interactive demonstration'
+          link='<a class="resource-action" data-analytics-id="mms-client-portfolio" href="./mms/">'+label+' <svg aria-hidden="true" class="action-icon" focusable="false" viewbox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"></path></svg></a>'
+          start='<article class="stage" id="mirero-mms">'
+          end='<article class="stage" id="mirero-ssp">'
+          s=section_replace(s,start,end,'</a></div>','</a>'+link+'</div>')
+          start='<article class="arch-case design-project" data-project="mms" id="design-mms">'
+          end='<div class="design-decisions">'
+          s=section_replace(s,start,end,'</header>','<div class="project-design-links resource-actions">'+link.replace('mms-client-portfolio','design-mms-client-portfolio')+'</div></header>')
+          m=re.search(r'<script\b[^>]*\bid="locale-text"[^>]*>(\s*\{)',s)
+          assert m,'locale-text not found'
+          # Add one key without reserializing the existing dictionary or diagrams.
+          p=m.end();s=s[:p]+json.dumps(label,ensure_ascii=False)+':'+json.dumps(en,ensure_ascii=False)+','+s[p:]
+          assert s.count('href="./mms/"')==2
+          index.write_bytes(s.encode('utf-8'))
+          # Only the public independent demo is transferred, never the CI inputs or private analysis.
+          shutil.copytree('/tmp/mms/staged_site/mms',root/'mms',dirs_exist_ok=True)
+          # Replace the backlink with a same-origin relative URL for deployment and local verification.
+          mms=root/'mms/index.html'
+          t=mms.read_text(); assert t.count('https://choong-ho.github.io/#mirero-mms')==1
+          mms.write_text(t.replace('https://choong-ho.github.io/#mirero-mms','../#mirero-mms',1))
+          (root/'.nojekyll').touch()
+          print('MAIN_PATCH_PASS',len(original),len(s.encode('utf-8')))
+          PY
+          cd /tmp/mms-pages
+          python -m http.server 8767 --bind 127.0.0.1 > /tmp/mms/diagnostics/merged-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1000})
+              page.set_default_timeout(30000)
+              errors=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.goto('http://127.0.0.1:8767/?lang=ko#mirero-mms',wait_until='domcontentloaded')
+              link=page.locator('#mirero-mms a[href="./mms/"]')
+              assert link.count()==1 and '실행 시연' in link.inner_text()
+              assert page.locator('#design-mms a[href="./mms/"]').count()==1
+              assert page.locator('#mirero-mms a[href="#design-mms-flow"]').count()==1
+              page.locator('[data-language-option="en"]').click()
+              assert 'interactive demonstration' in link.inner_text()
+              page.locator('[data-language-option="ko"]').click()
+              assert '실행 시연' in link.inner_text()
+              link.click()
+              page.wait_for_url('**/mms/')
+              page.locator('[data-page="contribution"]').wait_for(state='visible')
+              page.screenshot(path='/tmp/mms/diagnostics/merged-portfolio.png')
+              page.locator('a[href="../#mirero-mms"]').click()
+              page.wait_for_url('**/#mirero-mms')
+              assert not errors,errors
+              b.close()
+          print('MAIN_BILINGUAL_AND_BIDIRECTIONAL_PASS')
+          PY
+          git add -- index.html mms .nojekyll
+          git diff --cached --name-only | python -c "import sys; paths=sys.stdin.read().splitlines(); assert paths and all(p in ('index.html','.nojekyll') or p.startswith('mms/') for p in paths);print('RELEASE_SCOPED_FILES',len(paths))"
+          git -c user.name='MMS release verification' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish MMS 1.0 integrated CSharp XAML web portfolio (71 r6)'
+          git rev-parse HEAD | tee /tmp/mms/diagnostics/release-commit.txt
+          git push origin HEAD:refs/heads/mms-pages-candidate-71-r6
+          echo 'RELEASE_CANDIDATE_READY'
+      - name: Preserve build and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms71-r6-diagnostics
+          path: /tmp/mms/diagnostics
+      - name: Preserve actual compiled site
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms71-r6-site
+          path: /tmp/mms/staged_site
+          include-hidden-files: true

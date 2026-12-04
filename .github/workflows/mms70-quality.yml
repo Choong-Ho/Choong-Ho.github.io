@@ -1,0 +1,59 @@
+name: MMS 70 integrated OpenSilver and source quality
+on:
+  push:
+    branches: [mms-wasm-build-68]
+    paths: ['mms-build-70/candidate-*.b64']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Actual source formatting, audit, XAML and CSharp Release build
+        run: |
+          mkdir /tmp/mms
+          candidate=$(ls -1 mms-build-70/candidate-*.b64 | sort | tail -1)
+          base64 -d "$candidate" > /tmp/mms70.zip
+          unzip -q /tmp/mms70.zip -d /tmp/mms
+          cd /tmp/mms
+          python source_audit.py
+          dotnet workload install wasm-tools --skip-manifest-update
+          pip install brotli
+          python -u build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms70-build
+          include-hidden-files: true
+          path: |
+            /tmp/mms/staged_site
+            /tmp/mms/overlay
+            /tmp/mms/shared
+            /tmp/mms/acceptance.py
+            /tmp/mms/integration_acceptance.py
+            /tmp/mms/server.py
+            /tmp/mms/source_audit.py
+          if-no-files-found: error
+      - name: Browser acceptance
+        run: |
+          pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+          cd /tmp/mms
+          mkdir -p diagnostics
+          python server.py 8765 >diagnostics/server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/mms/ >/dev/null && break; sleep 1; done
+          timeout -k 5 240 python -u acceptance.py
+          timeout -k 5 240 python -u integration_acceptance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms70-diagnostics
+          path: /tmp/mms/diagnostics
+          if-no-files-found: warn

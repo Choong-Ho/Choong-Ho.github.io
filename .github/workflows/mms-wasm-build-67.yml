@@ -1,0 +1,65 @@
+name: MMS isolated WASM build
+on:
+  push:
+    branches: [mms-wasm-build-67]
+    paths: ['mms-build/candidate.b64']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore independent demo and publish
+        run: |
+          base64 -d mms-build/candidate.b64 > /tmp/candidate.zip
+          mkdir /tmp/mms
+          unzip -q /tmp/candidate.zip -d /tmp/mms
+          cd /tmp/mms
+          dotnet --info
+          dotnet workload install wasm-tools
+          python build.py
+      - name: Browser smoke test
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          cd /tmp/mms
+          python -m http.server 8765 --directory staged_site >/tmp/mms-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import re
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={"width":1440,"height":1000})
+              errors=[]
+              wasm=[]
+              page.on("pageerror", lambda e: errors.append(str(e)))
+              page.on("response", lambda r: wasm.append(r.url) if ".wasm" in r.url and r.ok else None)
+              page.goto("http://localhost:8765/mms/wasm/")
+              page.get_by_text("MMS | C# · XAML Web Technical Lab",exact=True).wait_for(timeout=120000)
+              page.get_by_text("검색",exact=True).click()
+              page.get_by_text(re.compile(r"검색 [0-9,]+ / 표시 [1-9]")).wait_for(timeout=60000)
+              page.get_by_text("Report 열기 / 재사용",exact=True).first.click()
+              page.get_by_text(re.compile(r"열린 Report 1")).wait_for(timeout=60000)
+              page.get_by_text("전체 선택",exact=True).last.click()
+              page.get_by_text(re.compile(r"전체 [0-9,]+ / 선택 [1-9]")).wait_for(timeout=60000)
+              page.get_by_text("선택 해제",exact=True).last.click()
+              page.get_by_text(re.compile(r"전체 [0-9,]+ / 선택 0")).wait_for(timeout=60000)
+              page.screenshot(path="/tmp/mms/browser-smoke.png")
+              assert wasm, "No WASM network response observed"
+              assert not errors, errors
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-wasm-build-and-smoke
+          path: |
+            /tmp/mms/staged_site
+            /tmp/mms/browser-smoke.png

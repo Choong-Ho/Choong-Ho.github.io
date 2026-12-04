@@ -88,7 +88,11 @@
     frame.title='실제 C#·XAML 계측 분석 클라이언트';
     frame.src='./wasm/';
     const currentFrame = frame;
-    frame.addEventListener('load', () => { if(frame === currentFrame) byId('wasm-state').textContent='실행 문서 로드 · 런타임 초기화'; }, {once:true});
+    frame.addEventListener('load', () => {
+      if (frame !== currentFrame) return;
+      byId('wasm-state').textContent='실행 문서 로드 · 런타임 초기화';
+      // 로딩 완료 신호는 실제 시연 문서에서 전달하며 iframe의 수명과 함께 정리한다.
+    }, {once:true});
     host.replaceChildren(frame);
     byId('wasm-state').textContent='런타임 로딩 중';
     byId('wasm-stop').hidden=false;

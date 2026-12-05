@@ -408,7 +408,7 @@ s=replace(s,needle,needle+'''
 
         var releaseGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         bool asyncStarted = false, finalCalled = false;
-        var closing = ResourceCleanup.RunAllAsync(
+        var cleanupClosing = ResourceCleanup.RunAllAsync(
             () => throw new InvalidOperationException("sync close failure"),
             async () =>
             {
@@ -422,10 +422,10 @@ s=replace(s,needle,needle+'''
                 finalCalled = true;
                 return Task.CompletedTask;
             });
-        Assert(asyncStarted && finalCalled && !closing.IsCompleted, "All close factories invoked and actual drain pending");
+        Assert(asyncStarted && finalCalled && !cleanupClosing.IsCompleted, "All close factories invoked and actual drain pending");
         releaseGate.SetResult(true);
         bool retainedFailures = false;
-        try { await closing.WaitAsync(TimeSpan.FromSeconds(5)); }
+        try { await cleanupClosing.WaitAsync(TimeSpan.FromSeconds(5)); }
         catch (AggregateException error)
         {
             var causes = error.Flatten().InnerExceptions;

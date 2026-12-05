@@ -56,7 +56,7 @@ jobs:
               assert all((site/'assets/code/web71'/name).read_bytes()==z.read('projects/'+name) for name in sources)
           for name in ['browser.py','gesture.py']:
               p=Path('/tmp/integration104')/name
-              s=p.read_text();assert s.count('files.count()==148')==1
+              s=p.read_text();assert s.count('files.count()==148')==({'browser.py':2,'gesture.py':1}[name])
               p.write_text(s.replace('files.count()==148','files.count()==149'))
           print('REPLAY104_EXACT_SOURCE_149',flush=True)
           PY

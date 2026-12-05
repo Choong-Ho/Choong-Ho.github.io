@@ -1,0 +1,37 @@
+name: MMS 97 capacity exact replay
+on:
+  push:
+    branches: [mms-quality-candidate-97]
+    paths: ['.github/workflows/mms-97-capacity-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15938190309/zip >/tmp/site97.zip
+          echo '22809df007fd9df02a1f9f97bc9ace2ddfa251219a540c2059ae47f2c968258f  /tmp/site97.zip' | sha256sum -c
+          unzip -q /tmp/site97.zip -d /tmp/site97
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Actual capacity
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site97 >/tmp/server97.log 2>&1 &
+          python mms-quality-97/capacity.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms97-capacity-replay
+          path: |
+            /tmp/mms97-capacity
+            /tmp/server97.log
+            mms-quality-97/capacity.py

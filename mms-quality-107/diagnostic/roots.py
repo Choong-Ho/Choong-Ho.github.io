@@ -35,7 +35,7 @@ with sync_playwright() as p:
    page.wait_for_timeout(100)
    third=int(diag('ManagedHeapSnapshot').split('|')[0])
    metrics={x['name']:x['value'] for x in cdp.send('Performance.getMetrics')['metrics']}
-   read=lambda s:{k:int(v) for k,v in (x.split('=') for x in s.split(';') if x)}
+   read=lambda s:{k:(int(v) if re.fullmatch(r'-?\d+',v) else v) for k,v in (x.split('=',1) for x in s.split(';') if x)}
    record={'label':label,'managedFirst':first,'managedSecond':second,'managedThird':third,
      'beforeRoots':read(before),'afterRoots':read(diag('RuntimeRoots107')),
      'js':metrics['JSHeapUsedSize'],'nodes':metrics['Nodes'],'listeners':metrics['JSEventListeners'],

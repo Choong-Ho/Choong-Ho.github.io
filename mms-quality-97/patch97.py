@@ -24,6 +24,13 @@ for rel,prefix,tag in [
         value=replace(value,'<'+typ,'<'+typ+' x:Key="'+key+'"') if typ!='Style' else replace(value,'<Style TargetType=','<Style x:Key="'+key+'" TargetType=')
         if prefix=='ThumbnailItem':
             value=value.replace('<local:ThumbnailCell','<imaging:ThumbnailCell')
+        if prefix=='DetailRow' and prop=='ItemTemplate':
+            # The inner detail grid had five columns but six values; Group overlapped CD.
+            columns=re.search(r'<Grid.ColumnDefinitions>\s*(?:<ColumnDefinition Width="\*"\s*/>\s*){5}</Grid.ColumnDefinitions>',value)
+            assert columns
+            block=columns.group()
+            block=block.replace('</Grid.ColumnDefinitions>','    <ColumnDefinition Width="*"/>\n            </Grid.ColumnDefinitions>')
+            value=value[:columns.start()]+block+value[columns.end():]
         resources.append(textwrap.indent(value,'    '))
         s=s[:m.start()]+s[m.end():]
         # Add shared resources on the actual list element (not its child).

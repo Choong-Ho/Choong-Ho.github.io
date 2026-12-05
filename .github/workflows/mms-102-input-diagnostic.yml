@@ -1,0 +1,47 @@
+name: MMS 102 independent input hit-test diagnostics
+on:
+  push:
+    branches: [mms-quality-diagnostic-102-input]
+    paths: ['.github/workflows/mms-102-input-diagnostic.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  input:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trim: 'false'
+            id: 15941998338
+            sha: 6ef06a5eee708005c8570c65cb54ce3240a24852ab124f8a132994a366d06021
+          - trim: 'true'
+            id: 15942369158
+            sha: 858ff50c6cd00527b07a6960ff6ba6c99ba136a2133266156ba60646d4db7f86
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.id }}/zip >/tmp/site102.zip
+          echo '${{ matrix.sha }}  /tmp/site102.zip' | sha256sum -c
+          unzip -q /tmp/site102.zip -d /tmp/site102
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Trace thumbnail and popup input independently
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site102 >/tmp/server102.log 2>&1 &
+          python mms-quality-102/diagnose_input.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-102-input-diagnostic-${{ matrix.trim }}
+          path: |
+            /tmp/mms102-diagnostic
+            /tmp/server102.log
+            mms-quality-102/diagnose_input.py

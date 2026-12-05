@@ -1,0 +1,58 @@
+name: MMS 109 exact 108 V8 heap roots
+on:
+  push:
+    branches: [mms-quality-jsheap-109]
+    paths: ['.github/workflows/mms-quality-jsheap-109.yml','mms-quality-jsheap-109/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  heap:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [actual,idle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 108 normal site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15950170142/zip >/tmp/site108.zip
+          echo 'c69393483943be160fef55c07cea2cee0429d5756610c92099794b11e350caf6  /tmp/site108.zip' | sha256sum -c
+          mkdir /tmp/site108
+          unzip -q /tmp/site108.zip -d /tmp/site108
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15949588345/zip >/tmp/manifest108.zip
+          python - <<'PY'
+          import json,hashlib,zipfile
+          from pathlib import Path
+          z=zipfile.ZipFile('/tmp/manifest108.zip')
+          f=next(n for n in z.namelist() if n.endswith('/site-manifest.json'))
+          expected=json.loads(z.read(f))
+          root=Path('/tmp/site108')
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==expected
+          print('EXACT108_SITE_PASS',len(actual))
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Capture and analyze real browser heap
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site108 >/tmp/js109-server.log 2>&1 &
+          python mms-quality-jsheap-109/heap.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms109-jsheap-${{ matrix.mode }}
+          path: |
+            /tmp/mms109-jsheap
+            /tmp/js109-server.log
+            mms-quality-jsheap-109/heap.py
+          if-no-files-found: warn

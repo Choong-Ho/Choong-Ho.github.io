@@ -1,0 +1,51 @@
+name: MMS 106 actual accessibility names states focus and lifecycle
+on:
+  push:
+    branches: [mms-quality-diagnostic-106]
+    paths: ['.github/workflows/mms-106-accessibility.yml','mms-quality-106/accessibility.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+        include:
+          - trim: 'false'
+            site: 15946872370
+            sha: add1bb4bafd9b7c1077db8fe05c2c6eca52e310e3074335a921e1cb4b92a4e95
+          - trim: 'true'
+            site: 15946059434
+            sha: e8eb3f1ad7d2b98d0d91751151992dc15565ee9379593fd21ebc2981e86c1001
+    env:
+      TRIM: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 106 site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.site }}/zip >/tmp/site106.zip
+          echo '${{ matrix.sha }}  /tmp/site106.zip' | sha256sum -c
+          unzip -q /tmp/site106.zip -d /tmp/site106
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Real Chromium accessibility, native input and recycling
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site106 >/tmp/access106-server.log 2>&1 &
+          python mms-quality-106/accessibility.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-106-accessibility-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms106-accessibility
+            /tmp/access106-server.log
+            mms-quality-106/accessibility.py

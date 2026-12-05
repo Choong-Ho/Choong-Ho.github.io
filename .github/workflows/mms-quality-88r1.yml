@@ -1,0 +1,91 @@
+name: MMS 88r1 RepeatButton and original group contract correction
+on:
+  push:
+    branches: [mms-quality-candidate-88r1]
+    paths: ['.github/workflows/mms-quality-88r1.yml', 'mms-quality-88/patch88r1.py']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact source and integration input
+        run: |
+          base64 -d mms-quality-87/build-input.b64 > /tmp/mms88.zip
+          echo "c6ff8cb4bf124817f5e691146a3c2a8f902aa99081a0bb285654c1c63f0c01e4  /tmp/mms88.zip" | sha256sum -c
+          base64 -d mms-quality-87/integration-input.b64 > /tmp/integration88.zip
+          echo "e0f5dd05bb35c73af63925ad0cb5223a5f9ddb4d5e02931630689e54f6c6ef55  /tmp/integration88.zip" | sha256sum -c
+          mkdir -p /tmp/mms88 /tmp/integration88
+          unzip -q /tmp/mms88.zip -d /tmp/mms88
+          unzip -q /tmp/integration88.zip -d /tmp/integration88
+          cp mms-quality-88/patch88r1.py /tmp/patch88.py
+          python /tmp/patch88.py
+          python -m py_compile /tmp/integration88/*.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-88r1-source-and-integration
+          path: |
+            /tmp/mms88.zip
+            /tmp/integration88.zip
+            /tmp/patch88.py
+      - name: Install required workload and dependencies
+        working-directory: /tmp/mms88
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Run core regression and compile actual CSharp and XAML
+        working-directory: /tmp/mms88
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms88-build.log
+      - name: Stage exact public candidate
+        run: python /tmp/integration88/stage.py "$GITHUB_WORKSPACE" /tmp/mms88 /tmp/site88 /tmp/mms88.zip /tmp/integration88/overlay.zip
+      - name: Measure actual published payload
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          f=Path('/tmp/site88/mms/wasm')
+          files=[p for p in f.rglob('*') if p.is_file()]
+          groups={'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')), 'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'), 'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'), 'framework_raw':sum(p.stat().st_size for p in files if '_framework' in p.parts and p.suffix not in ('.br','.gz')), 'files':len(files)}
+          Path('/tmp/integration88/evidence').mkdir(exist_ok=True)
+          Path('/tmp/integration88/evidence/payload.json').write_text(json.dumps(groups))
+          print('PAYLOAD88',json.dumps(groups),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-88r1-integrated-site
+          path: /tmp/site88
+          include-hidden-files: true
+      - name: Actual integrated browser verification
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site88 > /tmp/integration88/server.log 2>&1 &
+          python /tmp/integration88/browser.py
+      - name: Real HTTP image integration
+        if: success() || failure()
+        run: |
+          python /tmp/integration88/http_fixture.py /tmp/site88 >/tmp/integration88/http-server.log 2>&1 &
+          python /tmp/integration88/http_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-88r1-verification-evidence
+          path: |
+            /tmp/mms88-build.log
+            /tmp/mms88/site-manifest.json
+            /tmp/integration88/server.log
+            /tmp/integration88/http-server.log
+            /tmp/integration88/evidence
+          if-no-files-found: warn

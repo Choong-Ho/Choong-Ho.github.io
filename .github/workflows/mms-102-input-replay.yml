@@ -1,4 +1,4 @@
-name: MMS 102 native input exact replay
+name: MMS 102 native input exact replay with input spacing
 on:
   push:
     branches: [mms-quality-candidate-102]

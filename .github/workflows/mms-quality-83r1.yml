@@ -1,0 +1,62 @@
+name: MMS 83r1 scope transaction and popup input regression
+on:
+  push:
+    branches: [mms-quality-candidate-83r1]
+    paths: ['.github/workflows/mms-quality-83r1.yml']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact source and integration input
+        run: |
+          base64 -d mms-quality-83r1/build-input.b64 > /tmp/mms83.zip
+          echo "053e9a34202850ee703d971f6cfbf779a7084b98629db6e881dabbf5d16c0e27  /tmp/mms83.zip" | sha256sum -c
+          base64 -d mms-quality-83r1/integration-input.b64 > /tmp/integration83.zip
+          echo "6a921ce83401c91e305849579d801d2ce6c48c071d5928a176f45da93d837c6e  /tmp/integration83.zip" | sha256sum -c
+          mkdir -p /tmp/mms83 /tmp/integration83
+          unzip -q /tmp/mms83.zip -d /tmp/mms83
+          unzip -q /tmp/integration83.zip -d /tmp/integration83
+          python -m py_compile /tmp/integration83/browser.py /tmp/integration83/stage.py
+      - name: Install required workload and dependencies
+        working-directory: /tmp/mms83
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Run core regression and compile actual CSharp and XAML
+        working-directory: /tmp/mms83
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms83-build.log
+      - name: Stage exact public candidate
+        run: python /tmp/integration83/stage.py "$GITHUB_WORKSPACE" /tmp/mms83 /tmp/site83 /tmp/mms83.zip /tmp/integration83/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-83r1-integrated-site
+          path: /tmp/site83
+          include-hidden-files: true
+      - name: Actual integrated browser verification
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site83 > /tmp/integration83/server.log 2>&1 &
+          python /tmp/integration83/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-83r1-verification-evidence
+          path: |
+            /tmp/mms83-build.log
+            /tmp/mms83/site-manifest.json
+            /tmp/integration83/server.log
+            /tmp/integration83/evidence
+          if-no-files-found: warn

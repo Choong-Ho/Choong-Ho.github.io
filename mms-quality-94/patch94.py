@@ -8,19 +8,33 @@ def replace(s,old,new):
 def edit(rel,old,new):
     p=projects/rel
     p.write_text(replace(p.read_text(),old,new))
-# Removing the actual DOM is the framework's responsibility. OnUnloaded fires
-# after the old DOM is gone; repeated GetDiv substitution caused 4 misses per cell.
+# Use the actual XAML title and native accessibility metadata. An extra
+# OpenSilver DOM bridge is not a business feature and cannot be relied on in
+# Loaded/Unloaded during virtualized element removal.
 rel='Demo.Web.Imaging/ThumbnailCell.xaml.cs'
 edit(rel,'''            _loaded = false;
             Release();
             ClearBrowserIdentity();''','''            _loaded = false;
-            Release();
-            // DOM 제거 이후에는 GetDiv를 호출하지 않는다.
-            // 동일 컨테이너가 다시 로드되면 Refresh에서 현재 ID를 설정한다.''')
-edit(rel,'''            using var result = OpenSilver.Interop.ExecuteJavaScript("if($0){$0.removeAttribute('data-measurement-id');$0.removeAttribute('aria-label');$0.removeAttribute('role')}", element);''','''            OpenSilver.Interop.ExecuteJavaScriptVoid("(()=>{const el=$0;if(el){el.removeAttribute('data-measurement-id');el.removeAttribute('aria-label');el.removeAttribute('role')}})()", element);''')
-edit(rel,'''            using var result = OpenSilver.Interop.ExecuteJavaScript(
-                "if($0){$0.setAttribute('data-measurement-id',$1);$0.setAttribute('role','group');$0.setAttribute('aria-label',$2)}",''','''            OpenSilver.Interop.ExecuteJavaScriptVoid(
-                "(()=>{const el=$0;if(el){el.setAttribute('data-measurement-id',$1);el.setAttribute('role','group');el.setAttribute('aria-label',$2)}})()",''')
+            Release();''')
+edit(rel,'''                if (_loaded)
+                {
+                    ClearBrowserIdentity();
+                }
+                return;''','''                return;''')
+edit(rel,'''            _attached = Item;
+            UpdateBrowserIdentity();
+            _attached.Realize();''','''            _attached = Item;
+            _attached.Realize();''')
+p=projects/rel;s=p.read_text()
+a=s.index('        // 브라우저 접근성 및 자동화에서는')
+b=s.index('        private void Reload()',a)
+p.write_text(s[:a]+s[b:])
+edit('Demo.Web.Imaging/ThumbnailCell.xaml','''    Height="156"
+    x:Name="CellRoot">''','''    Height="156"
+    AutomationProperties.Name="{Binding Item.ImageName, ElementName=CellRoot, Mode=OneWay}"
+    x:Name="CellRoot">''')
+edit('Demo.Web.Imaging/ThumbnailCell.xaml','''                Stretch="Uniform">''','''                Stretch="Uniform"
+                AutomationProperties.Name="{Binding ImageName, Mode=OneWay}">''')
 # Compact selection changes independently of the current mutable selection state.
 # Small changes keep O(changes) enumeration; large changes store unique IDs in
 # a bounded bitmap. Published deltas are never recycled or mutated by later changes.
@@ -218,7 +232,7 @@ s=replace(s,needle,needle+'''
         Console.WriteLine("CORE94_DELTA_SNAPSHOT_PASS");
 ''')
 p.write_text(s)
-p=projects/'MmsWebLab.Browser/wwwroot/index.html';p.write_text(p.read_text().replace('93-candidate','94-candidate'))
+p=projects/'MmsWebLab.Browser/wwwroot/index.html';p.write_text(p.read_text().replace('93-candidate','94r1-candidate'))
 p=root/'verification/build_candidate.sh';p.write_text(replace(p.read_text(),'CANDIDATE93_BUILD_PASS','CANDIDATE94_BUILD_PASS'))
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z:data={n:z.read(n) for n in z.namelist()}
@@ -238,7 +252,7 @@ for key,file,anchor in [('web78-data','Demo.Web.Core/SelectionDelta.cs','private
     a[key]['refs'].append({'file':file,'line':next(i+1 for i,line in enumerate(lines) if anchor in line),'anchor':anchor})
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
 for n in ['mms/index.html','mms/assets/portfolio.js']:
-    data[n]=data[n].replace(b'93-candidate',b'94-candidate')
+    data[n]=data[n].replace(b'93-candidate',b'94r1-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
     for n,b in data.items():z.writestr(n,b)
 # Preserve the verified 93r1 split: complete prior contract and independent physical gesture.
@@ -252,6 +266,15 @@ gesture=replace(gesture,"            maproot.get_by_text(current,exact=True).cli
 gesture=replace(gesture,"click('전체 선택');wait(r'전체 640 / 선택 640 / 제외 0',True)\n        mark('actual off-center","mark('actual off-center")
 (integration/'gesture.py').write_text(gesture.replace('/tmp/integration93/evidence','/tmp/integration94/gesture-evidence'))
 p.write_text((s[:a]+s[b:]).replace('INTEGRATED93_PASS','INTEGRATED94_PASS'))
+# Real visible card identity: the same name is also present in the details
+# table, so require its actual thumbnail border containing the Original button.
+for name in ['browser.py','http_browser.py']:
+    p=integration/name
+    s=p.read_text()
+    old='frame.locator(\'[data-measurement-id="2"]\').filter(visible=True).first'
+    new="""frame.locator('span.opensilver-inline').filter(has_text=re.compile(r'^M-2$')).filter(visible=True).locator('xpath=../..').filter(has=frame.get_by_text('원본',exact=True)).first"""
+    assert s.count(old)==1,(name,s.count(old))
+    p.write_text(s.replace(old,new))
 for p in integration.glob('*.py'):
     p.write_text(p.read_text().replace('/tmp/integration93','/tmp/integration94').replace('/tmp/site93','/tmp/site94').replace('/tmp/mms93.zip','/tmp/mms94.zip').replace('HTTP93_INTEGRATED_PASS','HTTP94_INTEGRATED_PASS'))
 for directory,out in [(root,Path('/tmp/mms94.zip')),(integration,Path('/tmp/integration94.zip'))]:

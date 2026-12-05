@@ -19,8 +19,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15935136385/zip >/tmp/site93.zip
-          echo "455b969a2619e53380b73a0afd081e356c6e96af5e8746980d86c6aad697fe40  /tmp/site93.zip" | sha256sum -c
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15935285691/zip >/tmp/site93.zip
+          echo "ccf3e8bbed9d0add8c8f61efc3c7ae31aa097d26268c1370e2b87ab62aa2a36e  /tmp/site93.zip" | sha256sum -c
           unzip -q /tmp/site93.zip -d /tmp/site93
           pip install playwright
           playwright install --with-deps chromium
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mms93-memory-phases
+          name: mms93r1-memory-phases
           path: |
             /tmp/mms-memory-phases
             /tmp/mms-memory-server.log

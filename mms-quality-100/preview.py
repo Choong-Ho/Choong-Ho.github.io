@@ -6,7 +6,7 @@ result={'samples':[],'errors':[],'passes':[]}
 pattern=re.compile(r'검색 ([\d,]+) / 생성 ([\d,]+) / 캐시 (\d+) / 보간 ([\d,]+) / 색상 ([\d,]+) / 표시 (\d+) / 완료 (\d+) / 계산 (\d+) / 실패 (\d+) / 비가시 예상 ([\d,]+)/([\d,]+) KiB / 표시 예상 ([\d,]+) KiB')
 with sync_playwright() as p:
     browser=p.chromium.launch()
-    page=browser.new_page(viewport={'width':1200,'height':1050})
+    page=browser.new_page(viewport={'width':520,'height':1050})
     page.on('pageerror',lambda e:result['errors'].append(str(e)))
     page.on('console',lambda m:result['errors'].append(m.text) if m.type=='error' else None)
     page.add_init_script("""if(window===window.top){window.__previewEvents=[];window.addEventListener('message',e=>{const f=document.querySelector('#wasm-host iframe');if(f&&e.source===f.contentWindow&&e.origin===location.origin&&['mms-lab-shell-ready','mms-lab-preview-state'].includes(e.data?.type))window.__previewEvents.push({type:e.data.type,state:e.data.state??null})})}""")
@@ -28,6 +28,7 @@ with sync_playwright() as p:
                             row=dict(zip(('found','created','cached','fields','colors','visible','ready','pending','failed','idleKiB','budgetKiB','activeKiB'),nums))
                             row['phase']=label
                             result['samples'].append(row)
+                            (D/'result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
                             print('PREVIEW100',json.dumps(row),flush=True)
                             return row
                 page.wait_for_timeout(100)
@@ -65,16 +66,8 @@ with sync_playwright() as p:
             settle('previous-'+str(n+1))
         assert result['samples'][-1]['created']>first['created'],result
         result['passes'].append('paging preserves pinned visible maps and bounded inactive estimated cost')
-        # Widening the visual tree may realize adjacent prefetch rows that are
-        # clipped by the native scroll viewer. Shrink to a two-column view to
-        # exercise actual inactive cache retention, then hit-test the card.
-        page.set_viewport_size({'width':680,'height':1050})
-        page.wait_for_timeout(400)
-        narrow=settle('narrow')
-        for n in range(2):
-            click('다음 페이지')
-            page.wait_for_timeout(250)
-            settle('narrow-next-'+str(n+1))
+        # At this fixed narrow viewport fewer than 12 cards are pinned,
+        # so actual paging must exercise retained idle entries.
         assert any(row['idleKiB']>0 for row in result['samples']),result
         candidates=frame.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True)
         target=None
@@ -93,7 +86,8 @@ with sync_playwright() as p:
         assert not result['errors'],result['errors']
         print('PREVIEW100_PASS',flush=True)
     finally:
-        result['events']=page.evaluate('window.__previewEvents??[]')
+        try:result['events']=page.evaluate('window.__previewEvents??[]')
+        except Exception as error:result['captureError']=str(error)
         (D/'result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
         try:page.screenshot(path=str(D/'last.png'))
         except Exception:pass

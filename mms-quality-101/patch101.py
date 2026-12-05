@@ -204,6 +204,7 @@ edit(rel,'        protected override Type GetViewType(ITabSession session) => ((
             };
         }''')
 rel='MmsWebLab/CommonDialogService.cs'
+edit(rel,'using IndependentDemo.Foundation;','using IndependentDemo.Foundation;\nusing IndependentDemo.Desktop;')
 edit(rel,'                view = (UserControl)Activator.CreateInstance(model.ViewType);','''                view = model switch
                 {
                     ConfirmationDialogViewModel confirmation when confirmation.ViewType == typeof(ConfirmationDialogView) =>

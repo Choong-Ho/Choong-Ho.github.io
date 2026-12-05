@@ -1,0 +1,47 @@
+name: MMS 100 exact preview replay
+on:
+  push:
+    branches: [mms-quality-candidate-100]
+    paths: ['.github/workflows/mms-100-preview-replay.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trim: 'false'
+            id: 15938792574
+            sha: 923e344202e61b563ac9324c5db354613a9b517e9314c4f65e5985f496a2c32a
+          - trim: 'true'
+            id: 15939605353
+            sha: f06ba246c046d445667d9e44803dbcb37b842aee6f8d8eb1f51b0dea99f93e30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.id }}/zip >/tmp/site100.zip
+          echo '${{ matrix.sha }}  /tmp/site100.zip' | sha256sum -c
+          unzip -q /tmp/site100.zip -d /tmp/site100
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Actual preview readiness and idle cache
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site100 >/tmp/server100.log 2>&1 &
+          python mms-quality-100/preview.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-100-preview-replay-${{ matrix.trim }}
+          path: |
+            /tmp/mms100-preview
+            /tmp/server100.log
+            mms-quality-100/preview.py

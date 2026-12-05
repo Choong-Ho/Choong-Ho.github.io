@@ -1,0 +1,38 @@
+        // Cancellation is synchronous and may reenter CloseAsync before it returns.
+        var started108 = Gate();
+        var release108 = Gate();
+        ReportRefreshOwner reentrant108 = null;
+        Task nested108 = null;
+        int cancelCalls108 = 0;
+        reentrant108 = new ReportRefreshOwner(async token =>
+        {
+            using var registration = token.Register(() =>
+            {
+                cancelCalls108++;
+                nested108 = reentrant108.CloseAsync();
+                throw new InvalidOperationException("reentrant cancellation failure");
+            });
+            started108.TrySetResult(true);
+            await release108.Task;
+        }, () => { }, faults.Add);
+        reentrant108.Invalidate();
+        await started108.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Task outer108 = reentrant108.CloseAsync();
+        bool same108 = ReferenceEquals(outer108, nested108);
+        bool drains108 = !outer108.IsCompleted && nested108 != null && !nested108.IsCompleted;
+        release108.TrySetResult(true);
+        bool fault108 = false;
+        try { await outer108.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch (AggregateException error)
+        {
+            fault108 = error.Flatten().InnerExceptions.Any(x => x.Message == "reentrant cancellation failure");
+        }
+        if (nested108 != null && !same108)
+        {
+            try { await nested108.WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch (AggregateException) { }
+        }
+        Assert(same108, "CORE108_EXPECTED_BASELINE_FAILURE: reentrant close must return the same task");
+        Assert(drains108 && fault108 && cancelCalls108 == 1 &&
+            ReferenceEquals(outer108, reentrant108.CloseAsync()), "Close drains once, retains cancellation fault, and remains idempotent");
+        Console.WriteLine("CORE108_REENTRANT_CLOSE_PASS");

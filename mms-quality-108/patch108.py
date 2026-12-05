@@ -1,0 +1,89 @@
+from pathlib import Path
+import sys,zipfile,json,hashlib,xml.etree.ElementTree as ET
+root,integration=map(Path,sys.argv[1:3])
+def edit(file,old,new):
+ p=root/file
+ s=p.read_text(encoding='utf-8-sig')
+ assert s.count(old)==1,(file,old[:120],s.count(old))
+ p.write_text(s.replace(old,new),encoding='utf-8')
+testfile='verification/CoreTests/RefreshAndSelectionTests.cs'
+test=Path(__file__).with_name('reentrant-tests.txt').read_text()
+edit(testfile,'        var state = new AnalysisState(1000);',test+'\n        var state = new AnalysisState(1000);')
+if '--baseline' in sys.argv:
+ sys.exit(0)
+edit('projects/Demo.Web.Core/ResourceCleanup.cs','        public static async Task RunAllAsync(params Func<Task>[] actions)', '''        // UI-context callers only. Publish the shared task before invoking any
+        // cancellation, disposal, or notification callback that may reenter.
+        public static Task RunOnceAsync(ref Task slot, Func<Task> action)
+        {
+            if (slot != null) return slot;
+            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            slot = completion.Task;
+            _ = CompleteOnceAsync(action, completion);
+            return completion.Task;
+        }
+
+        private static async Task CompleteOnceAsync(Func<Task> action, TaskCompletionSource<bool> completion)
+        {
+            try
+            {
+                await action();
+                completion.TrySetResult(true);
+            }
+            catch (OperationCanceledException error)
+            {
+                completion.TrySetCanceled(error.CancellationToken);
+            }
+            catch (Exception error)
+            {
+                completion.TrySetException(error);
+            }
+        }
+
+        public static async Task RunAllAsync(params Func<Task>[] actions)''')
+edit('projects/Demo.Web.Core/ReportRefreshOwner.cs','''            return _close = ResourceCleanup.RunAllAsync(
+                () => ResourceCleanup.Run(Stop),
+                () => pending);''','''            return ResourceCleanup.RunOnceAsync(ref _close, () => ResourceCleanup.RunAllAsync(
+                () => ResourceCleanup.Run(Stop),
+                () => pending));''')
+edit('projects/MmsWebLab/ReportSession.cs','return _closeTask = CloseCoreAsync();','return ResourceCleanup.RunOnceAsync(ref _closeTask, CloseCoreAsync);')
+edit('projects/MmsWebLab/DeferredReportSession.cs','_closing = CloseCoreAsync();','return ResourceCleanup.RunOnceAsync(ref _closing, CloseCoreAsync);')
+edit('projects/Demo.Web.Imaging/ThumbnailImageStore.cs','return _closeTask = CloseCoreAsync();','return ResourceCleanup.RunOnceAsync(ref _closeTask, CloseCoreAsync);')
+edit('projects/MmsWebLab/BrowserReportExportService.cs','        private bool _disposed;','        private bool _disposed;\n        private Task _close;')
+edit('projects/MmsWebLab/BrowserReportExportService.cs','''            return ResourceCleanup.RunAllAsync(
+                () => ResourceCleanup.Run(Dispose),
+                () => task ?? Task.CompletedTask);''','''            return ResourceCleanup.RunOnceAsync(ref _close, () => ResourceCleanup.RunAllAsync(
+                () => ResourceCleanup.Run(Dispose),
+                () => task ?? Task.CompletedTask));''')
+edit('projects/Demo.Web.Visualization/WaferMapViewModel.cs','        private Task _fieldTasks;','        private Task _fieldTasks;\n        private Task _close;')
+edit('projects/Demo.Web.Visualization/WaferMapViewModel.cs','''        public Task CloseAsync() => ResourceCleanup.RunAllAsync(
+            () => ResourceCleanup.Run(Dispose),
+            () => _fieldTasks ?? Task.CompletedTask);''','''        public Task CloseAsync() => ResourceCleanup.RunOnceAsync(ref _close, () => ResourceCleanup.RunAllAsync(
+            () => ResourceCleanup.Run(Dispose),
+            () => _fieldTasks ?? Task.CompletedTask));''')
+edit('verification/build_candidate.sh','CANDIDATE107_BUILD_PASS','CANDIDATE108_BUILD_PASS')
+edit('projects/MmsWebLab.Browser/wwwroot/index.html','107-r2-candidate','108-r1-candidate')
+overlay=integration/'overlay.zip'
+with zipfile.ZipFile(overlay) as z: data={n:z.read(n) for n in z.namelist()}
+a=json.loads(data['mms/assets/architecture.json'])
+for v in a.values():
+ if v.get('source')!='web':continue
+ for ref in v['refs']:
+  lines=(root/'projects'/ref['file']).read_text().splitlines()
+  if 0<ref['line']<=len(lines) and ref['anchor'] in lines[ref['line']-1]:continue
+  matches=[i+1 for i,line in enumerate(lines) if ref['anchor'] in line]
+  assert len(matches)==1,ref
+  ref['line']=matches[0]
+data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'107-r2-candidate',b'108-r1-candidate')
+with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
+ for n,b in data.items():z.writestr(n,b)
+for p in integration.glob('*.py'):
+ s=p.read_text().replace('/tmp/integration107','/tmp/integration108').replace('/tmp/site107','/tmp/site108').replace('/tmp/mms107.zip','/tmp/mms108.zip').replace('INTEGRATED107_PASS','INTEGRATED108_PASS')
+ p.write_text(s)
+for p in (root/'projects').rglob('*.xaml'):ET.parse(p)
+for directory,out in [(root,Path('/tmp/mms108.zip')),(integration,Path('/tmp/integration108.zip'))]:
+ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
+  for p in sorted(directory.rglob('*')):
+   if p.is_file():z.write(p,p.relative_to(directory))
+ print(out,hashlib.sha256(out.read_bytes()).hexdigest(),out.stat().st_size,flush=True)
+print('PATCH108_PASS',flush=True)

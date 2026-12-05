@@ -354,65 +354,7 @@ s=s.replace(anchor,anchor+'''
         multi=[resources()]
         for cycle in range(3):
             click('Report 추가');click('Report 추가')
-            names=frame.get_by_text(re.compile(r'^Report-\\d+
-      - uses: actions/upload-artifact@v4
-        with:
-name: mms-88-source-and-integration
-path: |
-  /tmp/mms88.zip
-  /tmp/integration88.zip
-  /tmp/patch88.py
-      - name: Install required workload and dependencies
-        working-directory: /tmp/mms88
-        run: |
-test "$(dotnet --version)" = 10.0.404
-dotnet workload install wasm-tools --skip-manifest-update
-python -m pip install brotli Pillow playwright
-python -m playwright install --with-deps chromium
-      - name: Run core regression and compile actual CSharp and XAML
-        working-directory: /tmp/mms88
-        run: |
-set -o pipefail
-bash verification/build_candidate.sh 2>&1 | tee /tmp/mms88-build.log
-      - name: Stage exact public candidate
-        run: python /tmp/integration88/stage.py "$GITHUB_WORKSPACE" /tmp/mms88 /tmp/site88 /tmp/mms88.zip /tmp/integration88/overlay.zip
-      - name: Measure actual published payload
-        run: |
-python - <<'PY'
-from pathlib import Path
-import json
-f=Path('/tmp/site88/mms/wasm')
-files=[p for p in f.rglob('*') if p.is_file()]
-groups={'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')), 'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'), 'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'), 'framework_raw':sum(p.stat().st_size for p in files if '_framework' in p.parts and p.suffix not in ('.br','.gz')), 'files':len(files)}
-Path('/tmp/integration88/evidence').mkdir(exist_ok=True)
-Path('/tmp/integration88/evidence/payload.json').write_text(json.dumps(groups))
-print('PAYLOAD88',json.dumps(groups),flush=True)
-PY
-      - uses: actions/upload-artifact@v4
-        with:
-name: mms-88-integrated-site
-path: /tmp/site88
-include-hidden-files: true
-      - name: Actual integrated browser verification
-        run: |
-python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site88 > /tmp/integration88/server.log 2>&1 &
-python /tmp/integration88/browser.py
-      - name: Real HTTP image integration
-        run: |
-python /tmp/integration88/http_fixture.py /tmp/site88 >/tmp/integration88/http-server.log 2>&1 &
-python /tmp/integration88/http_browser.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-name: mms-88-verification-evidence
-path: |
-  /tmp/mms88-build.log
-  /tmp/mms88/site-manifest.json
-  /tmp/integration88/server.log
-  /tmp/integration88/http-server.log
-  /tmp/integration88/evidence
-if-no-files-found: warn
-)).filter(visible=True)
+            names=frame.get_by_text(re.compile(r'^Report-[0-9]+$')).filter(visible=True)
             names.first.click();wait(r'전체 100,?000 / 선택 0 / 제외 0',True);ready(100000)
             click('전체 선택');wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True)
             names.last.click();wait(r'전체 100,?000 / 선택 0 / 제외 0',True);ready(100000)

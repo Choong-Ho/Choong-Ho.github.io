@@ -1,0 +1,38 @@
+name: MMS 92 phase-isolated memory baseline
+on:
+  push:
+    branches: [mms-quality-candidate-93]
+    paths: ['.github/workflows/mms-memory-baseline92.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact verified baseline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15934377236/zip >/tmp/site92.zip
+          echo "6552c750e67fba20508fe45aea2a8c65380f1d9268df7787f2873764831567cd  /tmp/site92.zip" | sha256sum -c
+          unzip -q /tmp/site92.zip -d /tmp/site92
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Actual phase-isolated baseline
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site92 >/tmp/mms-memory-server.log 2>&1 &
+          python mms-quality-93/memory_phases.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms92-memory-phases
+          path: |
+            /tmp/mms-memory-phases
+            /tmp/mms-memory-server.log
+            mms-quality-93/memory_phases.py

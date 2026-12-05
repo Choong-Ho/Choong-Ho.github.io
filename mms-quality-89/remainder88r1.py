@@ -68,7 +68,8 @@ with sync_playwright() as p:
             def label(w):return w.get_by_text(re.compile(r'^\d[\d,]*/[\d,]+ · ')).filter(visible=True).first
             assert '#2 /' in label(first).inner_text()
             caption=frame.get_by_text('합성 원본 이미지 탐색',exact=True).filter(visible=True).first
-            box=caption.bounding_box();assert box
+            label(first).click();caption.scroll_into_view_if_needed();page.wait_for_timeout(350)
+            box=caption.bounding_box();assert box and 0<=box['y']<page.viewport_size['height']-box['height'],box
             prior=first.bounding_box();assert prior
             page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
             page.mouse.down();page.mouse.move(box['x']+box['width']/2-300,box['y']+box['height']/2+10,steps=12);page.mouse.up()
@@ -88,12 +89,12 @@ with sync_playwright() as p:
             second=frame.locator('#'+second_id)
             assert '#4 /' in label(second).inner_text()
             page.screenshot(path=str(D/'two-windows.png'))
-            label(first).click();page.keyboard.press('ArrowRight')
+            label(first).click(position={'x':5,'y':5});page.keyboard.press('ArrowRight')
             for _ in range(30):
                 if '#4 /' in label(first).inner_text():break
                 page.wait_for_timeout(100)
             assert '#4 /' in label(first).inner_text() and '#4 /' in label(second).inner_text()
-            label(first).click();page.keyboard.press('ArrowRight')
+            label(first).click(position={'x':5,'y':5});page.keyboard.press('ArrowRight')
             for _ in range(30):
                 if '#6 /' in label(first).inner_text():break
                 page.wait_for_timeout(100)

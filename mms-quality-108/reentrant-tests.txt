@@ -23,9 +23,9 @@
         release108.TrySetResult(true);
         bool fault108 = false;
         try { await outer108.WaitAsync(TimeSpan.FromSeconds(5)); }
-        catch (AggregateException error)
+        catch (AggregateException closeError108)
         {
-            fault108 = error.Flatten().InnerExceptions.Any(x => x.Message == "reentrant cancellation failure");
+            fault108 = closeError108.Flatten().InnerExceptions.Any(x => x.Message == "reentrant cancellation failure");
         }
         if (nested108 != null && !same108)
         {

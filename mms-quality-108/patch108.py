@@ -28,9 +28,9 @@ edit(testfile,'        Console.WriteLine("CORE108_REENTRANT_CLOSE_PASS");', ''' 
         gate108.TrySetResult(true);
         bool aggregate108 = false;
         try { await original108.WaitAsync(TimeSpan.FromSeconds(5)); }
-        catch (AggregateException error)
+        catch (AggregateException gateError108)
         {
-            aggregate108 = error.Flatten().InnerExceptions.Select(x => x.Message).OrderBy(x => x).SequenceEqual(new[] { "first", "second" });
+            aggregate108 = gateError108.Flatten().InnerExceptions.Select(x => x.Message).OrderBy(x => x).SequenceEqual(new[] { "first", "second" });
         }
         Assert(aggregate108 && ReferenceEquals(original108, ResourceCleanup.RunOnceAsync(ref slot108, () => Task.CompletedTask)),
             "The gate must preserve every failure and remain idempotent");
@@ -40,13 +40,13 @@ edit(testfile,'        Console.WriteLine("CORE108_REENTRANT_CLOSE_PASS");', ''' 
         var cancellation108 = ResourceCleanup.RunOnceAsync(ref canceled108, () => Task.FromCanceled(source108.Token));
         bool token108 = false;
         try { await cancellation108; }
-        catch (OperationCanceledException error) { token108 = error.CancellationToken == source108.Token; }
+        catch (OperationCanceledException cancelError108) { token108 = cancelError108.CancellationToken == source108.Token; }
         Assert(cancellation108.IsCanceled && token108, "Cancellation status and token must be preserved");
         Task synchronous108 = null;
         var immediate108 = ResourceCleanup.RunOnceAsync(ref synchronous108, () => throw new InvalidOperationException("synchronous failure"));
         bool syncFault108 = false;
         try { await immediate108; }
-        catch (InvalidOperationException error) { syncFault108 = error.Message == "synchronous failure"; }
+        catch (InvalidOperationException syncError108) { syncFault108 = syncError108.Message == "synchronous failure"; }
         Assert(syncFault108 && immediate108.IsFaulted, "Synchronous invocation failure must become the shared faulted task");
         Console.WriteLine("CORE108_SHARED_GATE_PASS");
 ''')
@@ -100,7 +100,9 @@ edit('projects/Demo.Web.Visualization/WaferMapViewModel.cs','''        public Ta
             () => ResourceCleanup.Run(Dispose),
             () => _fieldTasks ?? Task.CompletedTask));''')
 edit('verification/build_candidate.sh','CANDIDATE107_BUILD_PASS','CANDIDATE108_BUILD_PASS')
-edit('projects/MmsWebLab.Browser/wwwroot/index.html','107-r2-candidate','108-r1-candidate')
+p=root/'projects/MmsWebLab.Browser/wwwroot/index.html'
+s=p.read_text(); assert s.count('107-r2-candidate')==3
+p.write_text(s.replace('107-r2-candidate','108-r2-candidate'))
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z: data={n:z.read(n) for n in z.namelist()}
 a=json.loads(data['mms/assets/architecture.json'])
@@ -113,7 +115,7 @@ for v in a.values():
   assert len(matches)==1,ref
   ref['line']=matches[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'107-r2-candidate',b'108-r1-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'107-r2-candidate',b'108-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):

@@ -26,7 +26,7 @@ patch_map(root)
 p=projects/'MmsWebLab.Browser/wwwroot/index.html'
 s=p.read_text()
 assert s.count('105-candidate')>=3
-s=s.replace('105-candidate','106-candidate')
+s=s.replace('105-candidate','106-r2-candidate')
 s=s.replace('initial-scale=1.0, maximum-scale=1.0, user-scalable=no','initial-scale=1.0')
 s=s.replace('overflow:hidden}</style>','overflow:hidden}\n    [data-mms-a11y="control"]:focus-visible{outline:2px solid #126B80!important;outline-offset:-2px}</style>')
 p.write_text(s)
@@ -46,7 +46,7 @@ for v in a.values():
   assert len(matches)==1,ref
   ref['line']=matches[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'105-candidate',b'106-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'105-candidate',b'106-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):

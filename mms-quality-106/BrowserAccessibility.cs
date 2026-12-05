@@ -66,7 +66,10 @@ namespace MmsWebLab
             string disabled = element is Control ? (element.IsEnabled ? "false" : "true") : "";
             // DOM node ownership is supplied by OpenSilver.GetDiv. The only
             // descendant lookup is Image's native img, not template/business text.
-            Interop.ExecuteJavaScriptVoid(@"
+            // Use the same pending JS queue as OpenSilver's DOM create/remove
+            // operations. The parameterized synchronous void overload does
+            // not flush that queue; Loaded may precede actual DOM creation.
+            Interop.ExecuteJavaScriptVoidAsync(@"
                 (() => {
                     const root = $0, name = $1, role = $2, expanded = $3, disabled = $4;
                     if (!root || !root.isConnected) return;

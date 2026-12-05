@@ -1,0 +1,176 @@
+name: MMS 95 ownership, gesture invalidation and memory isolation
+on:
+  push:
+    branches: [mms-quality-candidate-95]
+    paths: ['.github/workflows/mms-quality-95.yml','mms-quality-95/patch95.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 94r1 and generate 95
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15935733459/zip >/tmp/base94.zip
+          echo 'f18584d7cf056aabfb852d7a86b2765b3bd757965b9f2022e1f694750e8acadd  /tmp/base94.zip' | sha256sum -c
+          unzip -p /tmp/base94.zip tmp/mms94.zip >/tmp/base-build.zip
+          unzip -p /tmp/base94.zip tmp/integration94.zip >/tmp/base-integration.zip
+          echo 'a562be6a077779fb98bbd3533a6f453dbbf239ca919f45d4a65bbd872253bd65  /tmp/base-build.zip' | sha256sum -c
+          echo '97bc8dd8732648f0ee1acb81373796f707498261ce2a3ca47c9a830431655c00  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms95 /tmp/integration95
+          unzip -q /tmp/base-build.zip -d /tmp/mms95
+          unzip -q /tmp/base-integration.zip -d /tmp/integration95
+          python mms-quality-95/patch95.py /tmp/mms95 /tmp/integration95
+          python -m py_compile /tmp/integration95/*.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-95-input-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms95.zip
+            /tmp/integration95.zip
+            mms-quality-95/patch95.py
+      - name: Install exact WASM workload
+        working-directory: /tmp/mms95
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow
+      - name: Actual Core, CSharp, XAML and WASM build
+        working-directory: /tmp/mms95
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms95-build.log
+      - name: Stage exact source and runtime
+        run: python /tmp/integration95/stage.py "$GITHUB_WORKSPACE" /tmp/mms95 /tmp/site95 /tmp/mms95.zip /tmp/integration95/overlay.zip
+      - name: Runtime payload
+        run: |
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          files=[p for p in Path('/tmp/site95/mms/wasm').rglob('*') if p.is_file()]
+          values={'trim':os.environ['MMS_PUBLISH_TRIMMED'],'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')),'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'),'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'),'files':len(files)}
+          print('PAYLOAD95',json.dumps(values),flush=True)
+          Path('/tmp/payload95.json').write_text(json.dumps(values))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-95-site-trim-${{ matrix.trim }}
+          path: /tmp/site95
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-95-build-evidence-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms95-build.log
+            /tmp/mms95/site-manifest.json
+            /tmp/payload95.json
+          if-no-files-found: warn
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+        suite: [regression,gesture,csv,http,memory,isolation]
+        exclude:
+          - trim: 'false'
+            suite: memory
+          - trim: 'false'
+            suite: isolation
+    env:
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-95-site-trim-${{ matrix.trim }}
+          path: /tmp/site95
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-95-input-trim-${{ matrix.trim }}
+          path: /tmp/input95
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-95-build-evidence-trim-${{ matrix.trim }}
+          path: /tmp/build-evidence95
+      - name: Verify actual input and every site entry
+        run: |
+          cp /tmp/input95/tmp/mms95.zip /tmp/mms95.zip
+          unzip -q /tmp/input95/tmp/integration95.zip -d /tmp/integration95
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('/tmp/site95')
+          manifest=next(Path('/tmp/build-evidence95').rglob('site-manifest.json'))
+          expected=json.loads(manifest.read_text())
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==expected, (len(actual),len(expected),set(expected)-set(actual),set(actual)-set(expected))
+          assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==Path('/tmp/mms95.zip').read_bytes()
+          print('VERIFIED95_SITE',len(actual),flush=True)
+          PY
+          python -m pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+      - name: Independent actual runtime tests
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site95 >/tmp/mms95-server.log 2>&1 &
+          case "$SUITE" in
+            regression) python /tmp/integration95/browser.py ;;
+            gesture) python /tmp/integration95/gesture.py ;;
+            csv) python mms-quality-90/csv90.py ;;
+            http)
+              python /tmp/integration95/http_fixture.py /tmp/site95 >/tmp/mms95-http.log 2>&1 &
+              python /tmp/integration95/http_browser.py ;;
+            isolation) python mms-quality-95/memory_isolation.py ;;
+            memory)
+              python mms-quality-93/memory_phases.py
+              python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/mms-memory-phases/phase-samples.json')
+          data=json.loads(p.read_text())
+          samples=data['samples']
+          base=samples[0]['interop']
+          assert all(s['interop']['missingDomIds']==base['missingDomIds'] and s['interop']['missingDomCalls']==base['missingDomCalls'] for s in samples), [(s['phase'],s['iteration'],s['interop']) for s in samples]
+          assert not data['errors']
+          print('DOM95_NO_GROWTH_PASS',base,flush=True)
+          PY
+              ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-95-${{ matrix.suite }}-trim-${{ matrix.trim }}
+          path: |
+            /tmp/integration95/evidence
+            /tmp/integration95/gesture-evidence
+            /tmp/integration95/browser.py
+            /tmp/integration95/gesture.py
+            /tmp/csv90-evidence
+            /tmp/mms-memory-phases
+            /tmp/mms95-memory-isolation
+            /tmp/mms95-server.log
+            /tmp/mms95-http.log
+          if-no-files-found: warn

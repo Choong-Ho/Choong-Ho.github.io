@@ -36,8 +36,9 @@ with sync_playwright() as p:
             linear=frame.locator('body').evaluate("()=>globalThis.getDotnetRuntime(0)?.Module?.HEAPU8?.buffer?.byteLength??null")
             row={'phase':phase,'n':n,'managed':managed,'js':cdp.send('Runtime.getHeapUsage'),'dom':cdp.send('Memory.getDOMCounters'),'linear':linear,'lifetime':lifetime}
             row['retainedRasterBytes']=obs('RetainedRasterBytes')
-            if phase in ('realized','all-live'):
+            if phase in ('realized','after-edit'):
                 assert 0<row['retainedRasterBytes']<=3000000,row
+            if phase=='all-live':assert 0<=row['retainedRasterBytes']<=3000000,row
             if phase=='closed':assert row['retainedRasterBytes']==0,row
             result['samples'].append(row)
             (D/'result.json').write_text(json.dumps(result,indent=2))
@@ -91,6 +92,7 @@ with sync_playwright() as p:
         wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True)
         click('전체 선택');wait(r'전체 100,?000 / 선택 0 / 제외 0',True)
         click('전체 선택');wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True)
+        sample('after-edit',1)
         select_tab(2,current);current=2
         wait(r'전체 100,?000 / 선택 0 / 제외 0',True)
         result['passes'].append('edit after dormant raster buffer release, independent selection preserved')

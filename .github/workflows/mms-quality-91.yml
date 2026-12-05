@@ -1,0 +1,98 @@
+name: MMS 91 sparse storage and window input
+on:
+  push:
+    branches: [mms-quality-candidate-91]
+    paths: ['.github/workflows/mms-quality-91.yml','mms-quality-91/patch91.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 90 input and generate 91
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15933565941/zip > /tmp/base89.zip
+          echo 'e360a128adb9ab9970809afe9664687db226aaf9c21a8391c1d42d975ffe98dd  /tmp/base89.zip' | sha256sum -c
+          unzip -p /tmp/base89.zip tmp/mms90.zip > /tmp/base-build.zip
+          unzip -p /tmp/base89.zip tmp/integration90.zip > /tmp/base-integration.zip
+          echo '2610c42bc3b52c05c89b0b0f8b37a526ebae56299cf0fb3b5e500ec7d80abfc3  /tmp/base-build.zip' | sha256sum -c
+          echo 'faa1b9c7ae304317e2e2893114f8358877e7094bbf7426073ff882edbd400695  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms91 /tmp/integration91
+          unzip -q /tmp/base-build.zip -d /tmp/mms91
+          unzip -q /tmp/base-integration.zip -d /tmp/integration91
+          python mms-quality-91/patch91.py /tmp/mms91 /tmp/integration91
+          python -m py_compile /tmp/integration91/*.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-91-input-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms91.zip
+            /tmp/integration91.zip
+            mms-quality-91/patch91.py
+      - name: Install workload and browser
+        working-directory: /tmp/mms91
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual core, CSharp, XAML and WASM build
+        working-directory: /tmp/mms91
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms91-build.log
+      - name: Stage exact runtime and source
+        run: python /tmp/integration91/stage.py "$GITHUB_WORKSPACE" /tmp/mms91 /tmp/site91 /tmp/mms91.zip /tmp/integration91/overlay.zip
+      - name: Actual payload
+        run: |
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          files=[p for p in Path('/tmp/site91/mms/wasm').rglob('*') if p.is_file()]
+          values={'trim':os.environ['MMS_PUBLISH_TRIMMED'],'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')),'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'),'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'),'files':len(files)}
+          print('PAYLOAD91',json.dumps(values),flush=True)
+          p=Path('/tmp/integration91/evidence');p.mkdir(exist_ok=True);(p/'payload.json').write_text(json.dumps(values))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-91-site-trim-${{ matrix.trim }}
+          path: /tmp/site91
+          include-hidden-files: true
+      - name: Browser integrated regression with weak lifetime measurement
+        id: integrated
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site91 >/tmp/integration91/server.log 2>&1 &
+          python /tmp/integration91/browser.py
+      - name: Real HTTP independent of previous browser verdict
+        if: always() && steps.integrated.outcome != 'skipped'
+        run: |
+          python /tmp/integration91/http_fixture.py /tmp/site91 >/tmp/integration91/http-server.log 2>&1 &
+          python /tmp/integration91/http_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-91-evidence-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms91-build.log
+            /tmp/mms91/site-manifest.json
+            /tmp/integration91/server.log
+            /tmp/integration91/http-server.log
+            /tmp/integration91/evidence
+          if-no-files-found: warn

@@ -65,7 +65,25 @@ with sync_playwright() as p:
             settle('previous-'+str(n+1))
         assert result['samples'][-1]['created']>first['created'],result
         result['passes'].append('paging preserves pinned visible maps and bounded inactive estimated cost')
-        click('Report 열기 / 재사용')
+        # Widening the visual tree may realize adjacent prefetch rows that are
+        # clipped by the native scroll viewer. Shrink to a two-column view to
+        # exercise actual inactive cache retention, then hit-test the card.
+        page.set_viewport_size({'width':680,'height':1050})
+        page.wait_for_timeout(400)
+        narrow=settle('narrow')
+        for n in range(2):
+            click('다음 페이지')
+            page.wait_for_timeout(250)
+            settle('narrow-next-'+str(n+1))
+        assert any(row['idleKiB']>0 for row in result['samples']),result
+        candidates=frame.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True)
+        target=None
+        for candidate in candidates.all():
+            if candidate.evaluate("""e=>{const r=e.getBoundingClientRect();const h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!h&&(e.contains(h)||e.parentElement.contains(h))}"""):
+                target=candidate
+                break
+        assert target is not None,'No pointer-reachable preview card'
+        target.click()
         page.get_by_text('실행 중 · Report 페이지',exact=True).wait_for(timeout=90000)
         loc('분석 갱신 완료').wait_for(timeout=90000)
         click('CDU 검색 및 미리보기')

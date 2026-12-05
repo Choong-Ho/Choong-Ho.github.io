@@ -364,6 +364,34 @@ s=s.replace(anchor,anchor+'''
         mark('three two-report 100k session retention and close cycles with actual memory measurements')
 ''')
 p.write_text(s)
+# Middle tab selection through the existing navigator must center the real tab header, not merely make it visible.
+p=integration/'browser.py'
+s=p.read_text()
+anchor="        page.screenshot(path=str(D/'tab-overflow.png'))"
+assert s.count(anchor)==1
+s=s.replace(anchor,'''        # Existing navigator selects a non-edge tab while the strip is at its right endpoint.
+        combo=frame.get_by_text('Report-17',exact=True).filter(visible=True).first
+        combo.scroll_into_view_if_needed()
+        box=combo.bounding_box();assert box
+        page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+        popup=frame.locator('.opensilver-popup').filter(visible=True)
+        # If the first visible title was the header rather than the navigator, use the second.
+        if popup.count()==0:
+            combo=frame.get_by_text('Report-17',exact=True).filter(visible=True).last
+            combo.click()
+        popup.get_by_text('Report-12',exact=True).filter(visible=True).last.click()
+        wait(r'전체 1,?000 / 선택 0 / 제외 0',True)
+        for _ in range(40):
+            center=(begin.bounding_box()['x']+end.bounding_box()['x']+end.bounding_box()['width'])/2
+            titles=frame.get_by_text('Report-12',exact=True).filter(visible=True)
+            positions=[t.bounding_box() for t in titles.all()]
+            if any(abs(q['x']+q['width']/2-center)<36 for q in positions if q):break
+            page.wait_for_timeout(100)
+        else:raise AssertionError(('selected middle tab not centered',positions,center))
+        mark('actual navigator selection centers middle tab')
+'''+anchor)
+p.write_text(s)
+
 # Core input zip excludes generated artifacts. Preserve exact source and reproducibility.
 for directory,out in [(root,Path('/tmp/mms88.zip')),(integration,Path('/tmp/integration88.zip'))]:
     with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:

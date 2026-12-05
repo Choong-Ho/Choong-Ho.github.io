@@ -1,4 +1,4 @@
-name: MMS 97 capacity exact replay
+name: MMS 97 capacity exact replay with native tab endpoints
 on:
   push:
     branches: [mms-quality-candidate-97]

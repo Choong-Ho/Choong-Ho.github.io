@@ -1,0 +1,4 @@
+# OpenSilver 3.3.3 Image DOM registration correction (candidate)
+
+Upstream tag 3.3.3, MIT: https://github.com/OpenSilver/OpenSilver/blob/3.3.3/src/Runtime/Runtime/System.Windows.Controls/Image.cs .
+The framework registers both outer and inner image IDs, but UnloadVisual removes only OuterDiv. Shape demonstrates the inner-ID removal contract. The proposed source equivalent is in Program.cs. This is a scoped build-time candidate experiment, using an isolated package cache, not a runtime reflection cleanup or a claim that all memory retention is fixed. The tool checks version, unsigned identity, expected members, creation call and Shape cleanup signature, and verifies the persisted method. The original package bytes remain untouched outside the candidate's private cache; the source ZIP includes all build input. Re-evaluate if upstream fixes the issue; no public deployment without approval. OpenSilver copyright Userware/OpenSilver.net, MIT.

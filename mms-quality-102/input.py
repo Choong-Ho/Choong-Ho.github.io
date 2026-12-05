@@ -67,6 +67,11 @@ with sync_playwright() as p:
         page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
         popup=frame.locator('.opensilver-popup').filter(visible=True)
         target=popup.get_by_text('Report-12',exact=True).filter(visible=True).last
+        popup.first.wait_for()
+        bounds=popup.first.bounding_box();assert bounds
+        page.mouse.move(bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2)
+        page.mouse.wheel(0,1000)
+        page.wait_for_timeout(250)
         target.scroll_into_view_if_needed()
         target.click(timeout=12000)
         wait(r'열린 Report 12 / 생성된 세션 2',True)

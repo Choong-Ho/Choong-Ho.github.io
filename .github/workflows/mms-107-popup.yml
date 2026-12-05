@@ -1,0 +1,38 @@
+name: MMS 107 exact 106 native ComboBox AX popup attribution
+on:
+  push:
+    branches: [mms-quality-diagnostic-107]
+    paths: ['.github/workflows/mms-107-popup.yml','mms-quality-107/popup.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 106 r3 normal site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15947516456/zip >/tmp/site106.zip
+          echo 'f6fc69983382b01b2f288eb68917ca02896478ad0d1031db4544b31381f95a08  /tmp/site106.zip' | sha256sum -c
+          unzip -q /tmp/site106.zip -d /tmp/site107
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Inspect native popup ownership, selected state and AX tree
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site107 >/tmp/popup107-server.log 2>&1 &
+          python mms-quality-107/popup.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-107-popup-diagnostic
+          path: |
+            /tmp/mms107-popup
+            /tmp/popup107-server.log
+            mms-quality-107/popup.py

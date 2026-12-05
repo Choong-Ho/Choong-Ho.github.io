@@ -1,0 +1,51 @@
+name: MMS 106 exact site interop and memory comparison r1 r2
+on:
+  push:
+    branches: [mms-quality-diagnostic-106]
+    paths: ['.github/workflows/mms-106-interop.yml','mms-quality-106/interop.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [r1,r2]
+        include:
+          - revision: r1
+            site: 15946872370
+            sha: add1bb4bafd9b7c1077db8fe05c2c6eca52e310e3074335a921e1cb4b92a4e95
+          - revision: r2
+            site: 15947585097
+            sha: 4460f5b3083cc97b171a026f27609d51a379e6a7991dd43cc7631f824d580229
+    env:
+      REVISION: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 106 normal site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.site }}/zip >/tmp/site106.zip
+          echo '${{ matrix.sha }}  /tmp/site106.zip' | sha256sum -c
+          unzip -q /tmp/site106.zip -d /tmp/site106
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Real browser 20 cycles and actual JS reference registry measurement
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site106 >/tmp/interop106-server.log 2>&1 &
+          python mms-quality-106/interop.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-106-interop-${{ matrix.revision }}
+          path: |
+            /tmp/mms106-interop
+            /tmp/interop106-server.log
+            mms-quality-106/interop.py

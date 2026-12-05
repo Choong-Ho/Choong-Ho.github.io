@@ -2,7 +2,7 @@ name: MMS 102 independent input hit-test diagnostics
 on:
   push:
     branches: [mms-quality-diagnostic-102-input]
-    paths: ['.github/workflows/mms-102-input-diagnostic.yml']
+    paths: ['.github/workflows/mms-102-input-diagnostic.yml', 'mms-quality-102/diagnose_input.py']
 permissions:
   actions: read
   contents: read

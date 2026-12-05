@@ -1,0 +1,73 @@
+name: MMS 90 independent CSV, window and longer resource coverage
+on:
+  push:
+    branches: [mms-quality-candidate-90]
+    paths: ['.github/workflows/mms-quality-90-extended.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: csv
+            trim: 'false'
+            site: 15933006984
+            sha: cd84d2ba4879136b18a58a01c53baf661ea218b6f0cf8bbabbebdd8f3c7afaa8
+          - suite: csv
+            trim: 'true'
+            site: 15933167592
+            sha: cc72e97684fc88a5fe9d973ed43d2d8329e950fdb3c9311c171ed218e0ec5a96
+          - suite: windows
+            trim: 'false'
+            site: 15933006984
+            sha: cd84d2ba4879136b18a58a01c53baf661ea218b6f0cf8bbabbebdd8f3c7afaa8
+          - suite: windows
+            trim: 'true'
+            site: 15933167592
+            sha: cc72e97684fc88a5fe9d973ed43d2d8329e950fdb3c9311c171ed218e0ec5a96
+          - suite: stress
+            trim: 'true'
+            site: 15933167592
+            sha: cc72e97684fc88a5fe9d973ed43d2d8329e950fdb3c9311c171ed218e0ec5a96
+    env:
+      SUITE: ${{ matrix.suite }}
+      SITE: ${{ matrix.site }}
+      SITE_SHA: ${{ matrix.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact staged runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$SITE/zip > /tmp/site90.zip
+          echo "$SITE_SHA  /tmp/site90.zip" | sha256sum -c
+          unzip -q /tmp/site90.zip -d /tmp/site90
+          python -m py_compile mms-quality-90/csv90.py mms-quality-90/extended90.py
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Actual independent coverage
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site90 >/tmp/mms90-server.log 2>&1 &
+          if [ "$SUITE" = csv ]; then
+            python mms-quality-90/csv90.py
+          else
+            python mms-quality-90/extended90.py "$SUITE"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-90-extended-${{ matrix.suite }}-trim-${{ matrix.trim }}
+          path: |
+            /tmp/csv90-evidence
+            /tmp/mms90-stress
+            /tmp/mms90-server.log
+            mms-quality-90/csv90.py
+            mms-quality-90/extended90.py
+          if-no-files-found: warn

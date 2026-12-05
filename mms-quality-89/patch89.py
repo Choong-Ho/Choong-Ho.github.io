@@ -213,7 +213,14 @@ edit(path,'        private TView Add(TKey key, TView view)\n        {','''      
             return TryGet(key, out var cached) ? cached : Add(key, view, weight);
         }
 
-        private TView Add(TKey key, TView view) => Add(key, view, Math.Max(0, _weight?.Invoke(key, view) ?? 0));
+        private TView Add(TKey key, TView view)
+        {
+            if (view == null)
+            {
+                throw new ArgumentNullException(nameof(view));
+            }
+            return Add(key, view, Math.Max(0, _weight?.Invoke(key, view) ?? 0));
+        }
 
         private TView Add(TKey key, TView view, long weight)
         {''')
@@ -328,7 +335,8 @@ s=s.replace(a,'''        using (var jpeg = new MemoryStream(new byte[] { 255, 21
         var actualCache = new ViewCache<int, object>(4, 12 * 1024 * 1024);
         actualCache.GetOrAdd(1, new object(), 8 * 1024 * 1024);
         actualCache.GetOrAdd(2, new object(), 6 * 1024 * 1024);
-        Assert(!actualCache.TryGet(1, out _) && actualCache.TryGet(2, out _, out long actualWeight) && actualWeight == 6 * 1024 * 1024, "Actual weighted eviction");
+        Assert(actualCache.TryGet(2, out _, out long actualWeight), "Retained second image");
+        Assert(!actualCache.TryGet(1, out _) && actualWeight == 6 * 1024 * 1024, "Actual weighted eviction");
         actualCache.GetOrAdd(3, new object(), 16777216);
         Assert(!actualCache.TryGet(3, out _) && actualCache.Count == 1 && actualCache.Weight == actualWeight, "Large valid image is not retained in a small cache");
         Console.WriteLine("CORE89_IMAGE_WEIGHT_PASS");
@@ -404,6 +412,8 @@ a=json.loads(data['mms/assets/architecture.json'])
 for v in a.values():
     if v.get('source')!='web':continue
     for ref in v['refs']:
+        if ref['file']=='Demo.Web.Core/ViewCache.cs' and ref['anchor']=='private TView Add':
+            ref['anchor']='private TView Add(TKey key, TView view, long weight)'
         lines=(root/'projects'/ref['file']).read_text().splitlines()
         if 0<ref['line']<=len(lines) and ref['anchor'] in lines[ref['line']-1]:continue
         matches=[i+1 for i,line in enumerate(lines) if ref['anchor'] in line]

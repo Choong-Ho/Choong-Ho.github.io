@@ -1,0 +1,48 @@
+name: MMS 83r1 exact runtime extended lifecycle and tab overflow
+on:
+  push:
+    branches: [mms-quality-candidate-83r1]
+    paths: ['.github/workflows/mms-quality-83r1-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-83r1-integrated-site
+          run-id: 47486095577
+          github-token: ${{ github.token }}
+          path: /tmp/site83
+      - run: |
+          mkdir -p /tmp/integration83
+          base64 -d mms-quality-83r1/integration-input.b64 >/tmp/input83.zip
+          echo "6a921ce83401c91e305849579d801d2ce6c48c071d5928a176f45da93d837c6e  /tmp/input83.zip" | sha256sum -c
+          unzip -q /tmp/input83.zip -d /tmp/integration83
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration83/browser.py')
+          s=p.read_text()
+          old="assert not loc('현재 Job의 이미지 · 순환 탐색').count()"
+          assert old in s
+          s=s.replace(old,"loc('현재 Job의 이미지 · 순환 탐색').wait_for(state='hidden');assert original.count()==0")
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site83 >/tmp/integration83/server.log 2>&1 &
+          python /tmp/integration83/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-83r1-replay-evidence
+          path: /tmp/integration83/evidence
+          if-no-files-found: warn

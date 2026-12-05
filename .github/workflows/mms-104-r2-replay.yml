@@ -1,0 +1,86 @@
+name: MMS 104 r2 exact site independent corrected replay
+on:
+  push:
+    branches: [mms-quality-diagnostic-104]
+    paths: ['.github/workflows/mms-104-r2-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+        suite: [regression,gesture,input,capacity]
+        include:
+          - trim: 'false'
+            site: 15945670741
+            site_sha: d8fec5c1381442bfe9753e3fc56b0251b3329faf3c822926cfddbc23e20bcdf2
+            input: 15944174897
+            input_sha: 4cb71b1b8db16dd2a8d1af1d6637c3e931729b190889dd3bcfceaa2580b6c7f1
+          - trim: 'true'
+            site: 15944842652
+            site_sha: 9abd89131dc123c9e6b5475fb5e5e5f6e7650454ad9dd3d26fa90384f6025bc7
+            input: 15944768135
+            input_sha: e8ca02d317aa64c1fa3b56472d5123c392cf1981837fc67725b3f4d2cbff68ac
+    env:
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact r2 site and source; correct test-only count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.site }}/zip >/tmp/site104.zip
+          echo '${{ matrix.site_sha }}  /tmp/site104.zip' | sha256sum -c
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.input }}/zip >/tmp/exact104.zip
+          echo '${{ matrix.input_sha }}  /tmp/exact104.zip' | sha256sum -c
+          unzip -q /tmp/site104.zip -d /tmp/site104
+          unzip -p /tmp/exact104.zip tmp/mms104.zip >/tmp/mms104.zip
+          unzip -p /tmp/exact104.zip tmp/integration104.zip >/tmp/integration104.zip
+          unzip -q /tmp/integration104.zip -d /tmp/integration104
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile,json,hashlib
+          site=Path('/tmp/site104/mms')
+          assert (site/'downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==Path('/tmp/mms104.zip').read_bytes()
+          sources=json.loads((site/'assets/web-sources.json').read_text())
+          assert len(sources)==149 and 'Demo.Web.Core/ThumbnailProjectionState.cs' in sources
+          with zipfile.ZipFile('/tmp/mms104.zip') as z:
+              assert all((site/'assets/code/web71'/name).read_bytes()==z.read('projects/'+name) for name in sources)
+          for name in ['browser.py','gesture.py']:
+              p=Path('/tmp/integration104')/name
+              s=p.read_text();assert s.count('files.count()==148')==1
+              p.write_text(s.replace('files.count()==148','files.count()==149'))
+          print('REPLAY104_EXACT_SOURCE_149',flush=True)
+          PY
+          pip install playwright Pillow
+          playwright install --with-deps chromium
+      - name: Corrected actual Chromium runtime test
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site104 >/tmp/replay104-server.log 2>&1 &
+          case "$SUITE" in
+            regression) python /tmp/integration104/browser.py ;;
+            gesture) python /tmp/integration104/gesture.py ;;
+            input) python mms-quality-103/input.py ;;
+            capacity) python mms-quality-99/capacity.py ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-104-r2-replay-${{ matrix.suite }}-trim-${{ matrix.trim }}
+          path: |
+            /tmp/integration104/evidence
+            /tmp/integration104/gesture-evidence
+            /tmp/integration104/browser.py
+            /tmp/integration104/gesture.py
+            /tmp/mms103-input
+            /tmp/mms99-capacity
+            /tmp/replay104-server.log
+          if-no-files-found: warn

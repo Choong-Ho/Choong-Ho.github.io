@@ -461,7 +461,6 @@ for n in ['mms/index.html','mms/assets/portfolio.js']:
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
     for n,b in data.items():z.writestr(n,b)
 p=integration/'browser.py';s=p.read_text()
-needle='        page.locator(\\'[data-inspect="file-201"]\\').click()'
 # use original test's actual locator text without artificial forced visibility
 needle="        page.locator('[data-inspect=\"file-201\"]').click()"
 assert s.count(needle)==1

@@ -1,0 +1,62 @@
+name: MMS 102 diagnostic-only framework registry retention
+on:
+  push:
+    branches: [mms-quality-diagnostic-102-input]
+    paths: ['.github/workflows/mms-102-framework-retention.yml','mms-quality-102/patch_framework_probe.py','mms-quality-102/root_retention.py']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact normal 102 source and actual site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15942511821/zip >/tmp/base102.zip
+          echo 'ecd7f8b86373a41ff4ac772a37a2dcee193164b2a30629252ee32e6efa28455c  /tmp/base102.zip' | sha256sum -c
+          unzip -p /tmp/base102.zip tmp/mms102.zip >/tmp/base-build.zip
+          echo '605af7022a32428fd2deb6de32ea6a3d2d35c3df7209a38a8f7d8346725363b2  /tmp/base-build.zip' | sha256sum -c
+          unzip -q /tmp/base-build.zip -d /tmp/probe102
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15941998338/zip >/tmp/site102.zip
+          echo '6ef06a5eee708005c8570c65cb54ce3240a24852ab124f8a132994a366d06021  /tmp/site102.zip' | sha256sum -c
+          unzip -q /tmp/site102.zip -d /tmp/site102
+          python mms-quality-102/patch_framework_probe.py /tmp/probe102
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          pip install brotli Pillow playwright
+          playwright install --with-deps chromium
+      - name: Compile diagnostic-only runtime, never deploy
+        working-directory: /tmp/probe102
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/framework-probe-build.log
+          mv /tmp/site102/mms/wasm /tmp/old-wasm102
+          cp -a published/wwwroot /tmp/site102/mms/wasm
+      - name: Framework registry and real user report lifetime metrics
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site102 >/tmp/root-server.log 2>&1 &
+          python mms-quality-102/root_retention.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-102-framework-retention-diagnostic-only
+          path: |
+            /tmp/mms-root-retention
+            /tmp/framework-probe-build.log
+            /tmp/probe102/projects/MmsWebLab.Browser/RuntimeDiagnostics.cs
+            /tmp/root-server.log
+            mms-quality-102/patch_framework_probe.py
+            mms-quality-102/root_retention.py
+          if-no-files-found: warn

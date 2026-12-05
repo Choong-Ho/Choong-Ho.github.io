@@ -49,11 +49,13 @@ with sync_playwright() as p:
                 return
             if current==n:return
             popup=frame.locator('.opensilver-popup').filter(visible=True)
-            candidates=frame.get_by_text('Report-'+str(current),exact=True).filter(visible=True)
-            for candidate in candidates.all():
-                candidate.scroll_into_view_if_needed()
-                candidate.click()
-                if popup.count():break
+            # The selected title also occurs in the clipped tab strip. Use the
+            # actual navigator adjacent to its fixed label, not those headers.
+            toolbar=loc('탭 이동').locator('xpath=../..')
+            selected=toolbar.get_by_text('Report-'+str(current),exact=True).filter(visible=True).last
+            selected.scroll_into_view_if_needed()
+            box=selected.bounding_box();assert box
+            page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
             popup.get_by_text(title,exact=True).filter(visible=True).last.click()
         current=None
         for n in range(1,13):

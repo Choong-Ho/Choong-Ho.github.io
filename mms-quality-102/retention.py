@@ -24,10 +24,11 @@ def trial(browser,observe,count,cycles):
         if observe:
             diagnostic('BeginLifetimeObservation')
             diagnostic('BeginVisualObservation')
-        # The initial preview is already ready. Default is 100k for added report;
+        # Enter the actual report workspace first. The default count is 10000;
         # choose 1000 using the same actual native control as the regression.
+        click('분석 Report')
         if count==1000:
-            loc('100000').scroll_into_view_if_needed();box=loc('100000').bounding_box();assert box
+            loc('10000').scroll_into_view_if_needed();box=loc('10000').bounding_box();assert box
             page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
             frame.locator('.opensilver-popup').filter(visible=True).get_by_text('1000',exact=True).filter(visible=True).last.click()
         def sample(label):

@@ -11,6 +11,45 @@ test=Path(__file__).with_name('reentrant-tests.txt').read_text()
 edit(testfile,'        var state = new AnalysisState(1000);',test+'\n        var state = new AnalysisState(1000);')
 if '--baseline' in sys.argv:
  sys.exit(0)
+edit(testfile,'        Console.WriteLine("CORE108_REENTRANT_CLOSE_PASS");', '''        Console.WriteLine("CORE108_REENTRANT_CLOSE_PASS");
+        // Verify the reusable operation gate independently of the Report owner.
+        Task slot108 = null, inner108 = null;
+        int invoke108 = 0;
+        var gate108 = Gate();
+        Task original108 = ResourceCleanup.RunOnceAsync(ref slot108, async () =>
+        {
+            invoke108++;
+            inner108 = ResourceCleanup.RunOnceAsync(ref slot108, () => throw new Exception("duplicate invocation"));
+            await gate108.Task;
+            throw new AggregateException(new InvalidOperationException("first"), new ArgumentException("second"));
+        });
+        Assert(ReferenceEquals(original108, inner108) && invoke108 == 1 && !original108.IsCompleted,
+            "The close gate must publish before executing the operation");
+        gate108.TrySetResult(true);
+        bool aggregate108 = false;
+        try { await original108.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch (AggregateException error)
+        {
+            aggregate108 = error.Flatten().InnerExceptions.Select(x => x.Message).OrderBy(x => x).SequenceEqual(new[] { "first", "second" });
+        }
+        Assert(aggregate108 && ReferenceEquals(original108, ResourceCleanup.RunOnceAsync(ref slot108, () => Task.CompletedTask)),
+            "The gate must preserve every failure and remain idempotent");
+        Task canceled108 = null;
+        using var source108 = new CancellationTokenSource();
+        source108.Cancel();
+        var cancellation108 = ResourceCleanup.RunOnceAsync(ref canceled108, () => Task.FromCanceled(source108.Token));
+        bool token108 = false;
+        try { await cancellation108; }
+        catch (OperationCanceledException error) { token108 = error.CancellationToken == source108.Token; }
+        Assert(cancellation108.IsCanceled && token108, "Cancellation status and token must be preserved");
+        Task synchronous108 = null;
+        var immediate108 = ResourceCleanup.RunOnceAsync(ref synchronous108, () => throw new InvalidOperationException("synchronous failure"));
+        bool syncFault108 = false;
+        try { await immediate108; }
+        catch (InvalidOperationException error) { syncFault108 = error.Message == "synchronous failure"; }
+        Assert(syncFault108 && immediate108.IsFaulted, "Synchronous invocation failure must become the shared faulted task");
+        Console.WriteLine("CORE108_SHARED_GATE_PASS");
+''')
 edit('projects/Demo.Web.Core/ResourceCleanup.cs','        public static async Task RunAllAsync(params Func<Task>[] actions)', '''        // UI-context callers only. Publish the shared task before invoking any
         // cancellation, disposal, or notification callback that may reenter.
         public static Task RunOnceAsync(ref Task slot, Func<Task> action)

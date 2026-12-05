@@ -12,7 +12,7 @@ with sync_playwright() as p:
         page.goto('http://127.0.0.1:8766/mms/#lab-page',wait_until='domcontentloaded')
         frame=page.frame_locator('#wasm-host iframe')
         def loc(t,regex=False):return frame.get_by_text(re.compile(t) if regex else t,exact=not regex).filter(visible=True).first
-        def wait(t,regex=False):loc(t,regex).wait_for(timeout=90000)
+        def wait(t,regex=False):loc(t,regex).wait_for(timeout=20000)
         def click(t):loc(t).click()
         def selected(n):wait(r'전체 640 / 선택 '+str(n)+r' / 제외 0',True)
         def mark(t):
@@ -47,6 +47,8 @@ with sync_playwright() as p:
         page.keyboard.press('Control+a');selected(320)
         page.keyboard.press('Escape');selected(0)
         mark('Shift extension, Escape clear and Ctrl+A selects only owning Job')
+        # Separate pointer sequence from the preceding keyboard/rapid-click sequence.
+        page.wait_for_timeout(900)
         # Pointer converter shares the same platform-neutral modifiers.
         picture.click();selected(1)
         card(4).locator('img').first.click(modifiers=['Control']);selected(2)

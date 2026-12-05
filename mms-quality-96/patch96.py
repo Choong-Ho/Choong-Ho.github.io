@@ -192,7 +192,7 @@ edit(rel,'        public static string Snapshot()','''        private static Fra
                     panel.Children.Add(CreateMapProbe(report, report.DieMapB, 1, true));
                     return panel;
                 case 5:
-                    return new ChartPanelView { DataContext = report.ChartModule, HitCommand = report.HitCommand };
+                    return new ChartPanelView { DataContext = report.ChartModule, HitCommand = report.ChartModule.HitCommand };
                 case 6:
                     return new DetailPanelView { DataContext = report.DetailModule };
                 case 7:

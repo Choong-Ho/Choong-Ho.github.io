@@ -48,6 +48,17 @@ with sync_playwright() as p:
                 frame.get_by_text(title,exact=True).filter(visible=True).last.click()
                 return
             if current==n:return
+            # Use the native header scroll buttons for clipped late entries.
+            # The navigator's dropdown has a scrollable viewport, not all
+            # rendered text nodes are reachable by a physical pointer.
+            if n>=10:
+                click('›|')
+                frame.get_by_text(title,exact=True).filter(visible=True).last.click()
+                return
+            if n<=2:
+                click('|‹')
+                frame.get_by_text(title,exact=True).filter(visible=True).last.click()
+                return
             popup=frame.locator('.opensilver-popup').filter(visible=True)
             # The selected title also occurs in the clipped tab strip. Use the
             # actual navigator adjacent to its fixed label, not those headers.

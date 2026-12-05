@@ -94,9 +94,9 @@ def popup(page,frame,loc,wait,click,rec,trace,reset,root):
           return {ancestors:a,hit:h?{id:h.id,tag:h.tagName,cls:String(h.className),text:(h.textContent||'').slice(0,120),reachable:el.contains(h)}:null,popups:[...document.querySelectorAll('.opensilver-popup')].map(p=>({id:p.id,rect:rect(p),html:p.outerHTML.slice(0,16000)}))}
         }""")
     rec['before']=geom();snap(page,'popup-'+str(page.viewport_size['width'])+'-before')
-    bounds=popup.first.bounding_box();assert bounds
+    bounds=popup.get_by_text('Report-3',exact=True).filter(visible=True).last.bounding_box();assert bounds
     reset();page.mouse.move(bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2);page.mouse.wheel(0,1000);page.wait_for_timeout(300)
-    rec['afterWheel']=geom();rec['wheelEvents']=trace()
+    rec['afterWheel']=geom();rec['wheelEvents']=trace();rec['wheelReachedPopup']=any(e['type']=='wheel' for e in rec['wheelEvents'])
     target.scroll_into_view_if_needed();rec['afterScroll']=geom()
     try:
         target.click(timeout=2000);wait(r'열린 Report 12 / 생성된 세션 2',True,5000);rec['nativeWheelClick']=True

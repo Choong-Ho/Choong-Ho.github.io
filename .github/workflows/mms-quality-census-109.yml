@@ -1,0 +1,111 @@
+name: MMS 109 diagnostic only actual visual and binding census
+on:
+  push:
+    branches: [mms-quality-census-109]
+    paths: ['.github/workflows/mms-quality-census-109.yml','mms-quality-census-109/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 108 and generate diagnostic-only census
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15949973398/zip >/tmp/base108.zip
+          echo 'ff8442d1831939ceec389fd973dc1be6bde56e57d98260bbc6ec30a4627b879d  /tmp/base108.zip' | sha256sum -c
+          unzip -p /tmp/base108.zip tmp/mms108.zip >/tmp/base-build.zip
+          unzip -p /tmp/base108.zip tmp/integration108.zip >/tmp/base-integration.zip
+          echo '2a0379562224e5c845b9d0052edf38e9c4eb77ce84cb12ea1dffadce65f2a1e0  /tmp/base-build.zip' | sha256sum -c
+          echo '8ba32ab3f12b7c6cae5e5398b63bbfdeb1dad4dd2365e9a9038450302d1c415b  /tmp/base-integration.zip' | sha256sum -c
+          mkdir /tmp/mms108 /tmp/integration108
+          unzip -q /tmp/base-build.zip -d /tmp/mms108
+          unzip -q /tmp/base-integration.zip -d /tmp/integration108
+          python mms-quality-census-109/patch.py /tmp/mms108 /tmp/integration108
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms109-census-source
+          path: |
+            /tmp/mms108-census.zip
+            mms-quality-census-109
+      - name: Build diagnostic-only runtime
+        working-directory: /tmp/mms108
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install Pillow brotli
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms109-census-build.log
+      - name: Stage diagnostic runtime
+        run: python /tmp/integration108/stage.py "$GITHUB_WORKSPACE" /tmp/mms108 /tmp/site108 /tmp/mms108-census.zip /tmp/integration108/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms109-census-site
+          path: /tmp/site108
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms109-census-build
+          path: |
+            /tmp/mms109-census-build.log
+            /tmp/mms108/site-manifest.json
+          if-no-files-found: warn
+  census:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['4','7','8']
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms109-census-site
+          path: /tmp/site108
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms109-census-build
+          path: /tmp/census-build
+      - name: Verify runtime and install browser
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('/tmp/site108')
+          expected=json.loads(next(Path('/tmp/census-build').rglob('site-manifest.json')).read_text())
+          assert expected=={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Read-only actual visual census
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site108 >/tmp/census-server.log 2>&1 &
+          python mms-quality-census-109/census.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms109-census-stage-${{ matrix.mode }}
+          path: |
+            /tmp/mms109-census
+            /tmp/census-server.log
+          if-no-files-found: warn

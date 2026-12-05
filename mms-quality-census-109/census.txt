@@ -1,0 +1,85 @@
+
+    // DIAGNOSTIC BUILD ONLY. Observe every actual visual descendant plus
+    // its locally bound expressions and existing property storage, with no
+    // strong references retained after Capture returns. No product cleanup.
+    public static class AttachedVisualCensus
+    {
+        private static bool _enabled;
+        private static readonly System.Collections.Generic.Dictionary<string,
+            System.Collections.Generic.List<WeakReference<object>>> Entries = new();
+        private static readonly System.Reflection.FieldInfo EffectiveValues =
+            typeof(DependencyObject).GetField("_effectiveValues",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        private static readonly System.Reflection.FieldInfo DependentMap =
+            typeof(DependencyObject).GetField("_dependentListMap",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        public static void Begin() { Entries.Clear(); _enabled = true; }
+        public static void End() { _enabled = false; Entries.Clear(); }
+
+        internal static void Capture(FrameworkElement root)
+        {
+            if (!_enabled) return;
+            if (EffectiveValues == null || DependentMap == null)
+                throw new InvalidOperationException("OpenSilver 3.3.3 storage contract changed.");
+            Entries.Clear();
+            var visited = new System.Collections.Generic.HashSet<object>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+            var seenByKind = new System.Collections.Generic.Dictionary<string,
+                System.Collections.Generic.HashSet<object>>();
+            var stack = new System.Collections.Generic.Stack<DependencyObject>();
+            stack.Push(root);
+            void Track(string kind, object value)
+            {
+                if (value == null || value is string || value.GetType().IsValueType) return;
+                if (!seenByKind.TryGetValue(kind, out var seen))
+                    seenByKind[kind] = seen = new(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+                if (!seen.Add(value)) return;
+                string key = kind + "|" + value.GetType().FullName;
+                if (!Entries.TryGetValue(key, out var list)) Entries[key] = list = new();
+                list.Add(new WeakReference<object>(value));
+            }
+            while (stack.Count != 0)
+            {
+                var visual = stack.Pop();
+                if (!visited.Add(visual)) continue;
+                Track("visual", visual);
+                if (EffectiveValues.GetValue(visual) is System.Collections.IDictionary storage)
+                {
+                    Track("storage-dictionary", storage);
+                    foreach (object value in storage.Values) Track("property-storage", value);
+                }
+                if (DependentMap.GetValue(visual) is System.Collections.IDictionary dependencies)
+                {
+                    Track("dependent-dictionary", dependencies);
+                    foreach (object value in dependencies.Values) Track("dependent-entry", value);
+                }
+                var local = visual.GetLocalValueEnumerator();
+                while (local.MoveNext())
+                {
+                    var entry = local.Current;
+                    if (entry.Value is System.Windows.Data.BindingExpressionBase expression)
+                        Track("binding", expression);
+                    if (visual is FrameworkElement element)
+                        Track("binding", element.GetBindingExpression(entry.Property));
+                }
+                int children = System.Windows.Media.VisualTreeHelper.GetChildrenCount(visual);
+                for (int index = 0; index < children; index++)
+                    stack.Push(System.Windows.Media.VisualTreeHelper.GetChild(visual, index));
+            }
+            // visited and seenByKind are temporary strong references only.
+        }
+
+        public static string Snapshot()
+        {
+            var output = new System.Text.StringBuilder();
+            foreach (var entry in System.Linq.Enumerable.OrderBy(Entries, x => x.Key))
+            {
+                int alive = 0;
+                foreach (var reference in entry.Value)
+                    if (reference.TryGetTarget(out _)) alive++;
+                output.Append(entry.Key).Append('|').Append(entry.Value.Count)
+                    .Append('|').Append(alive).Append('\n');
+            }
+            return output.ToString();
+        }
+    }

@@ -33,8 +33,11 @@ jobs:
           echo '6ef06a5eee708005c8570c65cb54ce3240a24852ab124f8a132994a366d06021  /tmp/site102.zip' | sha256sum -c
           unzip -q /tmp/site102.zip -d /tmp/site102
           python mms-quality-102/patch_framework_probe.py /tmp/probe102
+          pushd /tmp/probe102
+          dotnet --version
           test "$(dotnet --version)" = 10.0.404
           dotnet workload install wasm-tools --skip-manifest-update
+          popd
           pip install brotli Pillow playwright
           playwright install --with-deps chromium
       - name: Compile diagnostic-only runtime, never deploy

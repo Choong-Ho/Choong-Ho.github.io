@@ -94,6 +94,54 @@ s=s[:a]+'''            // Own-list selection does not force a selected-only proj
         }
 
 '''+s[b:];p.write_text(s)
+# Actual production Core planner regression with real AnalysisState and deltas.
+edit('projects/MmsWebLab/ReportSession.cs','using System.Collections.Generic;\n','')
+edit('verification/CoreTests/Program.cs','        Console.WriteLine("CORE103_POINTER_SEQUENCE_PASS");','''        Console.WriteLine("CORE103_POINTER_SEQUENCE_PASS");
+
+        var projectedState = new AnalysisState(1000);
+        var projection = new ThumbnailProjectionState();
+        SelectionDelta projectedDelta = new SelectionDelta();
+        projectedState.Changed += d => projectedDelta = d;
+        Assert(projection.Prepare(projectedState, true, false, 0, projectedDelta) == null,
+            "Initial default projection is already complete");
+        projectedState.Select(new[] { 2, 3 }, false);
+        var projectionPlan = projection.Prepare(projectedState, true, true,
+            projectedState.SelectionCount, projectedDelta);
+        Assert(projectionPlan.SelectedOnly && projectionPlan.ChangedJobs == null &&
+            !projectionPlan.RestoreDefault && projectionPlan.Includes(projectedState, projectedState.DetailRows[2]) &&
+            !projectionPlan.Includes(projectedState, projectedState.DetailRows[4]),
+            "External selection creates a full selected-only projection");
+        projection.Commit(projectionPlan);
+        projectedState.Select(new[] { 4 }, true);
+        projectionPlan = projection.Prepare(projectedState, true, true,
+            projectedState.SelectionCount, projectedDelta);
+        Assert(projectionPlan.SelectedOnly && projectionPlan.ChangedJobs.Count == 1 &&
+            projectionPlan.ChangedJobs.Contains(projectedState.DetailRows[4].JobID), "Incremental projection only changes affected job");
+        // Simulate an apply failure by deliberately not committing the plan.
+        projectionPlan = projection.Prepare(projectedState, true, true,
+            projectedState.SelectionCount, new SelectionDelta());
+        Assert(projectionPlan != null && projectionPlan.ChangedJobs == null,
+            "Uncommitted projection is rebuilt rather than silently treated as current");
+        projection.Commit(projectionPlan);
+        Assert(projection.Prepare(projectedState, true, true, projectedState.SelectionCount, new SelectionDelta()) == null,
+            "An unchanged selected-only projection does not rebuild");
+        projectedState.Filter(1, null);
+        projectionPlan = projection.Prepare(projectedState, true, false, projectedState.SelectionCount, projectedDelta);
+        Assert(!projectionPlan.SelectedOnly && !projectionPlan.RestoreDefault &&
+            projectionPlan.Includes(projectedState, projectedState.DetailRows[3]) &&
+            !projectionPlan.Includes(projectedState, projectedState.DetailRows[2]), "Filter projection respects current scope");
+        projection.Commit(projectionPlan);
+        projectedState.Filter(null, null);
+        projectionPlan = projection.Prepare(projectedState, true, false, projectedState.SelectionCount, projectedDelta);
+        Assert(projectionPlan.RestoreDefault && projectionPlan.ChangedJobs == null, "Cleared filter restores original groups");
+        projection.Commit(projectionPlan);
+        projection.Invalidate();
+        projectionPlan = projection.Prepare(projectedState, true, false, projectedState.SelectionCount, new SelectionDelta());
+        Assert(!projectionPlan.SelectedOnly && projectionPlan.RestoreDefault, "Own-list selection does not force selected-only projection");
+        projection.Commit(projectionPlan);
+        Assert(!projection.LastExternalSelection && new ThumbnailProjectionState().Prepare(projectedState, true, false, 0, new SelectionDelta()) == null,
+            "Independent report projection state");
+        Console.WriteLine("CORE104_PROJECTION_PASS");''')
 # Native Click for a pure View action, no reflected CallMethodAction.
 p=projects/'MmsWebLab/ReportView.xaml';s=p.read_text()
 s=re.sub(r'\\n\\s+xmlns:(ei|i)="[^"]+"','',s) if False else s
@@ -126,17 +174,19 @@ p=root/'verification/RuntimePatch';p.mkdir(exist_ok=True)
 for name in ['RuntimePatch.csproj','Program.cs','README.md']:
  (p/name).write_bytes((Path(__file__).parent/'RuntimePatch'/name).read_bytes())
 edit('verification/build_candidate.sh','dotnet publish projects/MmsWebLab.Browser/MmsWebLab.Browser.csproj', '''# Restore before applying the verified version-scoped fix. Never mutate a user-wide NuGet cache.
-export NUGET_PACKAGES="$PWD/.runtime104-packages"
-dotnet restore projects/MmsWebLab.Browser/MmsWebLab.Browser.csproj
+export NUGET_PACKAGES="$(mktemp -d /tmp/mms104-nuget.XXXXXXXX)"
+trap 'rm -rf -- "$NUGET_PACKAGES"' EXIT
+audit=(-p:NuGetAudit=true -p:NuGetAuditMode=all '-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904')
+dotnet restore projects/MmsWebLab.Browser/MmsWebLab.Browser.csproj "${audit[@]}"
 if [ "\${MMS104_SKIP_RUNTIME_PATCH:-0}" != "1" ]; then
   runtime="$NUGET_PACKAGES/opensilver/3.3.3/lib/netstandard2.0/OpenSilver.dll"
   test -f "$runtime"
-  dotnet run --project verification/RuntimePatch/RuntimePatch.csproj -c Release -- "$runtime"
+  dotnet run --project verification/RuntimePatch/RuntimePatch.csproj -c Release "${audit[@]}" -- "$runtime"
 fi
 dotnet publish projects/MmsWebLab.Browser/MmsWebLab.Browser.csproj --no-restore'''.replace('\\$','$'))
 change('verification/build_candidate.sh',lambda s:s.replace('CANDIDATE103_BUILD_PASS','CANDIDATE104_BUILD_PASS'))
 # Keep the independent source mirror and graph anchors exact.
-change('projects/MmsWebLab.Browser/wwwroot/index.html',lambda s:s.replace('103-r2-candidate','104-candidate'))
+change('projects/MmsWebLab.Browser/wwwroot/index.html',lambda s:s.replace('103-r2-candidate','104-r2-candidate'))
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z:data={n:z.read(n) for n in z.namelist()}
 a=json.loads(data['mms/assets/architecture.json'])
@@ -155,7 +205,7 @@ for v in a.values():
   assert len(matches)==1,ref
   ref['line']=matches[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'103-r2-candidate',b'104-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'103-r2-candidate',b'104-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):p.write_text(p.read_text().replace('/tmp/integration103','/tmp/integration104').replace('/tmp/site103','/tmp/site104').replace('/tmp/mms103.zip','/tmp/mms104.zip').replace('INTEGRATED103_PASS','INTEGRATED104_PASS'))

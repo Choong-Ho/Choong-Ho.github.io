@@ -20,6 +20,7 @@ string inputHash = hash(path);
 using var assembly = AssemblyDefinition.ReadAssembly(path, new ReaderParameters { InMemory = true });
 var module = assembly.MainModule;
 void Require(bool condition, string detail) { if (!condition) throw new InvalidOperationException(detail); }
+Require(inputHash == "d5343d7c2cfb102a2ab0608a107e93feae486f2472a139131260d6c6db98fec1", "Unreviewed OpenSilver package bytes");
 Require(assembly.Name.Name == "OpenSilver" && assembly.Name.Version == new Version(3,3,3,0),
     "Unexpected OpenSilver identity " + assembly.Name.FullName);
 Require(!assembly.Name.HasPublicKey, "Signed runtime: no local rewriting allowed");
@@ -60,5 +61,6 @@ using (var verified = AssemblyDefinition.ReadAssembly(output))
     var instructions = verified.MainModule.GetType(image.FullName).Methods.Single(x => x.Name == hook).Body.Instructions;
     Require(instructions.Count == 6 && instructions[4].Operand is MethodReference target && target.FullName == remove.FullName, "Persisted correction mismatch");
 }
+Require(hash(output) == "909ec6a477dd563e7fbceb570dea04742a93f082fd2739bdd88a0d9fc1e81b8e", "Unexpected transformed runtime bytes");
 File.Move(output, path, true);
 Console.WriteLine($"RUNTIME104_IMAGE_DETACH_PATCH input={inputHash} output={hash(path)} base={baseHook.FullName}");

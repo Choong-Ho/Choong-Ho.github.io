@@ -8,6 +8,22 @@ def edit(file,old,new):
  p.write_text(s.replace(old,new),encoding='utf-8')
 testfile='verification/CoreTests/RefreshAndSelectionTests.cs'
 test=Path(__file__).with_name('reentrant-tests.txt').read_text()
+if '--baseline-nested' in sys.argv:
+ edit(testfile,'        var state = new AnalysisState(1000);', '''        var nestedTasks108 = ResourceCleanup.RunAllAsync(
+            () => Task.WhenAll(Task.FromException(new InvalidOperationException("nested-alpha")),
+                Task.FromException(new ArgumentException("nested-beta"))),
+            () => Task.FromException(new InvalidOperationException("separate-gamma")));
+        bool nestedFaults108 = false;
+        try { await nestedTasks108; }
+        catch (AggregateException nestedError108)
+        {
+            nestedFaults108 = nestedError108.Flatten().InnerExceptions.Select(x => x.Message)
+                .OrderBy(x => x).SequenceEqual(new[] { "nested-alpha", "nested-beta", "separate-gamma" });
+        }
+        Assert(nestedFaults108, "CORE108_EXPECTED_NESTED_BASELINE_FAILURE: nested WhenAll faults must not be lost");
+        Console.WriteLine("CORE108_NESTED_RESOURCE_FAULTS_PASS");
+        var state = new AnalysisState(1000);''')
+ sys.exit(0)
 edit(testfile,'        var state = new AnalysisState(1000);',test+'\n        var state = new AnalysisState(1000);')
 if '--baseline' in sys.argv:
  sys.exit(0)
@@ -48,6 +64,34 @@ edit(testfile,'        Console.WriteLine("CORE108_REENTRANT_CLOSE_PASS");', ''' 
         try { await immediate108; }
         catch (InvalidOperationException syncError108) { syncFault108 = syncError108.Message == "synchronous failure"; }
         Assert(syncFault108 && immediate108.IsFaulted, "Synchronous invocation failure must become the shared faulted task");
+        Task multiple108 = null;
+        Task multiFault108 = ResourceCleanup.RunOnceAsync(ref multiple108, () => Task.WhenAll(
+            Task.FromException(new InvalidOperationException("alpha")),
+            Task.FromException(new ArgumentException("beta"))));
+        try { await multiFault108; } catch (Exception) { }
+        Assert(multiFault108.IsFaulted && multiFault108.Exception.Flatten().InnerExceptions
+            .Select(x => x.Message).OrderBy(x => x).SequenceEqual(new[] { "alpha", "beta" }),
+            "Shared close must preserve all faults of an actual WhenAll task");
+        Task faultedCancellationSlot108 = null;
+        Task faultedCancellation108 = ResourceCleanup.RunOnceAsync(ref faultedCancellationSlot108,
+            () => Task.FromException(new OperationCanceledException(source108.Token)));
+        try { await faultedCancellation108; } catch (OperationCanceledException) { }
+        Assert(faultedCancellation108.IsFaulted && !faultedCancellation108.IsCanceled,
+            "Faulted operation containing OCE must not be reclassified as canceled");
+        Console.WriteLine("CORE108_MULTIPLE_TASK_FAULTS_PASS");
+        var nestedTasks108 = ResourceCleanup.RunAllAsync(
+            () => Task.WhenAll(Task.FromException(new InvalidOperationException("nested-alpha")),
+                Task.FromException(new ArgumentException("nested-beta"))),
+            () => Task.FromException(new InvalidOperationException("separate-gamma")));
+        bool nestedFaults108 = false;
+        try { await nestedTasks108; }
+        catch (AggregateException nestedError108)
+        {
+            nestedFaults108 = nestedError108.Flatten().InnerExceptions.Select(x => x.Message)
+                .OrderBy(x => x).SequenceEqual(new[] { "nested-alpha", "nested-beta", "separate-gamma" });
+        }
+        Assert(nestedFaults108, "CORE108_EXPECTED_NESTED_BASELINE_FAILURE: nested WhenAll faults must not be lost");
+        Console.WriteLine("CORE108_NESTED_RESOURCE_FAULTS_PASS");
         Console.WriteLine("CORE108_SHARED_GATE_PASS");
 ''')
 edit('projects/Demo.Web.Core/ResourceCleanup.cs','        public static async Task RunAllAsync(params Func<Task>[] actions)', '''        // UI-context callers only. Publish the shared task before invoking any
@@ -63,22 +107,43 @@ edit('projects/Demo.Web.Core/ResourceCleanup.cs','        public static async Ta
 
         private static async Task CompleteOnceAsync(Func<Task> action, TaskCompletionSource<bool> completion)
         {
+            Task operation = null;
             try
             {
-                await action();
+                operation = action();
+                await operation;
                 completion.TrySetResult(true);
-            }
-            catch (OperationCanceledException error)
-            {
-                completion.TrySetCanceled(error.CancellationToken);
             }
             catch (Exception error)
             {
-                completion.TrySetException(error);
+                // Await alone exposes only one fault from a multi-fault Task.
+                if (operation?.IsFaulted == true)
+                    completion.TrySetException(operation.Exception.InnerExceptions);
+                else if (error is OperationCanceledException canceled)
+                    completion.TrySetCanceled(canceled.CancellationToken);
+                else
+                    completion.TrySetException(error);
             }
         }
 
         public static async Task RunAllAsync(params Func<Task>[] actions)''')
+edit('projects/Demo.Web.Core/ResourceCleanup.cs','        private static async Task InvokeAsync(Func<Task> action) => await action();', '''        private static Task InvokeAsync(Func<Task> action)
+        {
+            try
+            {
+                return action() ?? Task.FromException(new InvalidOperationException("A resource close returned no task."));
+            }
+            catch (OperationCanceledException error)
+            {
+                var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                completion.TrySetCanceled(error.CancellationToken);
+                return completion.Task;
+            }
+            catch (Exception error)
+            {
+                return Task.FromException(error);
+            }
+        }''')
 edit('projects/Demo.Web.Core/ReportRefreshOwner.cs','''            return _close = ResourceCleanup.RunAllAsync(
                 () => ResourceCleanup.Run(Stop),
                 () => pending);''','''            return ResourceCleanup.RunOnceAsync(ref _close, () => ResourceCleanup.RunAllAsync(
@@ -102,7 +167,7 @@ edit('projects/Demo.Web.Visualization/WaferMapViewModel.cs','''        public Ta
 edit('verification/build_candidate.sh','CANDIDATE107_BUILD_PASS','CANDIDATE108_BUILD_PASS')
 p=root/'projects/MmsWebLab.Browser/wwwroot/index.html'
 s=p.read_text(); assert s.count('107-r2-candidate')==3
-p.write_text(s.replace('107-r2-candidate','108-r2-candidate'))
+p.write_text(s.replace('107-r2-candidate','108-r3-candidate'))
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z: data={n:z.read(n) for n in z.namelist()}
 a=json.loads(data['mms/assets/architecture.json'])
@@ -115,7 +180,7 @@ for v in a.values():
   assert len(matches)==1,ref
   ref['line']=matches[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'107-r2-candidate',b'108-r2-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'107-r2-candidate',b'108-r3-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):

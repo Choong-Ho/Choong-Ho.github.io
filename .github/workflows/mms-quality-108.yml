@@ -8,6 +8,10 @@ permissions:
   actions: read
 jobs:
   baseline-reproduction:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [reentrant,nested]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -17,6 +21,7 @@ jobs:
           dotnet-version: '10.0.404'
       - name: Reproduce on unchanged 107 source with only new test
         env:
+          BASELINE_MODE: ${{ matrix.mode }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15947763894/zip >/tmp/base107.zip
@@ -24,7 +29,11 @@ jobs:
           unzip -p /tmp/base107.zip tmp/mms107.zip >/tmp/base-build.zip
           mkdir -p /tmp/baseline107 /tmp/unused
           unzip -q /tmp/base-build.zip -d /tmp/baseline107
-          python mms-quality-108/patch108.py /tmp/baseline107 /tmp/unused --baseline
+          if [ "$BASELINE_MODE" = nested ]; then
+            python mms-quality-108/patch108.py /tmp/baseline107 /tmp/unused --baseline-nested
+          else
+            python mms-quality-108/patch108.py /tmp/baseline107 /tmp/unused --baseline
+          fi
           cd /tmp/baseline107
           set +e
           dotnet run --project verification/CoreTests/CoreTests.csproj -c Release >/tmp/mms108-baseline.log 2>&1
@@ -32,11 +41,15 @@ jobs:
           set -e
           cat /tmp/mms108-baseline.log
           test "$result" -ne 0
-          grep -F 'CORE108_EXPECTED_BASELINE_FAILURE: reentrant close must return the same task' /tmp/mms108-baseline.log
+          if [ "$BASELINE_MODE" = nested ]; then
+            grep -F 'CORE108_EXPECTED_NESTED_BASELINE_FAILURE: nested WhenAll faults must not be lost' /tmp/mms108-baseline.log
+          else
+            grep -F 'CORE108_EXPECTED_BASELINE_FAILURE: reentrant close must return the same task' /tmp/mms108-baseline.log
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mms-108-baseline-reproduction
+          name: mms-108-baseline-reproduction-${{ matrix.mode }}
           path: /tmp/mms108-baseline.log
   build:
     strategy:

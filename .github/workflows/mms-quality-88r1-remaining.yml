@@ -1,0 +1,47 @@
+name: MMS 88r1 remaining exact runtime checks
+on:
+  push:
+    branches: [mms-quality-candidate-89]
+    paths: ['.github/workflows/mms-quality-88r1-remaining.yml','mms-quality-89/remainder88r1.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [remaining,windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve exact 88r1 integrated site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15930825899/zip > /tmp/site88r1.zip
+          echo 'addbfc6a2fc854aef44749c6d439c1810dffc84ba06ffc5c283a24b0f959ef76  /tmp/site88r1.zip' | sha256sum -c
+          mkdir /tmp/site88r1
+          unzip -q /tmp/site88r1.zip -d /tmp/site88r1
+      - name: Install browser
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Execute remaining independent scenario
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site88r1 > /tmp/mms88r1-server.log 2>&1 &
+          python mms-quality-89/remainder88r1.py "$SUITE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-88r1-remainder-${{ matrix.suite }}
+          path: |
+            /tmp/mms88r1-remainder
+            /tmp/mms88r1-server.log
+            mms-quality-89/remainder88r1.py

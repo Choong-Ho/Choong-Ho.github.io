@@ -27,7 +27,8 @@ def trial(browser,observe,count,cycles):
         # The initial preview is already ready. Default is 100k for added report;
         # choose 1000 using the same actual native control as the regression.
         if count==1000:
-            loc('100000').click()
+            loc('100000').scroll_into_view_if_needed();box=loc('100000').bounding_box();assert box
+            page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
             frame.locator('.opensilver-popup').filter(visible=True).get_by_text('1000',exact=True).filter(visible=True).last.click()
         def sample(label):
             # Collect managed and JS independently; no claims about total memory.

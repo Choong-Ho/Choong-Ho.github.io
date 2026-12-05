@@ -180,14 +180,6 @@ namespace IndependentDemo.Core
 ''')
 rel='Demo.Web.Visualization/MapView.xaml.cs'
 edit(rel,'using System.Windows.Media;','using System.Windows.Media;\nusing IndependentDemo.Core;')
-edit(rel,'''                _loaded = true;
-                Attach();''','''                _loaded = true;
-                // 실제 View의 자동화 식별자만 부여하며 렌더링과 조작은 C#에서 수행한다.
-                OpenSilver.Interop.ExecuteJavaScriptVoid(
-                    "$0.setAttribute('data-mms-map', $1);$2.setAttribute('data-mms-map-viewport','');$3.setAttribute('data-mms-map-surface','');",
-                    OpenSilver.Interop.GetDiv(this), $"{(IsDie ? "die" : "wafer")}:{Lot}",
-                    OpenSilver.Interop.GetDiv(Viewport), OpenSilver.Interop.GetDiv(Surface));
-                Attach();''')
 edit(rel,'''            _start = _last = e.GetPosition(Viewport);''','''            _start = _last = ClampPoint(e.GetPosition(Viewport));''')
 edit(rel,'''            else
             {
@@ -293,11 +285,11 @@ p=integration/'browser.py';s=p.read_text().replace('files.count()==141','files.c
 # Exercise actual physical pointer gestures on a native MapView. Keep selected state unchanged for pan/zoom.
 a="        mark('four independent native map camera modes and zoom/reset status')"
 s=replace(s,a,a+'''
-        maproot=frame.locator('[data-mms-map="wafer:0"]').filter(visible=True).first
-        view=maproot.locator('[data-mms-map-viewport]')
-        surface=maproot.locator('[data-mms-map-surface]')
+        maproot=frame.get_by_text('LOT A / Wafer',exact=True).filter(visible=True).first.locator('xpath=../../..')
+        view=maproot.locator('div[style*="clip-path:"]').filter(visible=True).first
+        surface=view.locator('img').first.locator('xpath=../..')
         def camera():
-            return view.evaluate("""v=>{const r=v.getBoundingClientRect(),s=v.querySelector('[data-mms-map-surface]').getBoundingClientRect();return {x:s.x-r.x,y:s.y-r.y,size:r.width,scale:s.width/r.width}}""")
+            return surface.evaluate("""s=>{const r=s.parentElement.getBoundingClientRect(),b=s.getBoundingClientRect();return {x:b.x-r.x,y:b.y-r.y,size:r.width,scale:b.width/r.width}}""")
         def mode_pick(current,next_mode):
             maproot.get_by_text(current,exact=True).click()
             frame.locator('.opensilver-popup').filter(visible=True).get_by_text(next_mode,exact=True).filter(visible=True).last.click()

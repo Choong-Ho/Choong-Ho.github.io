@@ -1,0 +1,98 @@
+name: MMS 92 explicit workspace shutdown and native map modes
+on:
+  push:
+    branches: [mms-quality-candidate-92]
+    paths: ['.github/workflows/mms-quality-92.yml','mms-quality-92/patch92.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 91 input and generate 92
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15932984422/zip > /tmp/base89.zip
+          echo 'eb60383cb516815ee3e78213fa1e96cc631aa14801d11a1d3bb67d3ffd1d3b66  /tmp/base89.zip' | sha256sum -c
+          unzip -p /tmp/base89.zip tmp/mms91.zip > /tmp/base-build.zip
+          unzip -p /tmp/base89.zip tmp/integration91.zip > /tmp/base-integration.zip
+          echo '8f76e43c822b937c26eb7412749f814cdfab48ccd5f0fbb8eccd2efb7d2fb96e  /tmp/base-build.zip' | sha256sum -c
+          echo 'ed5dbee8ea1dfcf82d479e903a6ca4ef8366965b3a490e4b38f50d5849ca58b2  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms92 /tmp/integration92
+          unzip -q /tmp/base-build.zip -d /tmp/mms92
+          unzip -q /tmp/base-integration.zip -d /tmp/integration92
+          python mms-quality-92/patch92.py /tmp/mms92 /tmp/integration92
+          python -m py_compile /tmp/integration92/*.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-92-input-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms92.zip
+            /tmp/integration92.zip
+            mms-quality-92/patch92.py
+      - name: Install workload and browser
+        working-directory: /tmp/mms92
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual core, CSharp, XAML and WASM build
+        working-directory: /tmp/mms92
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms92-build.log
+      - name: Stage exact runtime and source
+        run: python /tmp/integration92/stage.py "$GITHUB_WORKSPACE" /tmp/mms92 /tmp/site92 /tmp/mms92.zip /tmp/integration92/overlay.zip
+      - name: Actual payload
+        run: |
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          files=[p for p in Path('/tmp/site92/mms/wasm').rglob('*') if p.is_file()]
+          values={'trim':os.environ['MMS_PUBLISH_TRIMMED'],'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')),'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'),'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'),'files':len(files)}
+          print('PAYLOAD92',json.dumps(values),flush=True)
+          p=Path('/tmp/integration92/evidence');p.mkdir(exist_ok=True);(p/'payload.json').write_text(json.dumps(values))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-92-site-trim-${{ matrix.trim }}
+          path: /tmp/site92
+          include-hidden-files: true
+      - name: Browser integrated regression with weak lifetime measurement
+        id: integrated
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site92 >/tmp/integration92/server.log 2>&1 &
+          python /tmp/integration92/browser.py
+      - name: Real HTTP independent of previous browser verdict
+        if: always() && steps.integrated.outcome != 'skipped'
+        run: |
+          python /tmp/integration92/http_fixture.py /tmp/site92 >/tmp/integration92/http-server.log 2>&1 &
+          python /tmp/integration92/http_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-92-evidence-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms92-build.log
+            /tmp/mms92/site-manifest.json
+            /tmp/integration92/server.log
+            /tmp/integration92/http-server.log
+            /tmp/integration92/evidence
+          if-no-files-found: warn

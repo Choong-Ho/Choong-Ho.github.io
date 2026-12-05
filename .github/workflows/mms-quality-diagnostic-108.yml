@@ -1,0 +1,74 @@
+name: MMS 108 independent exact 107 isolated memory phases
+on:
+  push:
+    branches: [mms-quality-diagnostic-108]
+    paths: ['.github/workflows/mms-quality-diagnostic-108.yml','mms-quality-diagnostic-108/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  phase:
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false']
+        mode: ['idle','actual','0','1','2','3','4','5','6','7','8']
+        include:
+          - trim: 'true'
+            mode: 'actual'
+          - trim: 'true'
+            mode: '8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      MODE: ${{ matrix.mode }}
+      TRIM: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore and verify exact 107 runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$TRIM" = true ]; then
+            id=15948480747
+            sha=7265cf06da99dba958bd99a257c1620c6dd628452f8dc8f649827dd00527e564
+            manifest=15948352287
+          else
+            id=15947318775
+            sha=675b148ce5713ac7b5864c6dcd84a58c83f3e9d92792461e730dee54599a93c5
+            manifest=15947189357
+          fi
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip >/tmp/site107.zip
+          echo "$sha  /tmp/site107.zip" | sha256sum -c
+          mkdir /tmp/site107
+          unzip -q /tmp/site107.zip -d /tmp/site107
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$manifest/zip >/tmp/manifest107.zip
+          python - <<'PY'
+          import json,hashlib,zipfile
+          from pathlib import Path
+          z=zipfile.ZipFile('/tmp/manifest107.zip')
+          f=next(n for n in z.namelist() if n.endswith('/site-manifest.json'))
+          expected=json.loads(z.read(f))
+          root=Path('/tmp/site107')
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==expected
+          print('EXACT107_SITE_PASS',len(actual))
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Independent phase
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site107 >/tmp/mms108-phase-server.log 2>&1 &
+          python mms-quality-diagnostic-108/phase.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-108-phase-${{ matrix.mode }}-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms108-phase
+            /tmp/mms108-phase-server.log
+            mms-quality-diagnostic-108/phase.py
+          if-no-files-found: warn

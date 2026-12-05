@@ -293,14 +293,9 @@ for rel in ['Demo.Web.Controls/ImageListBox.cs','Demo.Web.Controls/PathRepeatBut
     p=projects/rel;s=p.read_text()
     if rel.endswith('PathRepeatButton.cs'):
         # All properties precede the end; actual constructors, if any, remain a separate group.
-        m=re.search(r'        public PathRepeatButton\\(\\)',s)
-        start=s.index('        public static readonly DependencyProperty')
-        if m and m.start()<start:
-            s=s[:m.start()]+'        #region Constructors\n'+s[m.start():start]+'        #endregion\n        #region Properties\n'+s[start:]
-        elif not m:
-            s=s[:start]+'        #region Properties\n'+s[start:]
-        else:
-            s=s[:start]+'        #region Properties\n'+s[start:m.start()]+'        #endregion\n        #region Constructors\n'+s[m.start():]
+        start=s.index('        public PathRepeatButton()')
+        props=s.index('        public static readonly DependencyProperty')
+        s=s[:start]+'        #region Constructors\n'+s[start:props]+'        #endregion\n        #region Properties\n'+s[props:]
         i=s.rfind('    }');s=s[:i]+'        #endregion\n'+s[i:]
     elif rel.endswith('ImageListBox.cs'):
         s=replace(s,'        public static readonly DependencyProperty FocusTargetProperty','        #region Properties\n        public static readonly DependencyProperty FocusTargetProperty')
@@ -425,7 +420,6 @@ s=replace(s,needle,needle+'''
         # Explicit stop while a newly selected report is preparing; no forced iframe removal
         # may be represented as a successful managed shutdown.
         page.locator('.side-nav [data-nav="lab-page"]').click()
-        choose('100000','1000')
         click('Report 추가')
         frame.get_by_text('Report-24',exact=True).filter(visible=True).last.click()
         page.locator('#wasm-stop').click()

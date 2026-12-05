@@ -1,0 +1,70 @@
+name: MMS 93 corrected exact browser replay
+on:
+  push:
+    branches: [mms-quality-candidate-93]
+    paths: ['.github/workflows/mms-93-replay.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trim: 'false'
+            site: 15934789704
+            sha: 029e00f4bfbb27becc0d6e20233ed0d9716f2b0a5ccfe994333523feec4b4776
+            input: 15934598075
+            input_sha: 012086ce455c8fde707068baf442404b5c49b96e9164770eacdabadce0547f99
+          - trim: 'true'
+            site: 15935285691
+            sha: ccf3e8bbed9d0add8c8f61efc3c7ae31aa097d26268c1370e2b87ab62aa2a36e
+            input: 15934589325
+            input_sha: 307a02a390ea113e88ab32ffce78660fca44b0b5de7e092abc572a061109151a
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact previous build and matching input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ matrix.site }}
+          SITE_SHA: ${{ matrix.sha }}
+          INPUT: ${{ matrix.input }}
+          INPUT_SHA: ${{ matrix.input_sha }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$SITE/zip >/tmp/site.zip
+          echo "$SITE_SHA  /tmp/site.zip" | sha256sum -c
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$INPUT/zip >/tmp/input.zip
+          echo "$INPUT_SHA  /tmp/input.zip" | sha256sum -c
+          unzip -q /tmp/site.zip -d /tmp/site93
+          unzip -q /tmp/input.zip -d /tmp/input93
+          unzip -q /tmp/input93/tmp/integration93.zip -d /tmp/integration93
+          cp /tmp/input93/tmp/mms93.zip /tmp/mms93.zip
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration93/browser.py')
+          s=p.read_text()
+          old="        surface=view.locator('img').first.locator('xpath=../..')"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n        maproot=view.locator('xpath=..')")
+          s=s.replace("maproot.get_by_text(current,exact=True).click()","maproot.get_by_text(current,exact=True).filter(visible=True).first.click()")
+          p.write_text(s)
+          PY
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Actual native gesture and full regression
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site93 >/tmp/server.log 2>&1 &
+          python /tmp/integration93/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-93r1-replay-${{ matrix.trim }}
+          path: |
+            /tmp/integration93/evidence
+            /tmp/integration93/browser.py
+            /tmp/server.log

@@ -1,0 +1,56 @@
+name: MMS 89 exact runtime replay
+on:
+  push:
+    branches: [mms-quality-candidate-89]
+    paths: ['.github/workflows/mms-quality-89-replay.yml']
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trim: 'false'
+            site: 15931706553
+            sha: 09abab3c600b3cee14c820724146ec0c53a2a03e43c5f0e229b2c05f0f5860c7
+          - trim: 'true'
+            site: 15931328552
+            sha: a9b5839ba47040b411b59e099b0d7cbfd6f114f52cad28733fdea437d336f5e7
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve and verify exact previous build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ matrix.site }}
+          SITE_SHA: ${{ matrix.sha }}
+        run: |
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/$SITE/zip > /tmp/site.zip
+          echo "$SITE_SHA  /tmp/site.zip" | sha256sum -c
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/15931706246/zip > /tmp/input.zip
+          echo "be9f28a5d18b4f86cb9102fe12db666397ec45ca806fa4f3476646867d6101af  /tmp/input.zip" | sha256sum -c
+          unzip -q /tmp/site.zip -d /tmp/site89
+          unzip -q /tmp/input.zip -d /tmp/input89
+          unzip -q /tmp/input89/tmp/integration89.zip -d /tmp/integration89
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration89/browser.py')
+          s=p.read_text()
+          old='async name=>{const runtime=globalThis.getDotnetRuntime(0);'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'async (element,name)=>{const runtime=globalThis.getDotnetRuntime(0);'))
+          PY
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Browser regression with corrected locator argument
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site89 >/tmp/server.log 2>&1 &
+          python /tmp/integration89/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-89-replay-trim-${{ matrix.trim }}
+          path: |
+            /tmp/integration89/evidence
+            /tmp/integration89/browser.py
+            /tmp/server.log

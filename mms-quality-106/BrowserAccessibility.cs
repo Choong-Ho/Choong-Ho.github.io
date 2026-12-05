@@ -63,7 +63,7 @@ namespace MmsWebLab
             string role = element is Image ? "img" : element is ComboBox ? "combobox" :
                 element is ButtonBase ? "button" : "group";
             string expanded = element is ComboBox combo ? (combo.IsDropDownOpen ? "true" : "false") : "";
-            string disabled = element is Control ? (element.IsEnabled ? "false" : "true") : "";
+            string disabled = role == "button" || role == "combobox" ? (element.IsEnabled ? "false" : "true") : "";
             // DOM node ownership is supplied by OpenSilver.GetDiv. The only
             // descendant lookup is Image's native img, not template/business text.
             // Use the same pending JS queue as OpenSilver's DOM create/remove
@@ -98,7 +98,7 @@ namespace MmsWebLab
                         node.setAttribute('aria-expanded', expanded);
                         node.setAttribute('aria-haspopup', 'listbox');
                     }
-                })()", root, name, role, expanded, disabled);
+                })();", root, name, role, expanded, disabled);
         }
     }
 }

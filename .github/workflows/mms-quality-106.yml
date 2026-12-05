@@ -91,9 +91,10 @@ jobs:
       fail-fast: false
       matrix:
         trim: ['false','true']
-        suite: [regression,gesture,csv,http,preview,input,capacity]
+        suite: [regression,gesture,csv,http,preview,input,capacity,accessibility]
     env:
       SUITE: ${{ matrix.suite }}
+      TRIM: ${{ matrix.trim }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -133,6 +134,7 @@ jobs:
           python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site106 >/tmp/mms106-server.log 2>&1 &
           case "$SUITE" in
             input) python mms-quality-103/input.py ;;
+            accessibility) python mms-quality-106/accessibility.py ;;
             capacity) python mms-quality-105/capacity.py ;;
             regression) python /tmp/integration106/browser.py ;;
             gesture) python /tmp/integration106/gesture.py ;;
@@ -169,6 +171,7 @@ jobs:
             /tmp/csv90-evidence
             /tmp/mms-memory-phases
             /tmp/mms97-memory-isolation
+            /tmp/mms106-accessibility
             /tmp/mms99-capacity
             /tmp/mms103-input
             /tmp/mms100-preview

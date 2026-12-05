@@ -22,11 +22,21 @@ for p in sorted(projects.rglob('*.xaml')):
  p.write_text(s,encoding='utf-8');changed.append((p.name,count))
 assert len(changed)==8,changed
 print('A11Y106_MIGRATED',changed)
+# The root self-ElementName name failed on actual OpenSilver runtime.
+# ImageName is immutable for each MeasureDataInfo. Item DP change is the
+# existing lifecycle boundary for all recycled cell presentation updates.
+edit('projects/Demo.Web.Imaging/ThumbnailCell.xaml','    a11y:BrowserAccessibility.Name="{Binding Item.ImageName, ElementName=CellRoot, Mode=OneWay}"\n','')
+edit('projects/Demo.Web.Imaging/ThumbnailCell.xaml.cs','        private static void ItemChanged(DependencyObject source, DependencyPropertyChangedEventArgs args) => ((ThumbnailCell)source).Refresh();','''        private static void ItemChanged(DependencyObject source, DependencyPropertyChangedEventArgs args)
+        {
+            var cell = (ThumbnailCell)source;
+            BrowserAccessibility.SetName(cell, cell.Item?.ImageName ?? string.Empty);
+            cell.Refresh();
+        }''')
 patch_map(root)
 p=projects/'MmsWebLab.Browser/wwwroot/index.html'
 s=p.read_text()
 assert s.count('105-candidate')>=3
-s=s.replace('105-candidate','106-r2-candidate')
+s=s.replace('105-candidate','106-r3-candidate')
 s=s.replace('initial-scale=1.0, maximum-scale=1.0, user-scalable=no','initial-scale=1.0')
 s=s.replace('overflow:hidden}</style>','overflow:hidden}\n    [data-mms-a11y="control"]:focus-visible{outline:2px solid #126B80!important;outline-offset:-2px}</style>')
 p.write_text(s)
@@ -46,7 +56,7 @@ for v in a.values():
   assert len(matches)==1,ref
   ref['line']=matches[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'105-candidate',b'106-r2-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'105-candidate',b'106-r3-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):

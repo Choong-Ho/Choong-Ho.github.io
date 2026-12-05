@@ -1,4 +1,4 @@
-name: MMS 106 actual accessibility names states focus and lifecycle
+name: MMS 106 r2 actual accessibility names states focus and lifecycle
 on:
   push:
     branches: [mms-quality-diagnostic-106]
@@ -16,11 +16,11 @@ jobs:
         trim: ['false','true']
         include:
           - trim: 'false'
-            site: 15946872370
-            sha: add1bb4bafd9b7c1077db8fe05c2c6eca52e310e3074335a921e1cb4b92a4e95
+            site: 15947585097
+            sha: 4460f5b3083cc97b171a026f27609d51a379e6a7991dd43cc7631f824d580229
           - trim: 'true'
-            site: 15946059434
-            sha: e8eb3f1ad7d2b98d0d91751151992dc15565ee9379593fd21ebc2981e86c1001
+            site: 15946124329
+            sha: 00c31541148ff2c0fe35c11f7b4f283e6a98cf7a1e91ebc429fac5104b4d14c2
     env:
       TRIM: ${{ matrix.trim }}
     steps:
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mms-106-accessibility-trim-${{ matrix.trim }}
+          name: mms-106-r2-accessibility-trim-${{ matrix.trim }}
           path: |
             /tmp/mms106-accessibility
             /tmp/access106-server.log

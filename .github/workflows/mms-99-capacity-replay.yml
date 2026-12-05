@@ -1,0 +1,48 @@
+name: MMS 99 capacity exact-site replay
+on:
+  push:
+    branches: [mms-quality-candidate-99]
+    paths: ['.github/workflows/mms-99-capacity-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trim: 'false'
+            id: 15938630442
+            sha: 1eccb10555009ad890439e5c235d0e825cb3bfed5c6c045e79901373aba237a3
+          - trim: 'true'
+            id: 15937863856
+            sha: 42595e0c0d85c89270ae9e4eaf28b40cac9878f0ffe050749a26e15cf601b8f7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact unchanged site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.id }}/zip >/tmp/site99.zip
+          echo '${{ matrix.sha }}  /tmp/site99.zip' | sha256sum -c
+          unzip -q /tmp/site99.zip -d /tmp/site99
+          python -m pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+      - name: Verify capacity and raster lifetime
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site99 >/tmp/mms99-server.log 2>&1 &
+          python mms-quality-99/capacity.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-99-capacity-replay-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms99-capacity
+            /tmp/mms99-server.log
+            mms-quality-99/capacity.py

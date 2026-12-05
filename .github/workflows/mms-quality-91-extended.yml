@@ -1,0 +1,65 @@
+name: MMS 91 independent CSV and matched 12-pair stress
+on:
+  push:
+    branches: [mms-quality-candidate-91]
+    paths: ['.github/workflows/mms-quality-91-extended.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: csv
+            trim: 'false'
+            site: 15934245678
+            sha: 2905db528ad3c6db61d790adcd0d559fa109f588cccdbd18f9ab5642f4215ed3
+          - suite: csv
+            trim: 'true'
+            site: 15934126230
+            sha: 09cd0fccd259ba3fe073e3073adab1c753431645806e383134a677eec12877c2
+          - suite: stress
+            trim: 'true'
+            site: 15934126230
+            sha: 09cd0fccd259ba3fe073e3073adab1c753431645806e383134a677eec12877c2
+    env:
+      SUITE: ${{ matrix.suite }}
+      SITE: ${{ matrix.site }}
+      SITE_SHA: ${{ matrix.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact staged runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$SITE/zip > /tmp/site91.zip
+          echo "$SITE_SHA  /tmp/site91.zip" | sha256sum -c
+          unzip -q /tmp/site91.zip -d /tmp/site91
+          python -m py_compile mms-quality-90/csv90.py mms-quality-91/extended91.py
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Actual independent coverage
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site91 >/tmp/mms91-server.log 2>&1 &
+          if [ "$SUITE" = csv ]; then
+            python mms-quality-90/csv90.py
+          else
+            python mms-quality-91/extended91.py "$SUITE"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-91-extended-${{ matrix.suite }}-trim-${{ matrix.trim }}
+          path: |
+            /tmp/csv90-evidence
+            /tmp/mms91-stress
+            /tmp/mms91-server.log
+            mms-quality-90/csv90.py
+            mms-quality-91/extended91.py
+          if-no-files-found: warn

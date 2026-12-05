@@ -1,0 +1,38 @@
+name: MMS 105 actual accessibility and responsive measurement
+on:
+  push:
+    branches: [mms-quality-diagnostic-105]
+    paths: ['.github/workflows/mms-105-accessibility.yml','mms-quality-105/accessibility.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact tested Trim site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15945673603/zip >/tmp/site105.zip
+          echo 'c1d55c20c414ea796fc4224f969ec55d1794c3932a8c9729acc3480c81597ec4  /tmp/site105.zip' | sha256sum -c
+          unzip -q /tmp/site105.zip -d /tmp/site105
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Measure actual accessibility tree and widths
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site105 >/tmp/access105-server.log 2>&1 &
+          python mms-quality-105/accessibility.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-105-accessibility
+          path: |
+            /tmp/mms105-accessibility
+            /tmp/access105-server.log
+            mms-quality-105/accessibility.py

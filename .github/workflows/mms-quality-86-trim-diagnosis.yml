@@ -1,0 +1,59 @@
+name: MMS 86 trimmed exact runtime HTTP error diagnosis
+on:
+  push:
+    branches: [mms-quality-candidate-86]
+    paths: ['.github/workflows/mms-quality-86-trim-diagnosis.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-86-integrated-site-true
+          run-id: 47492574139
+          github-token: ${{ github.token }}
+          path: /tmp/site86
+      - run: |
+          mkdir -p /tmp/integration86
+          base64 -d mms-quality-86/integration-input.b64 >/tmp/input86.zip
+          echo "d470b03f036f6a0bb022bc28939e050cb2badc4f96aa7a104c214c441f3c99bf  /tmp/input86.zip" | sha256sum -c
+          unzip -q /tmp/input86.zip -d /tmp/integration86
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/integration86/http_browser.py')
+          s=p.read_text()
+          a="    page.on('console',console)"
+          assert a in s
+          s=s.replace(a,a+"""
+              session=page.context.new_cdp_session(page)
+              session.send('Runtime.enable')
+              def console_trace(event):
+                  if event.get('type')=='error':
+                      print('CONSOLE_TRACE',json.dumps(event,ensure_ascii=False),flush=True)
+              session.on('Runtime.consoleAPICalled',console_trace)
+              session.on('Runtime.exceptionThrown',lambda event:print('RUNTIME_EXCEPTION',json.dumps(event,ensure_ascii=False),flush=True))
+              page.on('console',lambda m:print('CONSOLE_LOCATION',time.monotonic(),m.text,m.location,flush=True) if m.type=='error' else None)
+          """.replace('\n              ','\n    ').rstrip())
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          PY
+          python -m pip install Pillow playwright
+          python -m playwright install --with-deps chromium
+          python /tmp/integration86/http_fixture.py /tmp/site86 >/tmp/integration86/http-server.log 2>&1 &
+          python /tmp/integration86/http_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-86-trim-diagnosis-evidence
+          path: |
+            /tmp/integration86/evidence
+            /tmp/integration86/http-server.log
+          if-no-files-found: warn

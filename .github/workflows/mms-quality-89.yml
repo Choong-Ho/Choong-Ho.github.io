@@ -47,7 +47,9 @@ jobs:
             /tmp/integration89.zip
             mms-quality-89/patch89.py
       - name: Install workload and browser
+        working-directory: /tmp/mms89
         run: |
+          test "$(dotnet --version)" = 10.0.404
           dotnet workload install wasm-tools --skip-manifest-update
           python -m pip install brotli Pillow playwright
           python -m playwright install --with-deps chromium

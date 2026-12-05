@@ -32,7 +32,7 @@ def trial(browser,name,width,fn):
         rec['exception']=traceback.format_exc()
         snap(page,name+'-exception')
     finally:
-        save(); print('CASE',name,json.dumps({k:v for k,v in rec.items() if k not in ('tailEvents','trace','before','afterWheel','afterScroll','afterDrag')},ensure_ascii=False)[:4000],flush=True)
+        save(); print('CASE',name,json.dumps({k:v for k,v in rec.items() if k not in ('tailEvents','trace','before','afterWheel','afterScroll','afterDrag','wheelRounds','allWheelEvents')},ensure_ascii=False)[:4000],flush=True)
         page.close()
 def thumbnail(page,frame,loc,wait,click,rec,trace,reset,root):
     click('Report 열기 / 재사용');wait(r'전체 640 / 선택 0 / 제외 0',True);wait('분석 갱신 완료')
@@ -97,6 +97,12 @@ def popup(page,frame,loc,wait,click,rec,trace,reset,root):
     bounds=popup.get_by_text('Report-3',exact=True).filter(visible=True).last.bounding_box();assert bounds
     reset();page.mouse.move(bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2);page.mouse.wheel(0,1000);page.wait_for_timeout(300)
     rec['afterWheel']=geom();rec['wheelEvents']=trace();rec['wheelReachedPopup']=any(e['type']=='wheel' for e in rec['wheelEvents'])
+    rec['wheelRounds']=[rec['afterWheel']]
+    for _ in range(5):
+        if rec['wheelRounds'][-1]['hit']['reachable']:break
+        page.mouse.wheel(0,120);page.wait_for_timeout(200)
+        rec['wheelRounds'].append(geom())
+    rec['allWheelEvents']=trace()
     target.scroll_into_view_if_needed();rec['afterScroll']=geom()
     try:
         target.click(timeout=2000);wait(r'열린 Report 12 / 생성된 세션 2',True,5000);rec['nativeWheelClick']=True

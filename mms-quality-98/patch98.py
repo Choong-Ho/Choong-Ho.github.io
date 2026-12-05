@@ -304,7 +304,7 @@ p.write_text(s)
 rel='Demo.Web.Visualization/DistributionPlot.cs'
 edit(rel,'private readonly Dictionary<int, int> _selectedCounts = new Dictionary<int, int>();','private int[] _selectedCounts = Array.Empty<int>();')
 edit(rel,'            _index = index;\n            var bitmap','            _index = index;\n            _selectedCounts = new int[index.Bins.Count];\n            var bitmap')
-edit(rel,'            _selectedCounts.Clear();\n            Array.Clear(_coverage','            Array.Clear(_selectedCounts, 0, _selectedCounts.Length);\n            Array.Clear(_coverage')
+edit(rel,'        public void RenderSelection(IReadOnlySet<int> selected)\n        {\n            _selectedCounts.Clear();','        public void RenderSelection(IReadOnlySet<int> selected)\n        {\n            Array.Clear(_selectedCounts, 0, _selectedCounts.Length);')
 edit(rel,'''            if (!_index.BinById.TryGetValue(id, out int key))
             {
                 return false;
@@ -469,6 +469,64 @@ s=replace(s,needle,needle+'''
         Console.WriteLine("CORE98_PACKED_INDEX_PASS");
 ''')
 p.write_text(s)
+# Exercise the actual preview cache algorithm in CoreTests, with a UI-free
+# WaferMapViewModel disposal probe standing in for its UI-dependent resource.
+p=root/'verification/CoreTests/CoreTests.csproj';s=p.read_text()
+p.write_text(replace(s,'    <Compile Include="../../projects/Demo.Web.Foundation/DisposableCollection.cs" Link="DisposableCollection.cs" />','    <Compile Include="../../projects/Demo.Web.Foundation/DisposableCollection.cs" Link="DisposableCollection.cs" />\n    <Compile Include="../../projects/MmsWebLab/PreviewMapCache.cs" Link="PreviewMapCache.cs" />'))
+p=root/'verification/CoreTests/PreviewMapProbe.cs'
+p.write_text('''using System;
+namespace MmsWebLab
+{
+    // Test double for the real UI-dependent map resource. The cache itself is actual production source.
+    public sealed class WaferMapViewModel : IDisposable
+    {
+        private readonly bool _fail;
+        public int Disposals { get; private set; }
+        public WaferMapViewModel(bool fail = false) { _fail = fail; }
+        public void Dispose()
+        {
+            Disposals++;
+            if (_fail) throw new InvalidOperationException("Injected map dispose failure");
+        }
+    }
+}
+''')
+p=root/'verification/CoreTests/Program.cs';s=p.read_text()
+needle='        Console.WriteLine("CORE98_PACKED_INDEX_PASS");'
+s=replace(s,needle,needle+'''
+        var preview = new PreviewMapCache(2);
+        var firstMap = new WaferMapViewModel(true);
+        var secondMap = new WaferMapViewModel();
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var drained = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        preview.Acquire("active",()=>firstMap,async (m,token)=>
+        {
+            started.TrySetResult(true);
+            try { await Task.Delay(Timeout.Infinite,token); }
+            finally { drained.TrySetResult(true); }
+        },()=>{});
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        preview.Acquire("queued",()=>secondMap,(m,token)=>Task.Delay(Timeout.Infinite,token),()=>{});
+        bool releaseFailed=false;
+        try { await preview.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch(AggregateException error) { releaseFailed=error.InnerExceptions.Count==1; }
+        Assert(releaseFailed && drained.Task.IsCompleted && firstMap.Disposals==1 &&
+            secondMap.Disposals==1 && preview.Count==0,"Preview all children and running task drained despite injected dispose failure");
+        await preview.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        var observerCache = new PreviewMapCache(1);
+        var notified = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observerMap = new WaferMapViewModel();
+        observerCache.Acquire("notify",()=>observerMap,(m,token)=>Task.CompletedTask,()=>
+        {
+            notified.TrySetResult(true);
+            throw new InvalidOperationException("Injected observer failure");
+        });
+        await notified.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await observerCache.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert(observerMap.Disposals==1 && observerCache.Count==0,"Preview observer exception cannot prevent cleanup");
+        Console.WriteLine("CORE98_PREVIEW_DRAIN_PASS");
+''')
+p.write_text(s)
 # Update source inspector anchors for actual code, without changing old references.
 p=projects/'MmsWebLab.Browser/wwwroot/index.html';p.write_text(p.read_text().replace('97-candidate','98-candidate'))
 p=root/'verification/build_candidate.sh';p.write_text(replace(p.read_text(),'CANDIDATE97_BUILD_PASS','CANDIDATE98_BUILD_PASS'))
@@ -481,6 +539,8 @@ for v in a.values():
         lines=(projects/ref['file']).read_text().splitlines()
         if 0<ref['line']<=len(lines) and ref['anchor'] in lines[ref['line']-1]:continue
         ref['anchor']=ref['anchor'].replace('public Dictionary<int, List<int>> Bins','public PackedBins Bins').replace('public Dictionary<int, int> BinById','public PagedIdIndex<int> BinById').replace('public Dictionary<int, MapSample> SampleById','public PagedIdIndex<MapSample> SampleById').replace('private Dictionary<int, MapSample> _sampleById','private PagedIdIndex<MapSample> _sampleById')
+        if ref['file']=='MmsWebLab/PreviewMapCache.cs' and ref['anchor']=='public Task CloseAsync()':
+            ref['anchor']='public async Task CloseAsync()'
         matches=[i+1 for i,line in enumerate(lines) if ref['anchor'] in line]
         assert len(matches)==1,ref
         ref['line']=matches[0]

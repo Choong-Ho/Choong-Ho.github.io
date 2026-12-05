@@ -1,0 +1,61 @@
+name: MMS 88 independent remaining contracts
+on:
+  push:
+    branches: [mms-quality-candidate-88]
+    paths: ['.github/workflows/mms-quality-88-replay.yml','mms-quality-88/replay_probe.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [http, input, tabs, memory]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve and verify exact 88 site and test inputs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15929958462/zip > /tmp/site88.zip
+          echo 'eaacfd27f0b3443e47861825031deb03995fc66efa33e7f3dfbb85e2a5753017  /tmp/site88.zip' | sha256sum -c
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15929788675/zip > /tmp/source88.zip
+          echo '6bbdea88f0d66db475c25bf443854f1c897a53cfc01b78f144a737c1c0c88352  /tmp/source88.zip' | sha256sum -c
+          mkdir -p /tmp/site88 /tmp/integration88
+          unzip -q /tmp/site88.zip -d /tmp/site88
+          unzip -p /tmp/source88.zip integration88.zip > /tmp/integration88.zip
+          echo '033869ff4c12421e0e06c82f3ea3ef9721476e153b5e2ba0be9d24bfdcece41b  /tmp/integration88.zip' | sha256sum -c
+          unzip -q /tmp/integration88.zip -d /tmp/integration88
+      - name: Install browser
+        run: |
+          python -m pip install Pillow playwright brotli
+          python -m playwright install --with-deps chromium
+      - name: Independent actual browser scenario
+        run: |
+          if [ "$SUITE" = http ]; then
+            python /tmp/integration88/http_fixture.py /tmp/site88 >/tmp/integration88/http-server.log 2>&1 &
+            python /tmp/integration88/http_browser.py
+          else
+            python mms-quality-88/replay_probe.py "$SUITE"
+            python -m py_compile /tmp/integration88/probe.py
+            python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site88 >/tmp/integration88/server.log 2>&1 &
+            python /tmp/integration88/probe.py
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-88-replay-${{ matrix.suite }}
+          path: |
+            /tmp/integration88/evidence
+            /tmp/integration88/probe.py
+            /tmp/integration88/*server.log
+            /tmp/integration88/http_browser.py
+          if-no-files-found: warn

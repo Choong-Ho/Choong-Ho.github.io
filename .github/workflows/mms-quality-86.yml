@@ -1,0 +1,85 @@
+name: MMS 86 scope transaction and popup input regression
+on:
+  push:
+    branches: [mms-quality-candidate-86]
+    paths: ['.github/workflows/mms-quality-86.yml']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false', 'true']
+    env:
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact source and integration input
+        run: |
+          base64 -d mms-quality-86/build-input.b64 > /tmp/mms86.zip
+          echo "19e5a1fce419fb027ac81953b0b0da29353b02a310487163a488976a19f4c613  /tmp/mms86.zip" | sha256sum -c
+          base64 -d mms-quality-86/integration-input.b64 > /tmp/integration86.zip
+          echo "d470b03f036f6a0bb022bc28939e050cb2badc4f96aa7a104c214c441f3c99bf  /tmp/integration86.zip" | sha256sum -c
+          mkdir -p /tmp/mms86 /tmp/integration86
+          unzip -q /tmp/mms86.zip -d /tmp/mms86
+          unzip -q /tmp/integration86.zip -d /tmp/integration86
+          python -m py_compile /tmp/integration86/*.py
+      - name: Install required workload and dependencies
+        working-directory: /tmp/mms86
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Run core regression and compile actual CSharp and XAML
+        working-directory: /tmp/mms86
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms86-build.log
+      - name: Stage exact public candidate
+        run: python /tmp/integration86/stage.py "$GITHUB_WORKSPACE" /tmp/mms86 /tmp/site86 /tmp/mms86.zip /tmp/integration86/overlay.zip
+      - name: Measure actual published payload
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          f=Path('/tmp/site86/mms/wasm')
+          files=[p for p in f.rglob('*') if p.is_file()]
+          groups={'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')), 'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'), 'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'), 'framework_raw':sum(p.stat().st_size for p in files if '_framework' in p.parts and p.suffix not in ('.br','.gz')), 'files':len(files)}
+          Path('/tmp/integration86/evidence').mkdir(exist_ok=True)
+          Path('/tmp/integration86/evidence/payload.json').write_text(json.dumps(groups))
+          print('PAYLOAD86',json.dumps(groups),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-86-integrated-site-${{ matrix.trim }}
+          path: /tmp/site86
+          include-hidden-files: true
+      - name: Actual integrated browser verification
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site86 > /tmp/integration86/server.log 2>&1 &
+          python /tmp/integration86/browser.py
+      - name: Real HTTP image integration
+        run: |
+          python /tmp/integration86/http_fixture.py /tmp/site86 >/tmp/integration86/http-server.log 2>&1 &
+          python /tmp/integration86/http_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-86-verification-evidence-${{ matrix.trim }}
+          path: |
+            /tmp/mms86-build.log
+            /tmp/mms86/site-manifest.json
+            /tmp/integration86/server.log
+            /tmp/integration86/http-server.log
+            /tmp/integration86/evidence
+          if-no-files-found: warn

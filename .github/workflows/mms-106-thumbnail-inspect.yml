@@ -1,0 +1,48 @@
+name: MMS 106 r2 thumbnail DOM name inspection
+on:
+  push:
+    branches: [mms-quality-diagnostic-106]
+    paths: ['.github/workflows/mms-106-thumbnail-inspect.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false']
+        include:
+          - trim: 'false'
+            site: 15947585097
+            sha: 4460f5b3083cc97b171a026f27609d51a379e6a7991dd43cc7631f824d580229
+    env:
+      TRIM: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 106 site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.site }}/zip >/tmp/site106.zip
+          echo '${{ matrix.sha }}  /tmp/site106.zip' | sha256sum -c
+          unzip -q /tmp/site106.zip -d /tmp/site106
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Real Chromium accessibility, native input and recycling
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site106 >/tmp/access106-server.log 2>&1 &
+          python mms-quality-106/thumbnail_inspect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-106-thumbnail-inspect-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms106-accessibility
+            /tmp/access106-server.log
+            mms-quality-106/accessibility.py

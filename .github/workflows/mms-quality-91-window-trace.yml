@@ -1,0 +1,83 @@
+name: MMS 91 window ownership regression
+on:
+  push:
+    branches: [mms-quality-candidate-91]
+    paths: ['.github/workflows/mms-quality-91-window-trace.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - site: 15934245678
+            sha: 2905db528ad3c6db61d790adcd0d559fa109f588cccdbd18f9ab5642f4215ed3
+            trim: 'false'
+          - site: 15934126230
+            sha: 09cd0fccd259ba3fe073e3073adab1c753431645806e383134a677eec12877c2
+            trim: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE: ${{ matrix.site }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$SITE/zip >/tmp/site91.zip
+          echo "$SHA  /tmp/site91.zip" | sha256sum -c
+          unzip -q /tmp/site91.zip -d /tmp/site91
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Trace actual two-window input
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site91 >/tmp/mms91-server.log 2>&1 &
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('mms-quality-91/extended91.py').read_text()
+          start=s.index("            label(first).click(position={'x':5,'y':5});page.keyboard.press('ArrowRight')")
+          end=s.index("            mark('two nonmodal",start)
+          s=s[:start]+'''            frame.locator('body').evaluate("""()=>{window.__trace90=[];const rid=x=>x?.closest?.('[data-mms-original-window]')?.id??null;for(const t of ['pointerdown','pointerup','click','focusin','keydown'])document.addEventListener(t,e=>{window.__trace90.push({t,root:rid(e.target),key:e.key??null,owner:document.__mmsActiveOriginalWindow?.id??null,focus:rid(document.activeElement),x:e.clientX,y:e.clientY})},true)}""")
+                      expected=[2,4]
+                      trace=[]
+                      try:
+                          for k in [0,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0]:
+                              w=[first,second][k]
+                              target=[first_id,second_id][k]
+                              l=label(w)
+                              l.scroll_into_view_if_needed()
+                              hit=l.evaluate("""el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.left+5,r.top+5)?.closest('[data-mms-original-window]')?.id??null}""")
+                              l.click(position={'x':5,'y':5})
+                              owner=frame.locator('body').evaluate("()=>document.__mmsActiveOriginalWindow?.id??null")
+                              page.keyboard.press('ArrowRight')
+                              expected[k]+=2
+                              for _ in range(25):
+                                  if all('#'+str(n)+' /' in label(w).inner_text() for n,w in zip(expected,[first,second])):break
+                                  page.wait_for_timeout(80)
+                              actual=[label(w).inner_text() for w in [first,second]]
+                              trace.append({'target':target,'hit':hit,'ownerBeforeKey':owner,'expected':expected.copy(),'actual':actual})
+                              print('OWNERSHIP',trace[-1],flush=True)
+                              assert all('#'+str(n)+' /' in t for n,t in zip(expected,actual)),trace[-1]
+                      finally:
+                          (D/'window-trace.json').write_text(json.dumps({'steps':trace,'events':frame.locator('body').evaluate('()=>window.__trace90')},ensure_ascii=False,indent=2))
+          '''+s[end:]
+          # preserve original cleanup test but match final selection
+          s=s.replace("assert '#2 /' in label(second).inner_text()\n            label(second).click();page.keyboard.press('Escape')","assert '#'+str(expected[1])+' /' in label(second).inner_text()\n            label(second).click();page.keyboard.press('Escape')")
+          s=s.replace("assert frame.locator('body').evaluate(\"()=>!document.__mmsActiveOriginalWindow\")", "assert frame.locator('body').evaluate(\"()=>!document.__mmsActiveOriginalWindow&&!document.__mmsWindowRouter\")")
+          Path('/tmp/trace91.py').write_text(s)
+          PY
+          python /tmp/trace91.py windows
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms91-window-trace-${{ matrix.trim }}
+          path: |
+            /tmp/mms91-stress
+            /tmp/trace91.py
+            /tmp/mms91-server.log

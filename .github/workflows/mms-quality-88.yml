@@ -2,7 +2,7 @@ name: MMS 88 input ownership, lifecycle, payload and multi-report quality
 on:
   push:
     branches: [mms-quality-candidate-88]
-    paths: ['.github/workflows/mms-quality-88.yml']
+    paths: ['.github/workflows/mms-quality-88.yml', 'mms-quality-88/patch88.py']
 permissions:
   contents: read
 jobs:

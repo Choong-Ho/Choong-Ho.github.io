@@ -1,0 +1,33 @@
+name: MMS 93r1 missing DOM trace
+on:
+  push:
+    branches: [mms-quality-candidate-93]
+    paths: ['.github/workflows/mms-dom-trace93.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15935285691/zip >/tmp/site.zip
+          echo 'ccf3e8bbed9d0add8c8f61efc3c7ae31aa097d26268c1370e2b87ab62aa2a36e  /tmp/site.zip' | sha256sum -c
+          unzip -q /tmp/site.zip -d /tmp/site93
+          pip install playwright
+          playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site93 >/tmp/server.log 2>&1 &
+          python mms-quality-93/dom_trace.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms93r1-dom-trace
+          path: /tmp/mms-dom-trace

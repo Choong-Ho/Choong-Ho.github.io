@@ -16,7 +16,7 @@ edit('verification/CoreTests/CoreTests.csproj','    <ProjectReference Include=".
 edit('verification/CoreTests/Program.cs','        Console.WriteLine("CORE105_BATCH_FAILURES_PASS");','        Console.WriteLine("CORE105_BATCH_FAILURES_PASS");\n        await RefreshAndSelectionTests.RunAsync();')
 # Extract refresh scheduling/lifetime. Data preparation and commit remain in the existing coordinator.
 p=projects/'MmsWebLab/ReportMapCoordinator.cs';s=p.read_text(encoding='utf-8-sig')
-s=s.replace('internal sealed class ReportMapCoordinator : IDisposable','internal sealed class ReportMapCoordinator')
+assert 'internal sealed class ReportMapCoordinator : IDisposable' in s
 start=s.index('        private Action _notify;');end=s.index('        #endregion',start)
 s=s[:start]+'''        private readonly ReportRefreshOwner _lifecycle;
         private bool _selectionDirty;
@@ -71,6 +71,8 @@ s=s[:start]+'''        public void ApplyChange(SelectionDelta delta)
 start=s.index('        public Task CloseAsync()');end=s.index('        private WaferMapViewModel GetMap',start)
 s=s[:start]+'''        public Task CloseAsync() => _lifecycle.CloseAsync();
 
+        public void Dispose() => _lifecycle.Stop();
+
 '''+s[end:]
 s=s.replace('_disposed','_lifecycle.IsClosed')
 assert '_request' not in s and '_notify' not in s and '_refresh' not in s
@@ -98,7 +100,7 @@ s=s.replace('_selectionSender','_selection.CurrentSender')
 # until actual compile confirms no semantic changes.
 p.write_text(s,encoding='utf-8')
 edit('verification/build_candidate.sh','CANDIDATE106_BUILD_PASS','CANDIDATE107_BUILD_PASS')
-p=projects/'MmsWebLab.Browser/wwwroot/index.html';s=p.read_text();assert '106-r3-candidate' in s;p.write_text(s.replace('106-r3-candidate','107-candidate'))
+p=projects/'MmsWebLab.Browser/wwwroot/index.html';s=p.read_text();assert '106-r3-candidate' in s;p.write_text(s.replace('106-r3-candidate','107-r2-candidate'))
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z:data={n:z.read(n) for n in z.namelist()}
 a=json.loads(data['mms/assets/architecture.json'])
@@ -111,7 +113,7 @@ for v in a.values():
   assert len(matches)==1,ref
   ref['line']=matches[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'106-r3-candidate',b'107-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'106-r3-candidate',b'107-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):

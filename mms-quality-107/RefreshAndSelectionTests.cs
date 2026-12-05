@@ -97,12 +97,20 @@ internal static class RefreshAndSelectionTests
         coalesced.SetActive(true);
         await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert(generation == 2 && !secondToken.IsCancellationRequested, "Coalesced latest request starts once");
+        coalesced.Stop(); // synchronous resource-owner disposal
         Task closing = coalesced.CloseAsync();
         Assert(secondToken.IsCancellationRequested && !closing.IsCompleted, "Close cancels and drains actual owner");
         Assert(ReferenceEquals(closing, coalesced.CloseAsync()), "Idempotent close task");
         secondRelease.TrySetResult(true);
         await closing.WaitAsync(TimeSpan.FromSeconds(5));
         Assert(coalesced.IsClosed && generation == 2, "No refresh restarted after close");
+        var sinkFailure = new ReportRefreshOwner(_ => Task.CompletedTask,
+            () => throw new InvalidOperationException("notification"),
+            _ => throw new ArgumentException("error sink"));
+        sinkFailure.Invalidate();
+        Assert(sinkFailure.HasFailed && sinkFailure.LastError is AggregateException error &&
+            error.InnerExceptions.Count == 2, "A failing error observer cannot erase the original failure");
+        await sinkFailure.CloseAsync();
         Console.WriteLine("CORE107_REFRESH_FAILURE_CANCELLATION_DRAIN_PASS");
 
         var state = new AnalysisState(1000);
@@ -119,15 +127,19 @@ internal static class RefreshAndSelectionTests
             state.SelectionCount == 2 && sender == "detail" && router.CurrentSender == null, "Scoped selection sender and cleanup");
         ready = true;
         state.Filter(1, null);
-        var lotA = state.DetailRows.First(x => x.Lot == 0).Id;
-        var lotB = state.DetailRows.First(x => x.Lot == 1).Id;
-        router.Route(new SelectionRequest("r", "wafer", new[] { lotA, lotB }, false));
-        Assert(state.IsSelected(lotB) && !state.IsSelected(lotA), "Wafer respects Lot");
+        var lotA = 0; // selected before changing filter
+        var outside = state.DetailRows.First(x => x.Lot == 0 && x.Id != lotA).Id;
+        var lotB = state.DetailRows.First(x => x.Lot == 1 && x.Id != 1).Id;
+        router.Route(new SelectionRequest("r", "wafer", new[] { outside, lotB }, false));
+        Assert(state.IsSelected(lotB) && state.IsSelected(lotA) && !state.IsSelected(outside)
+            && !state.IsSelected(1), "Wafer replaces only current Lot; out-of-scope existing selection preserved");
         var id = state.DetailRows.First(x => x.Lot == 1 && x.Die == 0).Id;
-        var other = state.DetailRows.First(x => x.Lot == 1 && x.Die != 0).Id;
+        var other = state.DetailRows.First(x => x.Lot == 1 && x.Die != 0 && x.Id != lotB).Id;
         router.Route(new SelectionRequest("r", "die", new[] { id, other }, false));
-        Assert(state.IsSelected(id) && !state.IsSelected(other), "Die scope respects default die");
+        Assert(state.IsSelected(id) && !state.IsSelected(other) && state.IsSelected(lotB)
+            && state.IsSelected(lotA), "Die scope respects default die and preserves other scopes");
         state.Filter(null, null);
+        state.Clear();
         int jobId = state.DetailRows[id].JobID;
         int foreignJob = state.DetailRows.First(x => x.JobID != jobId).Id;
         router.Route(new SelectionRequest("r", "thumb", new[] { id, foreignJob }, false, jobId));
@@ -145,9 +157,10 @@ internal static class RefreshAndSelectionTests
         Assert(restored && router.CurrentSender == null, "Nested synchronous publication restores outer sender");
         Action<SelectionDelta> broken = _ => throw new ArgumentException("subscriber");
         state.Changed += broken;
+        bool observed = false;
         try { router.Route(new SelectionRequest("r", "detail", new[] { 5 }, false)); }
-        catch (ArgumentException e) { Assert(e.Message == "subscriber", "Expected injected subscriber"); }
-        Assert(router.CurrentSender == null, "Sender cleared after subscriber exception");
+        catch (ArgumentException e) { observed = e.Message == "subscriber"; }
+        Assert(observed && router.CurrentSender == null, "Sender cleared after actual subscriber exception");
         state.Changed -= broken;
         Console.WriteLine("CORE107_REPORT_SCOPE_AND_NESTED_SENDER_PASS");
     }

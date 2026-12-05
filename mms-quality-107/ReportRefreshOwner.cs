@@ -32,6 +32,7 @@ namespace IndependentDemo.Core
         public bool IsClosed { get; private set; }
         public bool IsDirty { get; private set; }
         public bool HasFailed { get; private set; }
+        public Exception LastError { get; private set; }
         public bool IsReady => !IsClosed && !IsDirty && !HasFailed;
         public Task Pending => _pending ?? Task.CompletedTask;
 
@@ -40,6 +41,7 @@ namespace IndependentDemo.Core
             if (IsClosed) return;
             IsDirty = true;
             HasFailed = false;
+            LastError = null;
             Cancel();
             Notify();
             Start();
@@ -65,6 +67,7 @@ namespace IndependentDemo.Core
         {
             if (IsClosed || !HasFailed) return;
             HasFailed = false;
+            LastError = null;
             Notify();
             Start();
         }
@@ -73,7 +76,13 @@ namespace IndependentDemo.Core
         {
             IsDirty = true;
             HasFailed = true;
-            _reportError(error);
+            LastError = error;
+            try { _reportError(error); }
+            catch (Exception observerError)
+            {
+                // Preserve the original failure even when the diagnostic sink fails.
+                LastError = new AggregateException(error, observerError);
+            }
         }
 
         private void Cancel()
@@ -139,18 +148,23 @@ namespace IndependentDemo.Core
             }
         }
 
-        public Task CloseAsync()
+        // Existing OwnedSubscriptions invokes synchronous Dispose first.
+        // CloseAsync then drains the same preparation even if cancellation threw.
+        public void Stop()
         {
-            if (_close != null) return _close;
+            if (IsClosed) return;
             IsClosed = true;
             _active = false;
             _notify = null;
+            _request?.Cancel();
+        }
+
+        public Task CloseAsync()
+        {
+            if (_close != null) return _close;
             var pending = Pending;
-            var request = _request;
-            // Preserve cancellation exceptions for the resource owner while
-            // still draining the preparation that was already in flight.
             return _close = ResourceCleanup.RunAllAsync(
-                () => ResourceCleanup.Run(() => request?.Cancel()),
+                () => ResourceCleanup.Run(Stop),
                 () => pending);
         }
     }

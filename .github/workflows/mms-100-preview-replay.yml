@@ -1,4 +1,4 @@
-name: MMS 100 exact preview replay with physical card selection
+name: MMS 100 fixed narrow viewport preview replay
 on:
   push:
     branches: [mms-quality-candidate-100]

@@ -1,4 +1,4 @@
-name: MMS 103 mixed native input and regression
+name: MMS 103 r2 consecutive physical input and regression
 on:
   push:
     branches: [mms-quality-candidate-103]
@@ -41,7 +41,7 @@ jobs:
           python -m py_compile /tmp/integration103/*.py
       - uses: actions/upload-artifact@v4
         with:
-          name: mms-103-input-trim-${{ matrix.trim }}
+          name: mms-103-exact-input-trim-${{ matrix.trim }}
           path: |
             /tmp/mms103.zip
             /tmp/integration103.zip
@@ -105,7 +105,7 @@ jobs:
           path: /tmp/site103
       - uses: actions/download-artifact@v4
         with:
-          name: mms-103-input-trim-${{ matrix.trim }}
+          name: mms-103-exact-input-trim-${{ matrix.trim }}
           path: /tmp/input103
       - uses: actions/download-artifact@v4
         with:

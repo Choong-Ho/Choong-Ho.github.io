@@ -56,7 +56,7 @@ with sync_playwright() as p:
         mark('actual pointer Ctrl toggle and Shift range without artificial spacing')
         picture.dblclick();original.wait_for(timeout=10000)
         wait(r'^\d[\d,]*/[\d,]+ · .*#2 /',True)
-        assert any('id=2' in x and 'normalized=2' in x for x in result['managedInput'])
+        assert any('id=2' in x and 'normalized=2' in x and 'serial=' in x for x in result['managedInput'])
         mark('actual double click still opens exact image ID 2')
         frame.get_by_text('닫기',exact=True).filter(visible=True).last.click();original.wait_for(state='detached')
         click('썸네일 보기')

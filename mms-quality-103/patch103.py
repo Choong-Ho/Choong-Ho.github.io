@@ -15,22 +15,17 @@ edit('Demo.Web.Core/AnalysisInput.cs','    public enum ListNavigation', '''    /
         private bool _pending;
         private int _id;
         private SelectionModifiers _modifiers;
-        private double _x, _y;
-        private long _time;
+        private long _serial;
 
         public void Reset() => _pending = false;
 
-        public void Invalidate(int id)
+        public int Register(int id, SelectionModifiers modifiers, int nativeCount, long serial)
         {
-            if (_pending && _id == id) Reset();
-        }
-
-        public int Register(int id, SelectionModifiers modifiers, int nativeCount,
-            double x, double y, long time)
-        {
+            // OpenSilver 3.3.3 already enforces the native 400ms/<5px interval.
+            // A consecutive browser input serial disallows intervening physical
+            // input without depending on transient focus and container recycling.
             bool paired = _pending && id == _id && modifiers == _modifiers &&
-                nativeCount >= 2 && time >= _time && time - _time <= 500 &&
-                Math.Abs(x - _x) <= 4 && Math.Abs(y - _y) <= 4;
+                nativeCount >= 2 && serial > 0 && _serial > 0 && serial - _serial == 1;
             if (paired)
             {
                 Reset();
@@ -39,9 +34,7 @@ edit('Demo.Web.Core/AnalysisInput.cs','    public enum ListNavigation', '''    /
 
             _id = id;
             _modifiers = modifiers;
-            _x = x;
-            _y = y;
-            _time = time;
+            _serial = serial;
             _pending = true;
             return 1;
         }
@@ -52,8 +45,6 @@ edit('Demo.Web.Imaging/ThumbnailListBox.cs','        private ScrollViewer _scrol
         private readonly PointerClickSequence _pointer = new PointerClickSequence();
 
         public static bool TracePointerInput { get; set; }''')
-edit('Demo.Web.Imaging/ThumbnailListBox.cs','            Unloaded += OnUnloaded;', '''            Unloaded += OnUnloaded;
-            LostFocus += (_, _) => _pointer.Reset();''')
 edit('Demo.Web.Imaging/ThumbnailListBox.cs','            DetachNavigation();\n            base.OnApplyTemplate();','            _pointer.Reset();\n            DetachNavigation();\n            base.OnApplyTemplate();')
 edit('Demo.Web.Imaging/ThumbnailListBox.cs','        private void OnUnloaded(object sender, RoutedEventArgs e) => LayoutUpdated -= OnLayoutUpdated;', '''        private void OnUnloaded(object sender, RoutedEventArgs e)
         {
@@ -61,16 +52,16 @@ edit('Demo.Web.Imaging/ThumbnailListBox.cs','        private void OnUnloaded(obj
             _pointer.Reset();
         }
 
-        internal void InvalidatePointer(int id) => _pointer.Invalidate(id);
-
         internal int RegisterPointer(int id, SelectionModifiers modifiers, MouseButtonEventArgs e)
         {
-            var position = e.GetPosition(this);
-            int count = _pointer.Register(id, modifiers, e.ClickCount,
-                position.X, position.Y, Environment.TickCount64);
+            // The browser adapter exposes event ordering only, no input content.
+            // Selection, double-click recognition and commands remain in C#.
+            long serial = (long)OpenSilver.Interop.ExecuteJavaScriptGetResult<double>(
+                "window.__mmsInputSequence || 0");
+            int count = _pointer.Register(id, modifiers, e.ClickCount, serial);
             if (TracePointerInput)
             {
-                Console.WriteLine($"INPUT103_POINTER id={id} native={e.ClickCount} normalized={count} modifiers={modifiers}");
+                Console.WriteLine($"INPUT103_POINTER id={id} native={e.ClickCount} normalized={count} modifiers={modifiers} serial={serial}");
             }
             return count;
         }''')
@@ -105,8 +96,6 @@ edit('Demo.Web.Imaging/ThumbnailCell.xaml.cs','        public MeasureDataInfo It
         }
 
         public MeasureDataInfo Item''')
-edit('Demo.Web.Imaging/ThumbnailCell.xaml.cs','                _attached.ImageModeChanged -= Reload;', '''                FindList()?.InvalidatePointer(_attached.Data.Id);
-                _attached.ImageModeChanged -= Reload;''')
 edit('Demo.Web.Imaging/ThumbnailCell.xaml.cs','''        // 포커스만 이동한다. 선택과 원본 조회는 XAML에서 소유 ViewModel에 연결한다.
         public void FocusList()
         {
@@ -156,23 +145,42 @@ s=p.read_text()
 needle='        var membership = new AnalysisState(100000);'
 assert s.count(needle)==1
 s=s.replace(needle,'''        var pointer = new PointerClickSequence();
-        Assert(pointer.Register(2, SelectionModifiers.None, 1, 10, 10, 100) == 1, "First pointer selects");
+        Assert(pointer.Register(2, SelectionModifiers.None, 1, 100) == 1, "First pointer selects");
         pointer.Reset();
-        Assert(pointer.Register(2, SelectionModifiers.None, 2, 10, 10, 110) == 1, "Stale framework click count after keyboard is single");
-        Assert(pointer.Register(2, SelectionModifiers.None, 3, 10, 10, 120) == 2, "Real pair after stale count opens once");
-        Assert(pointer.Register(2, SelectionModifiers.None, 4, 10, 10, 130) == 1, "Completed pair does not repeat");
-        Assert(pointer.Register(4, SelectionModifiers.None, 2, 10, 10, 140) == 1, "Different ID starts a pair");
-        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 10, 10, 150) == 1, "Different modifiers start a pair");
-        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 30, 10, 160) == 1, "Different coordinates start a pair");
-        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 30, 10, 661) == 1, "Expired pointer starts a pair");
-        pointer.Invalidate(4);
-        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 30, 10, 662) == 1, "Recycling invalidates pending pair");
-        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 30, 10, 663) == 2, "Same physical pair remains supported");
+        Assert(pointer.Register(2, SelectionModifiers.None, 2, 110) == 1, "Stale framework click count after keyboard is single");
+        Assert(pointer.Register(2, SelectionModifiers.None, 3, 111) == 2, "Real consecutive pair after stale count opens once");
+        Assert(pointer.Register(2, SelectionModifiers.None, 4, 112) == 1, "Completed pair does not repeat");
+        Assert(pointer.Register(4, SelectionModifiers.None, 2, 113) == 1, "Different ID starts a pair");
+        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 114) == 1, "Different modifiers start a pair");
+        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 116) == 1, "Intervening physical event invalidates pair");
+        Assert(pointer.Register(4, SelectionModifiers.Toggle, 1, 117) == 1, "Native time and distance rejection respected");
+        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 118) == 2, "Same physical pair remains supported");
+        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 0) == 1, "Absent serial fails closed");
+        Assert(pointer.Register(4, SelectionModifiers.Toggle, 2, 0) == 1, "Absent serial cannot open original");
         Console.WriteLine("CORE103_POINTER_SEQUENCE_PASS");
 ''' +needle)
 p.write_text(s)
 # Existing public source and diagram exactness contract.
-p=projects/'MmsWebLab.Browser/wwwroot/index.html';p.write_text(p.read_text().replace('102-candidate','103-candidate'))
+p=projects/'MmsWebLab.Browser/wwwroot/index.html'
+s=p.read_text().replace('102-candidate','103-r2-candidate')
+needle='    <script>\n        (function () {\n            const script = document.createElement'
+assert s.count(needle)==1
+# Install the sequence counter before the framework's input listeners. Only a
+# monotonically increasing number is stored, never input values or DOM targets.
+s=s.replace(needle,'''    <script>
+        (() => {
+            let serial = 0;
+            Object.defineProperty(window, '__mmsInputSequence', { get: () => serial });
+            const advance = () => { serial++; };
+            for (const type of ['pointerdown', 'keydown', 'wheel', 'pointercancel'])
+                document.addEventListener(type, advance, { capture: true, passive: true });
+            window.addEventListener('blur', advance);
+        })();
+    </script>
+    <script>
+        (function () {
+            const script = document.createElement''')
+p.write_text(s)
 p=root/'verification/build_candidate.sh';p.write_text(p.read_text().replace('CANDIDATE102_BUILD_PASS','CANDIDATE103_BUILD_PASS'))
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z:data={n:z.read(n) for n in z.namelist()}
@@ -190,7 +198,7 @@ for key,file,anchor in [('web78-image','Demo.Web.Core/AnalysisInput.cs','public 
     a[key]['refs'].append({'file':file,'line':next(i+1 for i,line in enumerate(lines) if anchor in line),'anchor':anchor})
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
 for n in ['mms/index.html','mms/assets/portfolio.js']:
-    data[n]=data[n].replace(b'102-candidate',b'103-candidate')
+    data[n]=data[n].replace(b'102-candidate',b'103-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
     for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):

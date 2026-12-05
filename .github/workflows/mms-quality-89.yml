@@ -1,0 +1,96 @@
+name: MMS 89 scoped lifetime and decoded cache budget
+on:
+  push:
+    branches: [mms-quality-candidate-89]
+    paths: ['.github/workflows/mms-quality-89.yml','mms-quality-89/patch89.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 88r1 source and generate candidate 89
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15930544105/zip > /tmp/base88r1.zip
+          echo '3a84539918a15db939d993d6086a2c64d8d830e4d199fb0bdbac231cff881e10  /tmp/base88r1.zip' | sha256sum -c
+          unzip -p /tmp/base88r1.zip mms88.zip > /tmp/base-build.zip
+          unzip -p /tmp/base88r1.zip integration88.zip > /tmp/base-integration.zip
+          echo '971594b9f20e41125910bdb2bd363f27348fbbe42072340a4f94a67c1cbce612  /tmp/base-build.zip' | sha256sum -c
+          echo '38628ccf0886dbfd10c42f011d22837c5e366f1148cf55765bedb4ccff73c488  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms89 /tmp/integration89
+          unzip -q /tmp/base-build.zip -d /tmp/mms89
+          unzip -q /tmp/base-integration.zip -d /tmp/integration89
+          python mms-quality-89/patch89.py /tmp/mms89 /tmp/integration89
+          python -m py_compile /tmp/integration89/*.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-89-input-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms89.zip
+            /tmp/integration89.zip
+            mms-quality-89/patch89.py
+      - name: Install workload and browser
+        run: |
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual core, CSharp, XAML and WASM build
+        working-directory: /tmp/mms89
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms89-build.log
+      - name: Stage exact runtime and source
+        run: python /tmp/integration89/stage.py "$GITHUB_WORKSPACE" /tmp/mms89 /tmp/site89 /tmp/mms89.zip /tmp/integration89/overlay.zip
+      - name: Actual payload
+        run: |
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          files=[p for p in Path('/tmp/site89/mms/wasm').rglob('*') if p.is_file()]
+          values={'trim':os.environ['MMS_PUBLISH_TRIMMED'],'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')),'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'),'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'),'files':len(files)}
+          print('PAYLOAD89',json.dumps(values),flush=True)
+          p=Path('/tmp/integration89/evidence');p.mkdir(exist_ok=True);(p/'payload.json').write_text(json.dumps(values))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-89-site-trim-${{ matrix.trim }}
+          path: /tmp/site89
+          include-hidden-files: true
+      - name: Browser integrated regression with weak lifetime measurement
+        id: integrated
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site89 >/tmp/integration89/server.log 2>&1 &
+          python /tmp/integration89/browser.py
+      - name: Real HTTP independent of previous browser verdict
+        if: always() && steps.integrated.outcome != 'skipped'
+        run: |
+          python /tmp/integration89/http_fixture.py /tmp/site89 >/tmp/integration89/http-server.log 2>&1 &
+          python /tmp/integration89/http_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-89-evidence-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms89-build.log
+            /tmp/mms89/site-manifest.json
+            /tmp/integration89/server.log
+            /tmp/integration89/http-server.log
+            /tmp/integration89/evidence
+          if-no-files-found: warn

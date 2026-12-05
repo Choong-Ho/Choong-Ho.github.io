@@ -46,6 +46,7 @@ with sync_playwright() as p:
             heap=cdp.send('Runtime.getHeapUsage');dom=cdp.send('Memory.getDOMCounters')
             linear=frame.locator('body').evaluate("""()=>globalThis.getDotnetRuntime(0)?.Module?.HEAPU8?.buffer?.byteLength??null""")
             d={'phase':phase,'iteration':iteration,'managedRounds':values,'managed':values[-1],'js':heap['usedSize'],'embedder':heap.get('embedderHeapUsedSize'),'backing':heap.get('backingStorageSize'),'wasmLinear':linear,'dom':dom,'lifetime':lifetimes}
+            d['interop']=frame.locator('body').evaluate("""()=>{const refs=Object.values(document.jsObjRef||{});return {references:refs.length,nonNull:refs.filter(v=>v!=null).length,detachedElements:refs.filter(v=>v instanceof Element&&!v.isConnected).length,missingDomIds:Object.keys(document.interopErrors||{}).length,missingDomCalls:Object.values(document.interopErrors||{}).reduce((a,b)=>a+(Number(b)||0),0)}}""")
             if empty:assert all(x['alive']==0 for x in lifetimes.values()),d
             result['samples'].append(d)
             (D/'phase-samples.json').write_text(json.dumps(result,indent=2))

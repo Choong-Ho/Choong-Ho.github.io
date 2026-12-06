@@ -221,7 +221,7 @@
     releaseEditor();
     byId('inspectType').textContent=info.type;
     byId('inspectTitle').textContent=info.title;
-    byId('inspectSourceLabel').textContent=info.source==='web'?'현재 웹 실행 · 실제 C# / XAML 빌드 입력':'Windows WPF · 독립 설계 참고 코드 (웹 실행 소스와 구분)';
+    byId('inspectSourceLabel').textContent=info.source==='web'?'웹 시연 · 실제 C# / XAML 코드':'Windows WPF · 재구성 참고 코드';
     byId('inspectDesc').textContent=info.desc;
     byId('inspectRefs').replaceChildren();
     for(const id of ['inspectCodeTools','inspectEditor','inspectSourceLabel']) byId(id).hidden=!info.refs.length;

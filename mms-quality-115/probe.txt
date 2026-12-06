@@ -1,0 +1,47 @@
+        public static async Task<string> Probe115()
+        {
+            var state = new AnalysisState(640);
+            var report = App.CreateReport("probe115", "probe115", state);
+            await report.InitializeAsync(CancellationToken.None);
+            var first = (IndependentDemo.Imaging.MeasureDataInfo)report.DetailModule.Items[0];
+            var second = (IndependentDemo.Imaging.MeasureDataInfo)report.DetailModule.Items[1];
+            var one = new InvalidOperationException("first selected observer");
+            var two = new InvalidOperationException("second selected observer");
+            int afterFirst = 0, summary = 0, status = 0, all = 0;
+            System.ComponentModel.PropertyChangedEventHandler failOne = (_, e) =>
+            {
+                if (e.PropertyName == "IsDataSelected") throw one;
+            };
+            System.ComponentModel.PropertyChangedEventHandler failTwo = (_, e) =>
+            {
+                if (e.PropertyName == "IsDataSelected") throw two;
+            };
+            first.PropertyChanged += failOne;
+            first.PropertyChanged += failTwo;
+            first.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == "IsDataSelected") afterFirst++;
+            };
+            report.DetailModule.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == "SummaryText") summary++;
+            };
+            report.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == "Status") status++;
+                if (e.PropertyName == "AllSelected") all++;
+            };
+            bool a = false, b = false;
+            try { state.Select(new[]{first.Data.Id, second.Data.Id}, false); }
+            catch (Exception error)
+            {
+                var leaves = error is AggregateException aggregate
+                    ? (IEnumerable<Exception>)aggregate.Flatten().InnerExceptions : new[] { error };
+                foreach (var leaf in leaves) { a |= ReferenceEquals(leaf,one); b |= ReferenceEquals(leaf,two); }
+            }
+            string result = $"{a}|{b}|{first.IsDataSelected}|{second.IsDataSelected}|{afterFirst}|{summary}|{status > 0}|{all}";
+            first.PropertyChanged -= failOne;
+            first.PropertyChanged -= failTwo;
+            await report.CloseAsync();
+            return result;
+        }

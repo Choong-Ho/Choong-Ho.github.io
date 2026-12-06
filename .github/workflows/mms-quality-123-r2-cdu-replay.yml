@@ -1,0 +1,43 @@
+name: MMS 123 r2 actual CDU and thumbnail replay
+on:
+  push:
+    branches: [mms-quality-candidate-123-r2]
+    paths: ['.github/workflows/mms-quality-123-r2-cdu-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact verified Trim site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16014233337/zip > /tmp/r2.zip
+          echo '790eb06f15f06d6228119425d10b96378a322b94165553d5e98dbe1fc0ee2ef1  /tmp/r2.zip' | sha256sum -c -
+          unzip -q /tmp/r2.zip -d /tmp/r2
+          python - <<'PY'
+          import pathlib,hashlib,json
+          r=pathlib.Path('/tmp/r2/site110')
+          m=json.loads(pathlib.Path('/tmp/r2/mms110/site-manifest.json').read_text())
+          assert {p.relative_to(r).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in r.rglob('*') if p.is_file()}==m
+          assert (r/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==pathlib.Path('/tmp/r2/mms110.zip').read_bytes()
+          print('VERIFIED EXACT BUILD SITE',len(m))
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual CDU and thumbnail controls
+        run: |
+          python -m http.server 8765 --directory /tmp/r2/site110 --bind 127.0.0.1 >/tmp/cdu-http.log 2>&1 &
+          python mms-quality-123/cdu_r2_final.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r2-cdu-replay
+          path: |
+            /tmp/cdu-r2-final
+            /tmp/cdu-http.log

@@ -1,0 +1,68 @@
+name: MMS 114 exact capacity comparison with extended post-close idle and JIT alternative
+on:
+  push:
+    branches: [mms-quality-capacity-diagnostic-114]
+    paths: ['.github/workflows/mms-quality-capacity-114.yml','mms-quality-capacity-114/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [forward,reverse]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact sites and validate every entry
+        run: |
+          mkdir -p /tmp/site111 /tmp/site113
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15990884359/zip >/tmp/site111.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15993637664/zip >/tmp/site113.zip
+          echo 'f02894c165423ac637dc3d134a431b5b2670cbb81b77854ce59799b75431449f  /tmp/site111.zip' | sha256sum -c
+          echo '8b2ff42f539cfe38596cfc36a1dc7e632e0defad1688a2e7f863dd578937cbcb  /tmp/site113.zip' | sha256sum -c
+          unzip -q /tmp/site111.zip -d /tmp/site111
+          unzip -q /tmp/site113.zip -d /tmp/site113
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15990634974/zip >/tmp/build111.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15993946290/zip >/tmp/build113.zip
+          python - <<'PY'
+          import json,zipfile,hashlib
+          from pathlib import Path
+          for version in ('111','113'):
+              root=Path('/tmp/site'+version)
+              with zipfile.ZipFile('/tmp/build'+version+'.zip') as z: expected=json.loads(z.read('mms110/site-manifest.json'))
+              actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+              assert actual==expected,(version,len(actual),len(expected))
+              print('CAPACITY114_EXACT',version,len(actual),flush=True)
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Compare full 12 x 100k operation on fresh browser processes
+        run: |
+          if [ "$ORDER" = forward ]; then modes="111 113 113-off"; else modes="113-off 113 111"; fi
+          for mode in $modes; do
+            version=${mode%-off}
+            python -m http.server 8766 --bind 127.0.0.1 --directory "/tmp/site$version" >/tmp/capacity114-$mode.log 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            MODE=$mode python mms-quality-capacity-114/compare.py
+            kill "$server"
+            wait "$server" || true
+            trap - EXIT
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms114-capacity-${{ matrix.order }}
+          path: |
+            /tmp/mms114-capacity
+            /tmp/capacity114-*.log
+          if-no-files-found: warn

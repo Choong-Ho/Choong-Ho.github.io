@@ -1,0 +1,53 @@
+        public static async Task<string> ProbeOwnedResources112()
+        {
+            var windowOwner = new OwnedChildWindow();
+            windowOwner.Dispose();
+            var window = new ChildWindow { DataContext = new object(), Content = new TextBlock { Text = "probe" } };
+            var model = new Probe112Model();
+            bool detach = false, dispose = false, unavailable = false;
+            try
+            {
+                windowOwner.Show(window, model, () => throw new InvalidOperationException("112_detach"));
+            }
+            catch (Exception error)
+            {
+                var faults = error is AggregateException aggregate ?
+                    (IEnumerable<Exception>)aggregate.Flatten().InnerExceptions : new[] { error };
+                foreach (var leaf in faults)
+                {
+                    detach |= leaf.Message == "112_detach";
+                    dispose |= leaf.Message == "112_model_dispose";
+                    unavailable |= leaf.Message == "Window owner is unavailable.";
+                }
+            }
+
+            IndependentDemo.Imaging.ThumbnailImageStore store = null;
+            Task<System.Windows.Media.Imaging.BitmapSource> nested = null;
+            var row = new Measurement(1, 95);
+            bool reentered = false;
+            store = new IndependentDemo.Imaging.ThumbnailImageStore(() =>
+            {
+                if (reentered) return;
+                reentered = true;
+                nested = store.GetAsync(row, 100, CancellationToken.None);
+            });
+            var first = store.GetAsync(row, 100, CancellationToken.None);
+            bool firstOk = false, nestedOk = false;
+            try { firstOk = await first.WaitAsync(TimeSpan.FromSeconds(15)) != null; }
+            catch (Exception error) when (error is not TimeoutException) { }
+            try { nestedOk = nested != null && await nested.WaitAsync(TimeSpan.FromSeconds(15)) != null; }
+            catch (Exception error) when (error is not TimeoutException) { }
+            int requests = store.Requests;
+            await store.CloseAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            return $"{detach}|{dispose}|{unavailable}|{model.Calls}|{window.DataContext == null}|{window.Content == null}|{firstOk}|{nestedOk}|{requests}|{store.Active}|{store.Count}";
+        }
+
+        private sealed class Probe112Model : IDisposable
+        {
+            public int Calls;
+            public void Dispose()
+            {
+                Calls++;
+                throw new InvalidOperationException("112_model_dispose");
+            }
+        }

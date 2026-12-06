@@ -1,0 +1,62 @@
+        // Only compiled in diagnostic builds, not the candidate product.
+        public static async Task<string> ProbeDeferredCloseFaultAsync(bool direct)
+        {
+            var reached = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            DeferredReportSession owner = null;
+            Task loading = null;
+            Task close = null;
+            var export = new FailingExport111();
+            owner = new DeferredReportSession("probe111", "probe111", 640, 95, state =>
+            {
+                var report = new ReportSession("probe111", "probe111", state,
+                    store => new OriginalImageService(store), new CommonDialogService(), export);
+                var field = typeof(DeferredReportSession).GetField("_loading",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                loading = (Task)field.GetValue(owner);
+                if (direct) owner.Dispose();
+                else close = owner.CloseAsync();
+                reached.TrySetResult(true);
+                return report;
+            });
+            owner.SetActive(true);
+            await reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            if (direct)
+            {
+                try { await loading.WaitAsync(TimeSpan.FromSeconds(30)); }
+                catch (Exception error) when (error is not TimeoutException) { }
+                close = owner.CloseAsync();
+            }
+            bool disposalFault = false, drainFault = false;
+            try { await close.WaitAsync(TimeSpan.FromSeconds(30)); }
+            catch (Exception error) when (error is not TimeoutException)
+            {
+                var leaves = error is AggregateException aggregate
+                    ? (IEnumerable<Exception>)aggregate.Flatten().InnerExceptions : new[] { error };
+                foreach (var leaf in leaves)
+                {
+                    disposalFault |= leaf.Message == "MMS111_INJECTED_EXPORT_DISPOSE";
+                    drainFault |= leaf.Message == "MMS111_INJECTED_EXPORT_DRAIN";
+                }
+            }
+            return $"{disposalFault}|{drainFault}|{export.DisposeCalls}|{export.CloseCalls}|{ReferenceEquals(close, owner.CloseAsync())}|{owner.Report == null}|{owner.IsDisposed}";
+        }
+
+        private sealed class FailingExport111 : IReportExportService
+        {
+            public int DisposeCalls { get; private set; }
+            public int CloseCalls { get; private set; }
+
+            public Task ExportAsync(AnalysisState state) => Task.CompletedTask;
+
+            public void Dispose()
+            {
+                DisposeCalls++;
+                throw new InvalidOperationException("MMS111_INJECTED_EXPORT_DISPOSE");
+            }
+
+            public Task CloseAsync()
+            {
+                CloseCalls++;
+                return Task.FromException(new InvalidOperationException("MMS111_INJECTED_EXPORT_DRAIN"));
+            }
+        }

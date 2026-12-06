@@ -35,6 +35,10 @@ jobs:
           import json,hashlib
           root=Path('/tmp/site110')
           expected=json.loads(Path('/tmp/mms110/site-manifest.json').read_text())
+          # Actions upload omitted hidden files; restore only the proven empty marker.
+          if not (root/'.nojekyll').exists():
+              assert expected['.nojekyll']==hashlib.sha256(b'').hexdigest()
+              (root/'.nojekyll').write_bytes(b'')
           actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
           assert actual==expected,(len(actual),len(expected),set(actual)^set(expected))
           assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==Path('/tmp/mms110.zip').read_bytes()

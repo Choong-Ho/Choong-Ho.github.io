@@ -64,13 +64,14 @@ jobs:
           # Inspect actual selected glyphs versus native arrow geometry, not just width constants.
           marker="mark('native chart modes change actual raster and retain selection')"
           assert s.count(marker)==1
-          s=s.replace(marker,marker+'''
+          import textwrap
+          s=s.replace(marker,marker+textwrap.indent('''
           combo_checks=frame.locator('[role=combobox]').filter(visible=True).evaluate_all(r"""nodes=>nodes.map(e=>{const outer=e.getBoundingClientRect();const arrow=[...e.querySelectorAll('svg')].map(x=>x.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0&&b.left>=outer.left&&b.right<=outer.right&&b.top>=outer.top&&b.bottom<=outer.bottom).sort((a,b)=>b.right-a.right)[0];const chars=[];for(const x of e.querySelectorAll('span.opensilver-inline')){if(!x.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(x);for(const b of r.getClientRects())if(b.width>0&&b.height>0&&b.top>=outer.top-1&&b.bottom<=outer.bottom+1)chars.push({left:b.left,right:b.right});}return {text:e.textContent.trim(),arrow:arrow?arrow.left:null,outer:outer.right,chars};})""")
           (D/'combo-layout.json').write_text(json.dumps(combo_checks,ensure_ascii=False,indent=2))
           visible_values=[x for x in combo_checks if x['chars']]
           assert visible_values and all(x['arrow'] is not None and max(c['right'] for c in x['chars'])<=x['arrow']+1 for x in visible_values),visible_values
           mark('actual combobox text and arrow do not overlap')
-          ''')
+          ''','        '))
           compile(s,str(p),'exec')
           p.write_text(s)
           print('Exact site',len(actual),'scoped row clicks',n,flush=True)

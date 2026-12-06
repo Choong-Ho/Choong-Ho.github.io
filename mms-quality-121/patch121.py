@@ -285,35 +285,7 @@ assert code.count(anchor)==1
 test=r'''        status_layout=[]
         for width in (520,1050,1440):
             page.set_viewport_size({'width':width,'height':1100})
-            status=frame.locator('span.opensilver-inline').filter(has_text=re.compile(r'^실체화 이미지 .* / 오류 [0-9,]+
-edit('verification/build_candidate.sh','CANDIDATE120_BUILD_PASS','CANDIDATE121_BUILD_PASS')
-overlay=integration/'overlay.zip'
-with zipfile.ZipFile(overlay) as z:data={n:z.read(n) for n in z.namelist()}
-a=json.loads(data['mms/assets/architecture.json'])
-for v in a.values():
- if v.get('source')!='web':continue
- for ref in v['refs']:
-  lines=(root/'projects'/ref['file']).read_text().splitlines()
-  if 0<ref['line']<=len(lines) and ref['anchor'] in lines[ref['line']-1]:continue
-  found=[i+1 for i,line in enumerate(lines) if ref['anchor'] in line]
-  assert len(found)==1,ref
-  ref['line']=found[0]
-data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'120-r2-candidate',b'121-r3-candidate')
-with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
- for n,b in data.items():z.writestr(n,b)
-if not baseline:
- for p in integration.glob('*.py'):
-  p.write_text(p.read_text().replace('INTEGRATED120_PASS','INTEGRATED121_PASS'))
-for p in (root/'projects').rglob('*.xaml'):ET.parse(p)
-for directory,out in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
- with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
-  for p in sorted(directory.rglob('*')):
-   if p.is_file():z.write(p,p.relative_to(directory))
- assert zipfile.ZipFile(out).testzip() is None
- print(out,hashlib.sha256(out.read_bytes()).hexdigest(),out.stat().st_size,flush=True)
-print('PATCH121_PASS',flush=True)
-)).filter(visible=True).first
+            status=frame.locator('span.opensilver-inline').filter(has_text=re.compile(r'^실체화 이미지 .* / 오류 [0-9,]+$')).filter(visible=True).first
             status.wait_for(timeout=30000)
             status.scroll_into_view_if_needed()
             for _ in range(30):
@@ -329,7 +301,9 @@ print('PATCH121_PASS',flush=True)
             assert fits and wrapped,(width,geometry)
         mark('actual resource status all glyphs fit at 520/1050/1440 widths; narrow text wraps')
 '''
-browser.write_text(code.replace(anchor,test+anchor))
+generated=code.replace(anchor,test+anchor)
+compile(generated,str(browser),'exec')
+browser.write_text(generated)
 edit('projects/MmsWebLab.Browser/wwwroot/index.html','120-r2-candidate','121-r3-candidate',3)
 edit('verification/build_candidate.sh','CANDIDATE120_BUILD_PASS','CANDIDATE121_BUILD_PASS')
 overlay=integration/'overlay.zip'

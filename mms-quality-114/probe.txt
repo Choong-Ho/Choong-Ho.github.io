@@ -1,0 +1,63 @@
+        public static async Task<string> Probe114()
+        {
+            var report = App.CreateReport("diagnostic", "fault", new AnalysisState(640));
+            var mapFault = new InvalidOperationException("first map observer");
+            System.ComponentModel.PropertyChangedEventHandler failMap = (sender, args) =>
+            {
+                if (args.PropertyName == "Mode")
+                {
+                    throw mapFault;
+                }
+            };
+            report.Map.Options.PropertyChanged += failMap;
+            bool mapObserved = false;
+            try
+            {
+                report.MapMode = "Normal";
+            }
+            catch (Exception error)
+            {
+                var leaves = error is AggregateException aggregate
+                    ? (IEnumerable<Exception>)aggregate.Flatten().InnerExceptions : new[] { error };
+                foreach (var leaf in leaves) mapObserved |= ReferenceEquals(leaf,mapFault);
+            }
+            int changed = 0;
+            foreach (var map in new[] { report.Map, report.MapB, report.DieMap, report.DieMapB })
+            {
+                if (map.Options.Mode == "Normal") changed++;
+            }
+            report.Map.Options.PropertyChanged -= failMap;
+            await report.CloseAsync();
+
+            var store = new IndependentDemo.Imaging.ThumbnailImageStore(() => { });
+            var model = new OriginalImageViewModel("probe",new List<Measurement>{new Measurement(1)},0,store);
+            var first = new InvalidOperationException("label-fault114");
+            var second = new InvalidOperationException("image-fault114");
+            int imageFaults = 0;
+            System.ComponentModel.PropertyChangedEventHandler failImage = (sender,args) =>
+            {
+                if (args.PropertyName == "Label") throw first;
+                if (args.PropertyName == "Image")
+                {
+                    imageFaults++;
+                    throw second;
+                }
+            };
+            model.PropertyChanged += failImage;
+            model.Initialize();
+            bool a = false, b = false;
+            // The property exists only on the repaired implementation.
+            var errorProperty = typeof(OriginalImageViewModel).GetProperty("LastRequestError",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var last = errorProperty?.GetValue(model) as Exception;
+            if (last != null)
+            {
+                var leaves = last is AggregateException aggregate
+                    ? (IEnumerable<Exception>)aggregate.Flatten().InnerExceptions : new[] { last };
+                foreach(var leaf in leaves) { a |= ReferenceEquals(leaf,first); b |= ReferenceEquals(leaf,second); }
+            }
+            model.PropertyChanged -= failImage;
+            model.Dispose();
+            await store.CloseAsync();
+            return $"{mapObserved}|{changed}|{a}|{b}|{imageFaults}|{store.Active}|{store.Count}";
+        }

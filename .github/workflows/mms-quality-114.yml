@@ -1,0 +1,246 @@
+name: MMS 114 CSV ownership and map presentation boundaries
+on:
+  push:
+    branches: [mms-quality-candidate-114]
+    paths: ['.github/workflows/mms-quality-114.yml','mms-quality-114/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 113 r2 and generate 114
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15993403012/zip >/tmp/base111.zip
+          echo '004ec0fe63e148c53bddb0f1a758987d9108df1caac9414189ac9b49648d50ad  /tmp/base111.zip' | sha256sum -c
+          unzip -p /tmp/base111.zip tmp/mms110.zip >/tmp/base-build.zip
+          unzip -p /tmp/base111.zip tmp/integration110.zip >/tmp/base-integration.zip
+          echo 'e0289dece0b74be459b022e359223069fee12d373d437ab5ff364f494bc4a11a  /tmp/base-build.zip' | sha256sum -c
+          echo '4bd745d4cc60cfe85322f478430f885e71a5f0da8eb3be4575a503ff90dde14f  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms110 /tmp/integration110
+          unzip -q /tmp/base-build.zip -d /tmp/mms110
+          unzip -q /tmp/base-integration.zip -d /tmp/integration110
+          python mms-quality-114/patch114.py /tmp/mms110 /tmp/integration110
+          python -m py_compile /tmp/integration110/*.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-114-exact-input-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms110.zip
+            /tmp/integration110.zip
+            mms-quality-114/patch114.py
+      - name: Install exact WASM workload
+        working-directory: /tmp/mms110
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow
+      - name: Actual Core, CSharp, XAML and WASM build
+        working-directory: /tmp/mms110
+        run: |
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms110-build.log
+      - name: Stage exact source and runtime
+        run: python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
+      - name: Runtime payload
+        run: |
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          files=[p for p in Path('/tmp/site110/mms/wasm').rglob('*') if p.is_file()]
+          values={'trim':os.environ['MMS_PUBLISH_TRIMMED'],'raw':sum(p.stat().st_size for p in files if p.suffix not in ('.br','.gz')),'brotli':sum(p.stat().st_size for p in files if p.suffix=='.br'),'gzip':sum(p.stat().st_size for p in files if p.suffix=='.gz'),'files':len(files)}
+          print('PAYLOAD114',json.dumps(values),flush=True)
+          Path('/tmp/payload110.json').write_text(json.dumps(values))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-114-site-trim-${{ matrix.trim }}
+          path: /tmp/site110
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-114-build-evidence-trim-${{ matrix.trim }}
+          path: |
+            /tmp/mms110-build.log
+            /tmp/mms110/site-manifest.json
+            /tmp/payload110.json
+          if-no-files-found: warn
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+        suite: [regression,gesture,csv,http,preview,input,capacity,accessibility,popup,phase4,phase8]
+    env:
+      SUITE: ${{ matrix.suite }}
+      TRIM: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-114-site-trim-${{ matrix.trim }}
+          path: /tmp/site110
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-114-exact-input-trim-${{ matrix.trim }}
+          path: /tmp/input110
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms-114-build-evidence-trim-${{ matrix.trim }}
+          path: /tmp/build-evidence110
+      - name: Verify actual input and every site entry
+        run: |
+          cp /tmp/input110/tmp/mms110.zip /tmp/mms110.zip
+          unzip -q /tmp/input110/tmp/integration110.zip -d /tmp/integration110
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('/tmp/site110')
+          manifest=next(Path('/tmp/build-evidence110').rglob('site-manifest.json'))
+          expected=json.loads(manifest.read_text())
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==expected, (len(actual),len(expected),set(expected)-set(actual),set(actual)-set(expected))
+          assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==Path('/tmp/mms110.zip').read_bytes()
+          print('VERIFIED114_SITE',len(actual),flush=True)
+          PY
+          python -m pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+      - name: Independent actual runtime tests
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 >/tmp/mms110-server.log 2>&1 &
+          case "$SUITE" in
+            input) python mms-quality-103/input.py ;;
+            accessibility) python mms-quality-106/accessibility.py ;;
+            popup) python mms-quality-109/popup.py ;;
+            phase4|phase8) python mms-quality-110/phase.py ;;
+            capacity) python mms-quality-105/capacity.py ;;
+            regression) python /tmp/integration110/browser.py ;;
+            gesture) python /tmp/integration110/gesture.py ;;
+            csv) python mms-quality-90/csv90.py ;;
+            http)
+              python /tmp/integration110/http_fixture.py /tmp/site110 >/tmp/mms110-http.log 2>&1 &
+              python /tmp/integration110/http_browser.py ;;
+            preview) python mms-quality-100/preview.py ;;
+            isolation) python mms-quality-97/attached_isolation.py ;;
+            memory)
+              python mms-quality-93/memory_phases.py
+              python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/mms-memory-phases/phase-samples.json')
+          data=json.loads(p.read_text())
+          samples=data['samples']
+          base=samples[0]['interop']
+          assert all(s['interop']['missingDomIds']==base['missingDomIds'] and s['interop']['missingDomCalls']==base['missingDomCalls'] for s in samples), [(s['phase'],s['iteration'],s['interop']) for s in samples]
+          assert not data['errors']
+          print('DOM100_NO_GROWTH_PASS',base,flush=True)
+          PY
+              ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-114-${{ matrix.suite }}-trim-${{ matrix.trim }}
+          path: |
+            /tmp/integration110/evidence
+            /tmp/integration110/gesture-evidence
+            /tmp/integration110/browser.py
+            /tmp/integration110/gesture.py
+            /tmp/csv90-evidence
+            /tmp/mms-memory-phases
+            /tmp/mms97-memory-isolation
+            /tmp/mms106-accessibility
+            /tmp/mms109-popup
+            /tmp/mms110-phase
+            /tmp/mms99-capacity
+            /tmp/mms103-input
+            /tmp/mms100-preview
+            /tmp/mms110-server.log
+            /tmp/mms110-http.log
+          if-no-files-found: warn
+
+
+
+
+  fault-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [baseline,candidate]
+    env:
+      PROBE_MODE: ${{ matrix.mode }}
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 113 and create diagnostic-only probe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15993403012/zip >/tmp/base111.zip
+          echo '004ec0fe63e148c53bddb0f1a758987d9108df1caac9414189ac9b49648d50ad  /tmp/base111.zip' | sha256sum -c
+          unzip -p /tmp/base111.zip tmp/mms110.zip >/tmp/base-build.zip
+          unzip -p /tmp/base111.zip tmp/integration110.zip >/tmp/base-integration.zip
+          echo 'e0289dece0b74be459b022e359223069fee12d373d437ab5ff364f494bc4a11a  /tmp/base-build.zip' | sha256sum -c
+          echo '4bd745d4cc60cfe85322f478430f885e71a5f0da8eb3be4575a503ff90dde14f  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms110 /tmp/integration110
+          unzip -q /tmp/base-build.zip -d /tmp/mms110
+          unzip -q /tmp/base-integration.zip -d /tmp/integration110
+          args=()
+          if [ "$PROBE_MODE" = baseline ]; then args+=(--baseline); fi
+          python mms-quality-114/patch114.py /tmp/mms110 /tmp/integration110 --probe "${args[@]}"
+      - name: Actual Core and OpenSilver build
+        working-directory: /tmp/mms110
+        run: |
+          if [ "$PROBE_MODE" = baseline ]; then export MMS114_BASELINE=1; fi
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms114-fault-build.log
+      - name: Run actual map image and CSV browser fault probes
+        run: |
+          python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 >/tmp/mms114-fault-server.log 2>&1 &
+          python mms-quality-114/fault.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-114-fault-${{ matrix.mode }}
+          path: |
+            /tmp/mms114-fault
+            /tmp/mms114-fault-build.log
+            /tmp/mms114-fault-server.log
+            /tmp/mms110/verification/csv114-publish.js
+          if-no-files-found: warn

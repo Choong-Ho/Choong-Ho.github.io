@@ -1,0 +1,72 @@
+name: Prepare approved MMS 122 r9 public release
+on:
+  push:
+    branches: [mms-quality-candidate-122]
+    paths: ['.github/workflows/mms-public-release-122-r9.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mms-public-release-122-r9
+          fetch-depth: 1
+      - name: Verify approved exact Trim runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 072cabf415951bfcf26503fb05debcaf9751b8c4
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16007334470/zip >/tmp/approved-site.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16007945367/zip >/tmp/build.zip
+          echo '9fdb18877580bb5b83bd556887613533593d519be404b9bcbdd8950cb5b88139  /tmp/approved-site.zip' | sha256sum -c
+          echo '7ec9d096ebf5ddc5175fbd99cf89c656d41939de607d3319ee95b183bfcdae99  /tmp/build.zip' | sha256sum -c
+          mkdir -p /tmp/approved /tmp/build
+          unzip -q /tmp/approved-site.zip -d /tmp/approved
+          unzip -q /tmp/build.zip -d /tmp/build
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('/tmp/approved')
+          manifest=json.loads(next(Path('/tmp/build').rglob('site-manifest.json')).read_text())
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==manifest and len(actual)==829
+          assert set(p for p in actual if not p.startswith('mms/'))=={'.nojekyll','index.html'}
+          assert '122-r9-candidate' in (root/'mms/wasm/index.html').read_text()
+          assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').is_file()
+          print('APPROVED_EXACT_SITE',len(actual),flush=True)
+          PY
+      - name: Prepare atomic public tree on staging branch only
+        run: |
+          set -euo pipefail
+          git rm -r --ignore-unmatch mms
+          cp -a /tmp/approved/. .
+          git add -- .nojekyll index.html mms
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish approved MMS 122 r9 verified Trim portfolio"
+          python - <<'PY'
+          import hashlib,json,subprocess
+          from pathlib import Path
+          def git(*args):return subprocess.check_output(['git',*args])
+          root=Path('/tmp/approved')
+          manifest=json.loads(next(Path('/tmp/build').rglob('site-manifest.json')).read_text())
+          changed=git('diff','--name-only','HEAD^','HEAD').decode().splitlines()
+          assert all(p in {'.nojekyll','index.html'} or p.startswith('mms/') for p in changed)
+          paths=git('ls-tree','-r','--name-only','HEAD','--','mms','index.html','.nojekyll').decode().splitlines()
+          assert set(paths)==set(manifest)
+          for p,h in manifest.items():
+              assert hashlib.sha256(git('show','HEAD:'+p)).hexdigest()==h,p
+          out={'commit':git('rev-parse','HEAD').decode().strip(),'parent':git('rev-parse','HEAD^').decode().strip(),'files':len(paths),'changed':len(changed),'exact':True,'site_sha256':'9fdb18877580bb5b83bd556887613533593d519be404b9bcbdd8950cb5b88139'}
+          Path('/tmp/release-receipt.json').write_text(json.dumps(out,indent=2))
+          print('RELEASE_PREPARED',json.dumps(out),flush=True)
+          PY
+          git push origin HEAD:refs/heads/mms-public-release-122-r9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms-122-r9-public-release-receipt
+          path: /tmp/release-receipt.json

@@ -101,7 +101,8 @@ edit(f,'''                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>''')
-edit(f,'''                    <local:CachedReportTabControl''','''                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
+edit(f,'''                    <local:CachedReportTabControl
+''','''                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
                         <WrapPanel>
                             <Button x:Name="InspectorToggle" Content="객체 관계 및 수명 보기"
                                     Click="OnInspectorToggle" Margin="0,0,6,0" />
@@ -122,7 +123,8 @@ edit(f,'''                    <local:CachedReportTabControl''','''              
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <local:CachedReportTabControl''')
+                    <local:CachedReportTabControl
+''')
 edit(f,'''                        Grid.Row="1"
                         CloseTabCommand''','''                        Grid.Row="2"
                         CloseTabCommand''')

@@ -58,12 +58,14 @@ internal static class Ownership117Tests
         var next = new Child();
         collection.Add(first);
         collection.Add(next);
-        collection.CollectionChanged += (_, _) => throw noticeError;
+        System.Collections.Specialized.NotifyCollectionChangedEventHandler notice = (_, _) => throw noticeError;
+        collection.CollectionChanged += notice;
         var errors = Capture(() => collection.RemoveAt(0));
         Check(errors.Contains(releaseError) && errors.Contains(noticeError) == !baseline, "REMOVE_FAULTS");
         Check(first.Calls == 1 && next.Calls == 0 && collection.Count == (baseline ? 2 : 1), "REMOVE_MEMBERSHIP");
         // Cleanup test resources without invoking the deliberately faulting observer again on disposal.
-        Capture(collection.OnlyClear);
+        collection.CollectionChanged -= notice;
+        collection.OnlyClear();
         collection.Dispose();
         next.Dispose();
 
@@ -83,11 +85,12 @@ internal static class Ownership117Tests
         first = new Child(() => throw releaseError);
         next = new Child();
         collection.Add(first);
-        collection.CollectionChanged += (_, _) => throw noticeError;
+        collection.CollectionChanged += notice;
         errors = Capture(() => collection[0] = next);
         Check(errors.Contains(releaseError) && errors.Contains(noticeError) == !baseline, "REPLACE_FAULTS");
         Check(ReferenceEquals(collection[0], baseline ? first : next), "REPLACE_OWNERSHIP");
-        Capture(collection.OnlyClear);
+        collection.CollectionChanged -= notice;
+        collection.OnlyClear();
         collection.Dispose();
         next.Dispose();
 

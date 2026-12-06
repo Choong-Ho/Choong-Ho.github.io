@@ -83,7 +83,7 @@ internal static class Workspace119Tests
         pn.PropertyChanged += badProperty;
         cn.CollectionChanged += badCollection;
         errors = await Capture(() => ws.CloseAsync("one"));
-        Check(errors.Contains(release) && errors.Contains(property) && errors.Contains(collection) == !baseline, "REMOVE_FAULTS");
+        Check(errors.Contains(release) && errors.Contains(property) == !baseline && errors.Contains(collection) == !baseline, "REMOVE_FAULTS");
         Check(session.Closed == 1 && ws.Items.Count == 0 && ws.Selected == null &&
             released == (baseline ? 0 : 1), "REMOVE_OWNERSHIP");
         pn.PropertyChanged -= badProperty;

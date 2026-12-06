@@ -167,6 +167,47 @@ if not baseline:
         }
     }
 }''')
+ edit(f,'''            try
+            {
+                if (entry.IsRealized)
+                {
+                    await entry.Session.CloseAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                (errors ?? (errors = new List<Exception>())).Add(ex);
+            }''','''            Task closing = null;
+            try
+            {
+                if (entry.IsRealized)
+                {
+                    closing = entry.Session.CloseAsync();
+                    await closing;
+                }
+            }
+            catch (Exception error)
+            {
+                errors ??= new List<Exception>();
+                if (closing?.IsFaulted == true)
+                {
+                    errors.AddRange(closing.Exception.InnerExceptions);
+                }
+                else
+                {
+                    errors.Add(error);
+                }
+            }''')
+ edit(f,'''                    completion.TrySetException(errors);''','''                    // Await must preserve every independent failure, not only
+                    // the first item of a multi-exception Task.
+                    try
+                    {
+                        ResourceCleanup.RethrowFailures(errors);
+                    }
+                    catch (Exception error)
+                    {
+                        completion.TrySetException(error);
+                    }''')
  f='projects/Demo.Web.Controls/CachedTabControl.cs'
  region(f,'        private void Attach(TabWorkspace<ITabSession> workspace)','        private void OnItemsChanged(','''        private void Attach(TabWorkspace<ITabSession> workspace)
         {

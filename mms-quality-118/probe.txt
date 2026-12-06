@@ -1,0 +1,118 @@
+        private sealed class ProbeDialog118 : IDialogService
+        {
+            private readonly Exception _error;
+
+            public ProbeDialog118(Exception error)
+            {
+                _error = error;
+            }
+
+            public int Disposed { get; private set; }
+
+            public void Show<T>(T model, Action<T> confirm, double width = 400, double height = 360)
+                where T : IndependentDemo.Foundation.DialogBaseViewModel
+            {
+                throw new NotSupportedException();
+            }
+
+            public void Dispose()
+            {
+                Disposed++;
+                throw _error;
+            }
+        }
+
+        private sealed class ProbeExport118 : IReportExportService
+        {
+            private readonly Exception _error;
+            public readonly TaskCompletionSource<bool> Gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public ProbeExport118(Exception error)
+            {
+                _error = error;
+            }
+
+            public int Disposed { get; private set; }
+            public int Closed { get; private set; }
+
+            public Task ExportAsync(AnalysisState state) => Task.CompletedTask;
+
+            public void Dispose()
+            {
+                Disposed++;
+            }
+
+            public async Task CloseAsync()
+            {
+                Closed++;
+                await Gate.Task;
+                throw _error;
+            }
+        }
+
+        private static bool Has118(Exception error, Exception expected)
+        {
+            return ReferenceEquals(error, expected) || (error is AggregateException aggregate &&
+                System.Linq.Enumerable.Contains(aggregate.Flatten().InnerExceptions, expected));
+        }
+
+        public static async Task<string> Probe118()
+        {
+            var creation = new InvalidOperationException("creation118");
+            var dialogFault = new InvalidOperationException("dialog118");
+            var exportFault = new InvalidOperationException("export118");
+            var dialog = new ProbeDialog118(dialogFault);
+            var export = new ProbeExport118(exportFault);
+            IndependentDemo.Imaging.ThumbnailImageStore store = null;
+            Func<IndependentDemo.Imaging.ThumbnailImageStore, IOriginalImageService> factory = value =>
+            {
+                store = value;
+                throw creation;
+            };
+
+            async Task Create()
+            {
+                var report = await ReportSession.CreateAsync("probe", "partial", new AnalysisState(640), factory, () => dialog, () => export);
+                await report.CloseAsync();
+            }
+
+            var task = Create();
+            bool draining = !task.IsCompleted && export.Closed == 1;
+            export.Gate.TrySetResult(true);
+            bool a = false, b = false, c = false;
+            try { await task; }
+            catch (Exception error) { a = Has118(error, creation); b = Has118(error, dialogFault); c = Has118(error, exportFault); }
+            int size = store.Size;
+            store.Size = size == 100 ? 600 : 100;
+            bool storeClosed = store.Size == size;
+            string part = $"{a}|{b}|{c}|{dialog.Disposed}|{export.Disposed}|{export.Closed}|{draining}|{storeClosed}";
+            await store.CloseAsync();
+
+            ReportSession published = null;
+            var failed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var deferred = new DeferredReportSession("probe", "publication", 640, 95,
+                state => App.CreateReport("probe", "publication", state));
+            var publishFault = new InvalidOperationException("publication118");
+            deferred.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(DeferredReportSession.Report) && deferred.Report != null)
+                {
+                    published = deferred.Report;
+                    throw publishFault;
+                }
+
+                if (e.PropertyName == nameof(DeferredReportSession.LoadingStatus) && deferred.LoadingStatus.Contains("실패"))
+                {
+                    failed.TrySetResult(true);
+                }
+            };
+            deferred.SetActive(true);
+            if (await Task.WhenAny(failed.Task, Task.Delay(30000)) != failed.Task)
+            {
+                await deferred.CloseAsync();
+                throw new InvalidOperationException("publication failure not observed");
+            }
+            string publish = $"{published != null}|{deferred.Report == null}|{published?.IsDisposed == true}";
+            await deferred.CloseAsync();
+            return part + ";" + publish;
+        }

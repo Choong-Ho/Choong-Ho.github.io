@@ -1,0 +1,69 @@
+name: MMS 115 startup object census corrected UI navigation exact diagnostic site
+on:
+  push:
+    branches: [mms-quality-startup-heap-115-r2]
+    paths: ['.github/workflows/mms-quality-startup-heap-115-r2.yml','mms-quality-startup-heap-115-r2/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['111','114']
+    env:
+      VERSION: ${{ matrix.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact previously built diagnostic sites and verify every entry
+        run: |
+          python -m py_compile mms-quality-startup-heap-115-r2/profile.py
+          if [ "$VERSION" = 111 ]; then
+            site=15995780375
+            sha=280ddd02b38aeda67e29d5ba84b48a34c8929ef94df1d1a1ca8a8bf66c0c47e0
+            evidence=15994753135
+            esha=fe7417812a41a40557ac62bc0abac7efbafed0b59402e52f33c1ad1b5bc6a2a6
+          else
+            site=15995442645
+            sha=8ae31049dfb6e21183395cd48b0e5e53255f0b8a70f25e5c2742c65f329f1fb7
+            evidence=15994679546
+            esha=9c811fd6a47c0cf993026ee323a497b8c6f2fa6fc1a64d023831b412b7621421
+          fi
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$site/zip >/tmp/site.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$evidence/zip >/tmp/build.zip
+          echo "$sha  /tmp/site.zip" | sha256sum -c
+          echo "$esha  /tmp/build.zip" | sha256sum -c
+          mkdir /tmp/site109 /tmp/profiler-build
+          unzip -q /tmp/site.zip -d /tmp/site109
+          unzip -q /tmp/build.zip -d /tmp/profiler-build
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('/tmp/site109')
+          expected=json.loads(next(Path('/tmp/profiler-build').rglob('site-manifest.json')).read_text())
+          assert expected=={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          print('HEAP115_EXACT_SITE',len(expected),flush=True)
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y mono-utils
+      - name: Profile actual initial and warmed report phases
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site109 >/tmp/profiler-server.log 2>&1 &
+          python mms-quality-startup-heap-115-r2/profile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms115-startup-profiler-r2-${{ matrix.version }}
+          path: |
+            /tmp/mms115-startup
+            /tmp/profiler-server.log
+            mms-quality-startup-heap-115-r2/profile.py
+          if-no-files-found: warn

@@ -75,6 +75,9 @@ jobs:
           old="original.locator('[aria-label=\"원본 이미지 창 닫기\"]').click()"
           assert s.count(old)==1
           s=s.replace(old,"original.locator("+repr("xpath=ancestor::div[@class='opensilver-popup'][1]") + ").locator("+repr('[aria-label="원본 이미지 창 닫기"]')+").click()")
+          old="assert frame.locator('body').evaluate(\"()=>!document.__mmsActiveOriginalWindow\")"
+          assert s.count(old)==1
+          s=s.replace(old,"cleanup_samples=[]\n        for sample in range(41):\n            current=frame.locator('body').evaluate(\"()=>({owner:!!document.__mmsActiveOriginalWindow,connected:!!document.__mmsActiveOriginalWindow?.isConnected,router:!!document.__mmsWindowRouter,markers:document.querySelectorAll('[data-mms-original-window]').length})\")\n            cleanup_samples.append(current)\n            if not current['owner'] and not current['router'] and not current['markers']:break\n            page.wait_for_timeout(25)\n        (D/'input-cleanup-timing.json').write_text(json.dumps(cleanup_samples,indent=2))\n        assert not current['owner'] and not current['router'] and not current['markers'],cleanup_samples")
           compile(s,str(p),'exec')
           p.write_text(s)
           print('Exact site',len(actual),'scoped row clicks',n,flush=True)

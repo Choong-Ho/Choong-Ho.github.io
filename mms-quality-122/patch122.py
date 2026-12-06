@@ -657,11 +657,17 @@ cards_by_name={}
 for button,role,deps in rows:
     name=re.sub(r'<[^>]+>','',button)
     project=next(p for p in cards if p['name']==name)
-    dep_buttons=''.join('<button type="button" data-inspect="web90-assembly-'+htmlutil.escape(dep.replace('.','-'))+'">'+htmlutil.escape(dep)+'</button>' for dep in project['deps'])
+    dep_buttons=''
+    for dep in project['deps']:
+        edge='web122-ref-'+name+'-'+dep
+        target=architecture['web90-assembly-'+dep.replace('.','-')]
+        architecture[edge]={'title':name+' → '+dep,'type':'실제 프로젝트 참조','desc':'빌드 입력 ProjectReference에 선언된 직접 참조입니다. 의존 대상 프로젝트 파일과 참조하는 프로젝트 파일을 비교할 수 있습니다.','source':'web','graph':'assemblies','refs':architecture['web90-assembly-'+name.replace('.','-')]['refs']+target['refs']}
+        dep_buttons+='<button type="button" data-inspect="'+htmlutil.escape(edge)+'">'+htmlutil.escape(dep)+'</button>'
     cards_by_name[name]='<article class="assembly-card">'+button+'<p>'+role+'</p><div class="assembly-deps">직접 참조 → '+(dep_buttons or '없음')+'</div></article>'
 layers=[('브라우저 호스트',['MmsWebLab.Browser']),('업무 조립',['MmsWebLab']),('기능 라이브러리',['Demo.Web.Visualization','Demo.Web.Imaging','Demo.Web.Search']),('공통 기반',['Demo.Web.Controls','Demo.Web.Foundation','Demo.Web.Core'])]
 rendered=''.join('<h4 class="assembly-tier">'+label+'</h4><div class="assembly-layer">'+''.join(cards_by_name[n] for n in names)+'</div>' for label,names in layers)
 html=html[:start]+rendered+html[end:]
+files['mms/assets/architecture.json']=json.dumps(architecture,ensure_ascii=False,separators=(',',':')).encode()
 html=html.replace('<div id="web-assembly-cards"></div>','')
 html=html.replace('<details id="web-source-list"><summary>실제 웹 시연 소스 탐색</summary><div id="web-code-files"></div></details>','<details id="web-source-list"><summary>실제 웹 시연 소스 및 코드 리뷰</summary><p class="small">프로젝트·폴더·파일별 실제 빌드 입력입니다. 리뷰 표시가 있는 파일은 설계 이유와 구현 위치를 확인할 수 있습니다.</p><div class="source-filter"><label for="source-filter">파일 찾기</label><input id="source-filter" type="search" placeholder="프로젝트 / 클래스 / 파일명"><label><input type="checkbox" id="source-review-only"> 리뷰 파일만</label><output id="source-count" aria-live="polite"></output></div><div id="web-code-files"></div></details>')
 # Preserve historical WPF explorer and make the runtime explanation available without duplicated banner on the lab page.

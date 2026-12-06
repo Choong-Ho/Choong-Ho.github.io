@@ -1,0 +1,96 @@
+        private sealed class ViewSession119 : ITabSession
+        {
+            public string Title => "view119";
+            public bool IsPinned => false;
+            public int Closed { get; private set; }
+
+            public Task CloseAsync()
+            {
+                Closed++;
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FaultTab119 : CachedTabControl
+        {
+            public bool FailAttach;
+            public bool FailDetach;
+            public int Created;
+            public FrameworkElement Last;
+            public readonly Exception AttachError = new InvalidOperationException("attach119");
+            public readonly Exception DetachError = new InvalidOperationException("detach119");
+
+            protected override FrameworkElement CreateView(ITabSession session)
+            {
+                Created++;
+                var view = new Border();
+                Last = view;
+                view.DataContextChanged += (_, args) =>
+                {
+                    if (view.DataContext != null && FailAttach)
+                    {
+                        throw AttachError;
+                    }
+
+                    if (view.DataContext == null && FailDetach)
+                    {
+                        throw DetachError;
+                    }
+                };
+                return view;
+            }
+        }
+
+        private static bool Contains119(Exception error, Exception expected) =>
+            ReferenceEquals(error, expected) || (error is AggregateException aggregate &&
+                System.Linq.Enumerable.Contains(aggregate.Flatten().InnerExceptions, expected));
+
+        public static async Task<string> Probe119()
+        {
+            var ws = new TabWorkspace<ITabSession>(() => { });
+            var host = new FaultTab119 { Workspace = ws, FailAttach = true };
+            var session = new ViewSession119();
+            bool attach = false;
+            try
+            {
+                ws.Open("one", () => session);
+            }
+            catch (Exception error)
+            {
+                attach = Contains119(error, host.AttachError);
+            }
+
+            bool failedContextCleared = host.Last.DataContext == null;
+            bool committed = ws.Items.Count == 1 && ReferenceEquals(ws.Selected?.Session, session);
+            host.FailAttach = false;
+            ws.Select("one");
+            bool retried = host.Created == 2;
+            bool displayed = ((TabItem)host.Items[0]).Content != null;
+            string result = $"{attach}|{failedContextCleared}|{committed}|{retried}|{displayed}";
+            // The baseline needs an explicit second selection to construct the
+            // missing view. Use a separate host for the detach test.
+            await ws.CloseAllAsync();
+            host.Workspace = null;
+
+            ws = new TabWorkspace<ITabSession>(() => { });
+            host = new FaultTab119 { Workspace = ws };
+            session = new ViewSession119();
+            ws.Open("two", () => session);
+            var tab = (TabItem)host.Items[0];
+            host.FailDetach = true;
+            bool detach = false;
+            try
+            {
+                await ws.CloseAsync("two");
+            }
+            catch (Exception error)
+            {
+                detach = Contains119(error, host.DetachError);
+            }
+
+            result += $";{detach}|{tab.Content == null}|{host.Items.Count}|{session.Closed}|{ws.Items.Count}";
+            host.FailDetach = false;
+            host.Workspace = null;
+            await ws.ShutdownAsync();
+            return result;
+        }

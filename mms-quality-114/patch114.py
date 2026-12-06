@@ -25,7 +25,7 @@ assert s.count('OpenSilver.Interop.ExecuteJavaScriptVoid(')==5
 edit('projects/MmsWebLab/App.xaml.cs','new CommonDialogService(), new BrowserReportExportService());','new CommonDialogService(), new BrowserReportExportService(script => OpenSilver.Interop.ExecuteJavaScriptVoid(script)));')
 if not baseline:
  edit(f,'                _execute($"window.{key}=[];");','                _execute($"window.{key}=[];");\n                token.ThrowIfCancellationRequested();')
- edit(f,'                    string part = JsonSerializer.Serialize(chunk.ToString());','                    token.ThrowIfCancellationRequested();\n                    string part = JsonSerializer.Serialize(chunk.ToString());')
+ edit(f,'                    string part = JsonSerializer.Serialize(chunk.ToString());','                    token.ThrowIfCancellationRequested();\n                    string part = JsonSerializer.Serialize(chunk.ToString());',2)
  edit(f,'''                _execute($"(() => {{const u=URL.createObjectURL(new Blob(window.{key},{{type:'text/csv;charset=utf-8'}}));" +
                     "const a=document.createElement('a');a.href=u;a.download='MMS_Measurements.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);})()");''','''                token.ThrowIfCancellationRequested();
                 // 다운로드 시작에 실패해도 이미 생성한 Blob URL의 소유권을 반환한다.
@@ -36,6 +36,13 @@ if not baseline:
                     "try{URL.revokeObjectURL(u);}catch(cleanup){throw new AggregateError([error,cleanup],'CSV download and URL cleanup failed');}" +
                     "throw error;}})()");''')
  edit(f,'catch (OperationCanceledException) when (token.IsCancellationRequested)','catch (OperationCanceledException error) when (token.IsCancellationRequested && error.CancellationToken == token)')
+ edit(f,'''                ExceptionDispatchInfo.Capture(failure).Throw();''','''                // async Task은 단독 OCE를 Canceled로 바꾼다. 소유 토큰이 아닌
+                // 예외는 실제 작업 실패이므로 fault 상태와 원래 예외를 보존한다.
+                if (failure is OperationCanceledException)
+                {
+                    throw new AggregateException(failure);
+                }
+                ExceptionDispatchInfo.Capture(failure).Throw();''')
  # ReportSession은 표시 상태만 연결하고 실제 맵 설정 적용/범위 상태는 맵 조정 객체가 소유한다.
  f='projects/MmsWebLab/ReportMapCoordinator.cs'
  edit(f,'        private bool _selectionDirty;','        private bool _selectionDirty;\n        private bool _wide;')

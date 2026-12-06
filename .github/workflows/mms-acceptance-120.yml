@@ -1,0 +1,51 @@
+name: MMS 120 exact r2 acceptance
+on:
+  push:
+    branches: [mms-quality-acceptance-120]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47678913557
+          name: mms-120-site-trim-${{ matrix.trim }}
+          github-token: ${{ github.token }}
+          path: /tmp/site110
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47678913557
+          name: mms-120-build-evidence-trim-${{ matrix.trim }}
+          github-token: ${{ github.token }}
+          path: /tmp/evidence
+      - run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('/tmp/site110')
+          expected=json.loads(Path('/tmp/evidence/mms110/site-manifest.json').read_text())
+          actual={str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==expected, (len(actual),len(expected))
+          print('EXACT_SITE_PASS',len(actual))
+          PY
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 &
+          python mms-quality-120/acceptance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-r2-trim-${{ matrix.trim }}
+          path: /tmp/mms120-acceptance

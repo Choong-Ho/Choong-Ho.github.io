@@ -30,6 +30,7 @@ try:
   assert minimum.input_value()=='25'
   r['checks'].append('native value and keyboard editing')
   page.screenshot(path=str(D/'preview1440.png'),full_page=True)
+  f.get_by_text('분석 Report',exact=True).filter(visible=True).first.click()
   for _ in range(12):
    f.get_by_text('Report 추가',exact=True).click()
   f.get_by_text('Report 추가',exact=True).click()
@@ -38,9 +39,10 @@ try:
   r['checks'].append('13th tab admission is normal status, not exception')
   f.get_by_text('전체 닫기',exact=True).click()
   f.get_by_text(re.compile(r'열린 Report 0 / 생성된 세션 0')).wait_for()
-  f.get_by_text('Report 열기 / 재사용',exact=True).first.click()
+  f.get_by_text('CDU 검색 및 미리보기',exact=True).filter(visible=True).first.click()
+  f.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.click()
   f.get_by_text('분석 갱신 완료',exact=True).wait_for(timeout=90000)
-  f.get_by_text('공통 Dialog로 표시 옵션 변경',exact=True).click()
+  f.get_by_text('공통 Dialog로 표시 옵션 변경',exact=True).filter(visible=True).first.click()
   for name in ['Dialog 색상 범위 최소','Dialog 색상 범위 최대']:
    loc=f.get_by_role('textbox',name=name,exact=True)
    loc.wait_for(timeout=30000)

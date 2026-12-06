@@ -1,0 +1,88 @@
+name: MMS 121 r3 exact runtime regression recheck
+on:
+  push:
+    branches: [mms-quality-candidate-121]
+    paths: ['.github/workflows/mms-quality-121-r3-recheck.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trim: 'false'
+            site: 16002736630
+            site_sha: e2b638ae2b5071af61cf74864055ff8a98691a7ac08377cef387a244d7ef3337
+            input: 16002446804
+            input_sha: 71419c4553ef08e1faee1dd0fd204f160441fa74a31efc1783982a04749d8614
+            build: 16002258470
+            build_sha: 0db7a57b7bae95939aa35e2ab527dbf9e3c2504e8ff269d123697f9fda3b337b
+          - trim: 'true'
+            site: 16002258532
+            site_sha: adcf34e97f8a2cdb5fe8412d288c81e65b38b380911ba36524b27990187ef5d0
+            input: 16001269661
+            input_sha: 0eb447dfd0eaab267a41364fe2a276baf94d1a85eb36c6e4107e6e91df1ddd62
+            build: 16002308315
+            build_sha: cce51e196deb4857f41e80208642e610685103cccec2faa04d2df925f5b184e8
+    env:
+      TRIM: ${{ matrix.trim }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore and verify exact previously built r3 sites
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.site }}/zip >/tmp/site.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.input }}/zip >/tmp/input.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.build }}/zip >/tmp/build.zip
+          echo '${{ matrix.site_sha }}  /tmp/site.zip' | sha256sum -c
+          echo '${{ matrix.input_sha }}  /tmp/input.zip' | sha256sum -c
+          echo '${{ matrix.build_sha }}  /tmp/build.zip' | sha256sum -c
+          mkdir -p /tmp/site110 /tmp/input110 /tmp/build-evidence110 /tmp/integration110
+          unzip -q /tmp/site.zip -d /tmp/site110
+          unzip -q /tmp/input.zip -d /tmp/input110
+          unzip -q /tmp/build.zip -d /tmp/build-evidence110
+          unzip -q /tmp/input110/tmp/integration110.zip -d /tmp/integration110
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('/tmp/site110')
+          manifest=next(Path('/tmp/build-evidence110').rglob('site-manifest.json'))
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==json.loads(manifest.read_text())
+          assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==Path('/tmp/input110/tmp/mms110.zip').read_bytes()
+          print('EXACT121_R3_SITE',len(actual),flush=True)
+          p=Path('/tmp/integration110/browser.py')
+          s=p.read_text()
+          old="r.selectNodeContents(e);const lines=[...r.getClientRects()].filter(q=>q.width>0);"
+          new="""const lines=[];const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n;let measured=0;while(n=walker.nextNode()){for(let i=0;i<n.length;i++){if(/\\s/.test(n.data[i]))continue;r.setStart(n,i);r.setEnd(n,i+1);const rects=[...r.getClientRects()].filter(q=>q.width>0&&q.height>0);if(rects.length){measured++;lines.push(...rects);}}}const expected=e.textContent.replace(/\\s/g,'').length;if(measured!==expected)throw Error('Missing visible text ranges '+measured+'/'+expected);"""
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          anchor="        mark('actual resource status all glyphs fit at 520/1050/1440 widths; narrow text wraps')"
+          assert s.count(anchor)==1
+          s=s.replace(anchor,anchor+"\n        page.set_viewport_size({'width':1440,'height':1100})\n        page.wait_for_timeout(500)")
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          PY
+          python -m pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+      - name: Full regression with corrected visible-character geometry
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 >/tmp/mms110-server.log 2>&1 &
+          python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-121-r3-regression-recheck-trim-${{ matrix.trim }}
+          path: |
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+            /tmp/mms110-server.log
+          if-no-files-found: warn

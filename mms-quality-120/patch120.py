@@ -214,7 +214,7 @@ edit(f,'''                    node.setAttribute('role', role);
                     node.setAttribute('aria-label', name);''')
 f='projects/Demo.Web.Search/StandardDataFinderView.xaml'
 edit(f,'    xmlns:local="clr-namespace:MmsWebLab"','    xmlns:local="clr-namespace:MmsWebLab"\n    xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"')
-edit(f,'<TextBox Grid.Row="1" Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"','<TextBox Grid.Row="1" a11y:BrowserAccessibility.Name="{Binding Field, Mode=OneTime, StringFormat={}{0} 검색}" Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"')
+edit(f,'<TextBox Grid.Row="1" Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"','<TextBox Grid.Row="1" a11y:BrowserAccessibility.Name="{Binding Field, Mode=OneTime, StringFormat=검색 {0}}" Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"')
 f='projects/MmsWebLab/PreviewWorkspaceView.xaml'
 edit(f,'<TextBox Width="56" Text="{Binding MinimumText,','<TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최소" Text="{Binding MinimumText,')
 edit(f,'<TextBox Width="56" Text="{Binding MaximumText,','<TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최대" Text="{Binding MaximumText,')

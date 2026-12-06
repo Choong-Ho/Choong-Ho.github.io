@@ -1,4 +1,4 @@
-name: MMS 120 completion: bounded map geometry, expected admission, accessible inputs and presentation
+name: 'MMS 120 completion: bounded map geometry, expected admission, accessible inputs and presentation'
 on:
   push:
     branches: [mms-quality-candidate-120]

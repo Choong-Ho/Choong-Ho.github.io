@@ -1,0 +1,128 @@
+name: MMS 115 exact 111 and 114 startup object census
+on:
+  push:
+    branches: [mms-quality-startup-heap-115]
+    paths: ['.github/workflows/mms-quality-startup-heap-115.yml','mms-quality-startup-heap-115/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['111','114']
+    env:
+      VERSION: ${{ matrix.version }}
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact version and diagnostic-only native profiler
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$VERSION" = 111 ]; then
+            artifact=15990589819
+            outer=b1d97d10365549aa3a7d6c26e41999f9b557a4942ee3aa43f0ee1923b3b6376b
+            source=f12652b9661bb2022fdd40b76a0d32fa77f9706fb01c4b039a5b24ef4730dab6
+            integration=37ca07f8641a2f93fd76588c753db61e2d47b45e4b276c1b7b32d68429e0828f
+          else
+            artifact=15993904554
+            outer=eb84f570839e49774bfb252c99390c0781ae3c9af50a3527026456b7294a740e
+            source=501c0075b602e9bb717f824608496f3106b8e35ffafd75292d637880d6504ff7
+            integration=6376cfda72ab0c12c7525456a0c7d484750d74bf30a880ccbeb57fa07c2572a0
+          fi
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip >/tmp/base109.zip
+          echo "$outer  /tmp/base109.zip" | sha256sum -c
+          unzip -p /tmp/base109.zip tmp/mms110.zip >/tmp/base-build.zip
+          unzip -p /tmp/base109.zip tmp/integration110.zip >/tmp/base-integration.zip
+          echo "$source  /tmp/base-build.zip" | sha256sum -c
+          echo "$integration  /tmp/base-integration.zip" | sha256sum -c
+          mkdir /tmp/mms109 /tmp/integration109
+          unzip -q /tmp/base-build.zip -d /tmp/mms109
+          unzip -q /tmp/base-integration.zip -d /tmp/integration109
+          python mms-quality-startup-heap-115/patch.py /tmp/mms109 /tmp/integration109
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms115-startup-profiler-source-${{ matrix.version }}
+          path: |
+            /tmp/mms109-profiler.zip
+            mms-quality-startup-heap-115
+      - name: Build diagnostic-only runtime
+        working-directory: /tmp/mms109
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install Pillow brotli
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms110-profiler-build.log
+      - name: Stage profiler runtime
+        run: python /tmp/integration109/stage.py "$GITHUB_WORKSPACE" /tmp/mms109 /tmp/site109 /tmp/mms109-profiler.zip /tmp/integration109/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms115-startup-profiler-site-${{ matrix.version }}
+          path: /tmp/site109
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms115-startup-profiler-build-${{ matrix.version }}
+          path: |
+            /tmp/mms110-profiler-build.log
+            /tmp/mms109/site-manifest.json
+          if-no-files-found: warn
+  profile:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['111','114']
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms115-startup-profiler-site-${{ matrix.version }}
+          path: /tmp/site109
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms115-startup-profiler-build-${{ matrix.version }}
+          path: /tmp/profiler-build
+      - name: Verify diagnostic runtime and install browser
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('/tmp/site109')
+          expected=json.loads(next(Path('/tmp/profiler-build').rglob('site-manifest.json')).read_text())
+          assert expected=={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y mono-utils
+      - name: Managed heap snapshots before and after actual phase
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site109 >/tmp/profiler-server.log 2>&1 &
+          python mms-quality-startup-heap-115/profile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms115-startup-profiler-${{ matrix.version }}
+          path: |
+            /tmp/mms115-startup
+            /tmp/profiler-server.log
+          if-no-files-found: warn

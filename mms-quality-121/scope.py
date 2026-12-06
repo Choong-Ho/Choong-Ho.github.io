@@ -100,7 +100,7 @@ try:
   click('객체 관계 및 수명 보기')
   snap('reopen-inspector',[0,2,2,0,2,2,2,0,0,2,2,0,0])
   # Independent existing weak-reference observation: no retained live report/session.
-  observe('CollectManaged')
+  page.wait_for_timeout(500)
   raw=observe('LifetimeSnapshot')
   result['lifetime']=raw
   for kind,created,alive in (s.split(':') for s in raw.split(';') if s):

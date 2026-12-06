@@ -767,14 +767,14 @@ s=s.replace(old,'''public static async Task Main(string[] args)
                 var row = new Measurement(id);
                 foreach (int size in new[] {100, 600})
                 {
-                    var pixels = new int[size * size];
+                    var texturePixels = new int[size * size];
                     for (int y = 0; y < size; y++)
                     for (int x = 0; x < size; x++)
                     {
                         int gray = SyntheticPixel.Sample(row, x, y, size);
-                        pixels[y * size + x] = RasterColor.FromRgb((uint)(gray * 0x010101));
+                        texturePixels[y * size + x] = RasterColor.FromRgb((uint)(gray * 0x010101));
                     }
-                    using var stream = PngRasterEncoder.Encode(pixels, size, size);
+                    using var stream = PngRasterEncoder.Encode(texturePixels, size, size);
                     File.WriteAllBytes(Path.Combine(args[1], $"{id:D2}-{size}.png"), stream.ToArray());
                 }
             }

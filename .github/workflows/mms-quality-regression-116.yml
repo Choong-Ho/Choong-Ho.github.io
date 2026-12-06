@@ -1,0 +1,83 @@
+name: MMS 116 exact runtime regression with corrected source inventory
+on:
+  push:
+    branches: [mms-quality-regression-116]
+    paths: ['.github/workflows/mms-quality-regression-116.yml','mms-quality-regression-116/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['false','true']
+        suite: [regression,gesture]
+    env:
+      TRIM: ${{ matrix.trim }}
+      SUITE: ${{ matrix.suite }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 116 sites and exact source with no product modification
+        run: |
+          if [ "$TRIM" = false ]; then
+            site=15996561323
+            site_sha=8eebfbc99d51bf0c1c6fcc75b097662ddd0c113608b141f4d1ec88d031911492
+            input=15996370891
+            input_sha=faa1d44a413ae6717b2a596d70ffb695c3e107c2841b1a518d39c91597b7b00c
+            evidence=15996376877
+            evidence_sha=432ee740eb71fbbf3b1cedfdc6289d3a6866ef43f509621b72069ade028e76f2
+          else
+            site=15996297163
+            site_sha=b5b087f4bf1c1b7d2127f16868d6e7350081f62713929a110e5207bbf0d2e782
+            input=15996630363
+            input_sha=a81034f83b3283dfaab382ab9be30a19bb2848eaff042665b67c347577020d8f
+            evidence=15995992725
+            evidence_sha=82a0fccc6ea921a3f9deecfa3adad14465152fb1b7a102757c4c8b61aa2ebe99
+          fi
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$site/zip >/tmp/site116.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$input/zip >/tmp/input116.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$evidence/zip >/tmp/evidence116.zip
+          echo "$site_sha  /tmp/site116.zip" | sha256sum -c
+          echo "$input_sha  /tmp/input116.zip" | sha256sum -c
+          echo "$evidence_sha  /tmp/evidence116.zip" | sha256sum -c
+          mkdir -p /tmp/site110 /tmp/integration110 /tmp/build-evidence110
+          unzip -q /tmp/site116.zip -d /tmp/site110
+          unzip -q /tmp/evidence116.zip -d /tmp/build-evidence110
+          unzip -p /tmp/input116.zip tmp/mms110.zip >/tmp/mms110.zip
+          unzip -p /tmp/input116.zip tmp/integration110.zip >/tmp/integration110.zip
+          unzip -q /tmp/integration110.zip -d /tmp/integration110
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('/tmp/site110')
+          expected=json.loads(next(Path('/tmp/build-evidence110').rglob('site-manifest.json')).read_text())
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert expected==actual
+          print('EXACT116_SITE',len(actual),flush=True)
+          PY
+          python mms-quality-regression-116/check.py
+          python -m py_compile /tmp/integration110/*.py
+          python -m pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+      - name: Reexecute actual complete browser regression and gesture
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 >/tmp/mms116-server.log 2>&1 &
+          if [ "$SUITE" = regression ]; then python /tmp/integration110/browser.py; else python /tmp/integration110/gesture.py; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms116-verified-${{ matrix.suite }}-trim-${{ matrix.trim }}
+          path: |
+            /tmp/integration110/evidence
+            /tmp/integration110/gesture-evidence
+            /tmp/integration110/browser.py
+            /tmp/integration110/gesture.py
+            /tmp/mms116-server.log
+          if-no-files-found: warn

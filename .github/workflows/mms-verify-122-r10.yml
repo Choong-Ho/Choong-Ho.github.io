@@ -24,6 +24,7 @@ jobs:
           mkdir -p /tmp/integration110/evidence /tmp/editorial-evidence
           unzip -p /tmp/r9-regression.zip integration110/browser.py > /tmp/original_browser.py
           echo '66dd8e634f22e7d04b922bcf981a8491cbf47ec0c7e0808c1741f8942e0a8cca  /tmp/original_browser.py' | sha256sum -c -
+          git fetch --no-tags --depth=1 origin ce5e53f14f324fbe1fbb1249fb46f5b0e978d7b5
           ln -s "$GITHUB_WORKSPACE" /tmp/site110
           cp mms/downloads/MMS_CSharp_XAML_WebLab.zip /tmp/mms110.zip
           python - <<'PY'

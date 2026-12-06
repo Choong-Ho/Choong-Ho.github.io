@@ -1,0 +1,23 @@
+        public static async Task<string> ProbeNotification113()
+        {
+            var store = new IndependentDemo.Imaging.ThumbnailImageStore(() => { });
+            var one = new InvalidOperationException("mode-one");
+            var two = new InvalidOperationException("mode-two");
+            int mode = 0, transport = 0;
+            store.ModeChanged += () => throw one;
+            store.ModeChanged += () => { mode++; throw two; };
+            store.ModeChanged += () => mode++;
+            store.TransportChanged += () => transport++;
+            bool a = false, b = false;
+            try { store.HttpMode = true; }
+            catch (Exception error)
+            {
+                var leaves = error is AggregateException aggregate ?
+                    (IEnumerable<Exception>)aggregate.Flatten().InnerExceptions : new[] { error };
+                foreach (var leaf in leaves) { a |= ReferenceEquals(leaf,one); b |= ReferenceEquals(leaf,two); }
+            }
+            bool http = store.HttpMode;
+            await store.CloseAsync();
+            store.HttpMode = false;
+            return $"{a}|{b}|{mode}|{transport}|{http}|{store.HttpMode}|{store.Active}|{store.Count}";
+        }

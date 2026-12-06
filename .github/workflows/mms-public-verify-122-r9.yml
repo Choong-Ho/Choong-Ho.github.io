@@ -1,0 +1,83 @@
+name: Verify deployed MMS 122 r9 on public GitHub Pages
+on:
+  push:
+    branches: [mms-quality-candidate-122]
+    paths: ['.github/workflows/mms-public-verify-122-r9.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact verified runtime manifest and regression
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16007334470/zip >/tmp/site.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16006289785/zip >/tmp/input.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16007434750/zip >/tmp/regression.zip
+          echo '9fdb18877580bb5b83bd556887613533593d519be404b9bcbdd8950cb5b88139  /tmp/site.zip' | sha256sum -c
+          echo 'e5f56b95680f29ed3de03de3b3e4fae1f85f4693ffd48eda6266dc043e810ae9  /tmp/input.zip' | sha256sum -c
+          echo '4f38420cfc0caa99a859159dca6d4ab6d3e6c2c0d54b14535028208a46aae410  /tmp/regression.zip' | sha256sum -c
+          mkdir -p /tmp/site110 /tmp/input110 /tmp/recheck /tmp/integration110 /tmp/public-evidence
+          unzip -q /tmp/site.zip -d /tmp/site110
+          unzip -q /tmp/input.zip -d /tmp/input110
+          unzip -q /tmp/regression.zip -d /tmp/recheck
+          cp /tmp/input110/tmp/mms110.zip /tmp/mms110.zip
+          python - <<'PY'
+          from pathlib import Path
+          src=next(Path('/tmp/recheck').rglob('browser.py'))
+          s=src.read_text()
+          assert 'actual resource status all glyphs fit' in s
+          assert s.count('http://127.0.0.1:8766')==5
+          s=s.replace('http://127.0.0.1:8766','https://choong-ho.github.io')
+          compile(s,'public_browser.py','exec')
+          Path('/tmp/integration110/browser.py').write_text(s)
+          PY
+          python -m pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+      - name: Verify public server delivers approved bytes
+        run: |
+          python - <<'PY'
+          import hashlib,json,time,urllib.request
+          from pathlib import Path
+          root=Path('/tmp/site110')
+          base='https://choong-ho.github.io/'
+          paths=['index.html','mms/index.html','mms/assets/portfolio.js','mms/assets/portfolio.css','mms/assets/web-sources.json','mms/wasm/index.html','mms/downloads/MMS_CSharp_XAML_WebLab.zip','mms/assets/architecture.json','mms/assets/code-reviews.json','mms/assets/assembly-projects.json','mms/images/00-100.jpg','mms/images/00-600.jpg','mms/images/02-100.jpg','mms/images/02-600.jpg']
+          out=[]
+          for attempt in range(36):
+              out=[]
+              for path in paths:
+                  try:
+                      t=time.monotonic()
+                      req=urllib.request.Request(base+path+'?release=122-r9',headers={'Cache-Control':'no-cache','Accept-Encoding':'identity','User-Agent':'MMS-release-verification'})
+                      with urllib.request.urlopen(req,timeout=30) as res:
+                          data=res.read()
+                          sha=hashlib.sha256(data).hexdigest()
+                          expected=hashlib.sha256((root/path).read_bytes()).hexdigest()
+                          out.append({'path':path,'status':res.status,'sha':sha,'expected':expected,'match':sha==expected,'elapsed_seconds':round(time.monotonic()-t,3),'content_type':res.headers.get('Content-Type')})
+                  except Exception as e:
+                      out.append({'path':path,'match':False,'error':repr(e)})
+              Path('/tmp/public-evidence/http.json').write_text(json.dumps(out,indent=2))
+              print('PUBLIC_HTTP',attempt,[(x['path'],x['match']) for x in out],flush=True)
+              if all(x['match'] for x in out):break
+              time.sleep(5)
+          assert all(x['match'] for x in out),out
+          PY
+      - name: Full public browser regression
+        run: python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-122-r9-public-verification
+          path: |
+            /tmp/public-evidence
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+          if-no-files-found: warn

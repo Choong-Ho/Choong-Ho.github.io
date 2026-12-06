@@ -75,8 +75,12 @@ with sync_playwright() as p:
    assert len(initial)==frame.locator('img[data-mms-a11y="image"][alt^="M-"]').filter(visible=True).count(), 'Some realized images lack named group/button'
    # The first Job has 20 or more images. Use the existing native navigation
    # controls and allow virtualized cells to be rebound before reading names.
+   # The native overlay is conditional on actual pointer/focus entry. Do not rely on the cursor left by the preceding page scroll.
+   image.scroll_into_view_if_needed()
+   image.hover()
    nav=frame.get_by_role('button',name='다음 썸네일',exact=True).filter(visible=True).first
    nav.wait_for()
+   mark(case,'Pointer enters actual thumbnail viewport and exposes named navigation')
    for i in range(5):nav.click();page.wait_for_timeout(160)
    after=bound();case['afterBindings']=after;save()
    assert after and all(x['name']==x['alt'] and x['button']=='원본 '+x['name'] for x in after),after

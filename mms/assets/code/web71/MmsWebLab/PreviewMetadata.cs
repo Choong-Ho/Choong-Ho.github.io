@@ -2,18 +2,30 @@ namespace IndependentDemo.Desktop
 {
     public sealed class PreviewMetadata
     {
-#region Properties
-        public string Key { get; }
+        #region Properties
+        public string Key
+        {
+            get;
+        }
 
-        public int Seed { get; }
+        public int Seed
+        {
+            get;
+        }
 
-        public int Count { get; }
+        public int Count
+        {
+            get;
+        }
 
-        public string[] Values { get; }
+        public string[] Values
+        {
+            get;
+        }
 
         public string Header => $"{Values[0]} / {Values[4]} / {Key}";
-#endregion
-#region Constructors
+        #endregion
+        #region Constructors
         public PreviewMetadata(int index)
         {
             Key = $"CDU-{index + 1}";
@@ -29,6 +41,6 @@ namespace IndependentDemo.Desktop
                 $"CD-{1 + index / 240 % 3}",
                 $"PP-{1 + index / 20 % 6}"};
         }
-#endregion
+        #endregion
     }
 }

@@ -7,16 +7,32 @@
     <RootNamespace>MmsWebLab</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="MeasurementCatalog.cs" />
+    <Compile Include="MeasurementIdSet.cs" />
+    <Compile Include="MapCamera.cs" />
+    <Compile Include="SelectionDelta.cs" />
+    <Compile Include="ThumbnailProjectionState.cs" />
+    <Compile Include="AnalysisInput.cs" />
+    <Compile Include="ResourceCleanup.cs" />
+    <Compile Include="ReportRefreshOwner.cs" />
     <Compile Include="MapPosition.cs" />
     <Compile Include="CduField.cs" />
     <Compile Include="AnalysisState.cs" />
+    <Compile Include="AnalysisScopeSnapshot.cs" />
     <Compile Include="MapCoordinates.cs" />
     <Compile Include="TabLifetime.cs" />
     <Compile Include="TabEntry.cs" />
     <Compile Include="TabWorkspace.cs" />
     <Compile Include="ITabSession.cs" />
     <Compile Include="Measurement.cs" />
+    <Compile Include="MeasurementOrder.cs" />
+    <Compile Include="RasterColor.cs" />
+    <Compile Include="PngRasterEncoder.cs" />
+    <Compile Include="MeasurementStatistics.cs" />
     <Compile Include="ViewCache.cs" />
+    <Compile Include="VisualLifetimeProbe.cs" />
+    <Compile Include="SparseWeakIndex.cs" />
+    <Compile Include="PagedIdIndex.cs" />
     <Compile Include="SyntheticPixel.cs" />
   </ItemGroup>
 </Project>

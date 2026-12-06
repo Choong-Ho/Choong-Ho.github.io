@@ -8,22 +8,34 @@ namespace MmsWebLab
     // 66차 Preview의 메타데이터/실제 Map 분리를 유지한다.
     public sealed class Preview : NotifyPropertyChanged, IDisposable
     {
-#region Fields
+        #region Fields
         private readonly Func<WaferMapViewModel> _acquire;
         private readonly Action _release;
         private bool _disposed;
-#endregion
-#region Properties
-        public PreviewMetadata Metadata { get; }
+        #endregion
+        #region Properties
+        public PreviewMetadata Metadata
+        {
+            get;
+        }
 
         public string Header => Metadata.Header;
 
-        private WaferMapViewModel _source;
-        public WaferMapViewModel Source { get => _source; private set => SetPropertyChanged(ref _source, value); }
+        public string Description => string.Join(" / ", Metadata.Values) + $" / {Metadata.Key}";
 
-        public ICommand OpenCommand { get; }
-#endregion
-#region Constructors
+        private WaferMapViewModel _source;
+        public WaferMapViewModel Source
+        {
+            get => _source;
+            private set => SetPropertyChanged(ref _source, value);
+        }
+
+        public ICommand OpenCommand
+        {
+            get;
+        }
+        #endregion
+        #region Constructors
         public Preview(PreviewMetadata metadata, Func<WaferMapViewModel> acquire, Action release, ICommand openCommand)
         {
             Metadata = metadata;
@@ -31,8 +43,8 @@ namespace MmsWebLab
             _release = release;
             OpenCommand = openCommand;
         }
-#endregion
-#region Methods
+        #endregion
+        #region Methods
         public void SetView()
         {
             if (!_disposed && Source == null)
@@ -62,6 +74,6 @@ namespace MmsWebLab
             _disposed = true;
             ReleaseView();
         }
-#endregion
+        #endregion
     }
 }

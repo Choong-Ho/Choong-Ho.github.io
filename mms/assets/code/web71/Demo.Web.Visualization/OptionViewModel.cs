@@ -6,15 +6,27 @@ namespace IndependentDemo.Visualization
 {
     public sealed class OptionViewModel : BaseItemViewModel
     {
-#region Properties
+        #region Properties
         private string _mode = "Heat";
-        public string Mode { get => _mode; set => SetPropertyChanged(ref _mode, value); }
+        public string Mode
+        {
+            get => _mode;
+            set => SetPropertyChanged(ref _mode, value);
+        }
 
         private string _palette = "Thermal";
-        public string Palette { get => _palette; set => SetPropertyChanged(ref _palette, value); }
+        public string Palette
+        {
+            get => _palette;
+            set => SetPropertyChanged(ref _palette, value);
+        }
 
         private int _digits = 2;
-        public int Digits { get => _digits; set => SetPropertyChanged(ref _digits, value); }
+        public int Digits
+        {
+            get => _digits;
+            set => SetPropertyChanged(ref _digits, value);
+        }
 
         private double _minimum = 27;
         public double Minimum => _minimum;
@@ -56,13 +68,13 @@ namespace IndependentDemo.Visualization
             4
         };
         public IReadOnlyList<int> DecimalPlaces => _decimalPlaces;
-#endregion
-#region Constructors
+        #endregion
+        #region Constructors
         public OptionViewModel(string parent) : base(parent)
         {
         }
-#endregion
-#region Methods
+        #endregion
+        #region Methods
         public void SetRange(double minimum, double maximum)
         {
             if (double.IsNaN(minimum) || double.IsInfinity(minimum) || double.IsNaN(maximum) || double.IsInfinity(maximum) || minimum >= maximum)
@@ -80,6 +92,6 @@ namespace IndependentDemo.Visualization
             OnPropertyChanged(nameof(Minimum));
             OnPropertyChanged(nameof(Maximum));
         }
-#endregion
+        #endregion
     }
 }

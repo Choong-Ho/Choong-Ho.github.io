@@ -11,8 +11,15 @@ namespace IndependentDemo.Search
             Name = name;
         }
 
-        public string Name { get; }
+        public string Name
+        {
+            get;
+        }
 
-        public bool Checked { get => _checked; set => SetPropertyChanged(ref _checked, value); }
+        public bool Checked
+        {
+            get => _checked;
+            set => SetPropertyChanged(ref _checked, value);
+        }
     }
 }

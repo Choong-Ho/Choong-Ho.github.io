@@ -10,7 +10,7 @@ namespace MmsWebLab
     // 균일한 미리보기 카드의 줄바꿈과 개별 항목 가상화를 담당한다.
     public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
     {
-#region Fields
+        #region Fields
         private int _columns = 1;
         private int _itemCount;
         private double _verticalOffset;
@@ -18,20 +18,36 @@ namespace MmsWebLab
         private double _viewportHeight;
         private double _extentHeight;
         private ScrollViewer _scrollOwner;
-#endregion
-#region DependencyProperties
+        #endregion
+        #region DependencyProperties
         public static readonly DependencyProperty ItemWidthProperty = DependencyProperty.Register(nameof(ItemWidth), typeof(double), typeof(VirtualizingWrapPanel), new PropertyMetadata(198d, OnItemSizeChanged));
 
-        public double ItemWidth { get => (double)GetValue(ItemWidthProperty); set => SetValue(ItemWidthProperty, value); }
+        public double ItemWidth
+        {
+            get => (double)GetValue(ItemWidthProperty);
+            set => SetValue(ItemWidthProperty, value);
+        }
 
         public static readonly DependencyProperty ItemHeightProperty = DependencyProperty.Register(nameof(ItemHeight), typeof(double), typeof(VirtualizingWrapPanel), new PropertyMetadata(280d, OnItemSizeChanged));
 
-        public double ItemHeight { get => (double)GetValue(ItemHeightProperty); set => SetValue(ItemHeightProperty, value); }
-#endregion
-#region Properties
-        public bool CanHorizontallyScroll { get; set; }
+        public double ItemHeight
+        {
+            get => (double)GetValue(ItemHeightProperty);
+            set => SetValue(ItemHeightProperty, value);
+        }
+        #endregion
+        #region Properties
+        public bool CanHorizontallyScroll
+        {
+            get;
+            set;
+        }
 
-        public bool CanVerticallyScroll { get; set; }
+        public bool CanVerticallyScroll
+        {
+            get;
+            set;
+        }
 
         public double ExtentWidth => _viewportWidth;
 
@@ -63,8 +79,8 @@ namespace MmsWebLab
         private double CardWidth => ValidSize(ItemWidth, 198);
 
         private double CardHeight => ValidSize(ItemHeight, 280);
-#endregion
-#region Methods
+        #endregion
+        #region Methods
         private static double ValidSize(double value, double fallback) => double.IsFinite(value) && value > 0 ? value : fallback;
 
         private static void OnItemSizeChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
@@ -316,6 +332,6 @@ namespace MmsWebLab
         public void PageRight()
         {
         }
-#endregion
+        #endregion
     }
 }

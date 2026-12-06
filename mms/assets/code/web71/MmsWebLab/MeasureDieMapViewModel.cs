@@ -5,16 +5,43 @@ namespace IndependentDemo.Desktop
 {
     public sealed class MeasureDieMapViewModel : AnalysisPanelViewModel
     {
-        public MeasureDieMapViewModel(string parent) : base(parent, typeof(MapView), "DieMap", true)
+        #region Constructors
+        public MeasureDieMapViewModel(string parent, ReportMessageBus bus) : base(parent, typeof(MapView), "DieMap", bus)
         {
             Map = new WaferMapViewModel();
-            MapB = new WaferMapViewModel();
-            Subscriptions.Add(MapB);
             Subscriptions.Add(Map);
+            try
+            {
+                MapB = new WaferMapViewModel();
+                Subscriptions.Add(MapB);
+            }
+            catch (System.Exception creation)
+            {
+                try
+                {
+                    Dispose();
+                }
+                catch (System.Exception cleanup)
+                {
+                    throw new System.AggregateException(creation, cleanup);
+                }
+
+                throw;
+            }
         }
 
-        public WaferMapViewModel Map { get; }
+        #endregion
 
-        public WaferMapViewModel MapB { get; }
+        #region Properties
+        public WaferMapViewModel Map
+        {
+            get;
+        }
+
+        public WaferMapViewModel MapB
+        {
+            get;
+        }
+        #endregion
     }
 }

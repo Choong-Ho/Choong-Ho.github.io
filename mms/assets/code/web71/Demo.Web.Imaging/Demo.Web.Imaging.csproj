@@ -13,7 +13,10 @@
     <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
     <ProjectReference Include="../Demo.Web.Foundation/Demo.Web.Foundation.csproj" />
     <ProjectReference Include="../Demo.Web.Controls/Demo.Web.Controls.csproj" />
-    <Compile Include="ThumbnailInputConverter.cs" />
+    <Compile Include="MeasureDataList.cs" />
+    <Compile Include="MeasureDataProvider.cs" />
+    <Compile Include="MeasurementPointerConverter.cs" />
+    <Compile Include="ThumbnailSelectionBrushConverter.cs" />
     <Compile Include="ThumbnailCell.xaml.cs">
       <DependentUpon>ThumbnailCell.xaml</DependentUpon>
     </Compile>
@@ -27,6 +30,8 @@
     <Compile Include="MeasureDataInfo.cs" />
     <Compile Include="ThumbnailListBox.cs" />
     <Compile Include="ThumbnailImageStore.cs" />
+    <Compile Include="ImageFetchResult.cs" />
+    <Compile Include="ImagePayload.cs" />
     <Compile Include="ThumbnailViewModel.cs" />
     <Compile Include="ThumbnailView.xaml.cs">
       <DependentUpon>ThumbnailView.xaml</DependentUpon>

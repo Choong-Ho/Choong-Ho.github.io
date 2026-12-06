@@ -1,46 +1,133 @@
+using IndependentDemo.Core;
 using System;
+using System.ComponentModel;
+using System.Windows.Data;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using IndependentDemo.Desktop;
 
 namespace MmsWebLab
 {
     public partial class ChartPanelView : UserControl
     {
+        #region Fields
         private Point _start;
         private bool _dragging;
-#region Commands
-        private ICommand _beginCommand;
-        public ICommand BeginCommand => _beginCommand ??= new ViewCommand<MouseButtonEventArgs>(Begin);
+        private bool _toggle;
+        private bool _loaded;
+        private DistributionPlot _plot;
+        #endregion
+        #region Properties
+        public static readonly DependencyProperty PlotProperty = DependencyProperty.Register(
+            nameof(Plot), typeof(DistributionPlot), typeof(ChartPanelView),
+            new PropertyMetadata(null, (source, args) => ((ChartPanelView)source).AttachPlot()));
 
-        private ICommand _moveCommand;
-        public ICommand MoveCommand => _moveCommand ??= new ViewCommand<MouseEventArgs>(Move);
+        public DistributionPlot Plot
+        {
+            get => (DistributionPlot)GetValue(PlotProperty);
+            set => SetValue(PlotProperty, value);
+        }
 
-        private ICommand _endCommand;
-        public ICommand EndCommand => _endCommand ??= new ViewCommand<MouseButtonEventArgs>(End);
-#endregion
+        public static readonly DependencyProperty HitCommandProperty = DependencyProperty.Register(
+            nameof(HitCommand), typeof(ICommand), typeof(ChartPanelView), new PropertyMetadata(null, (source, args) => ((ChartPanelView)source).CancelInput()));
+
+        public ICommand HitCommand
+        {
+            get => (ICommand)GetValue(HitCommandProperty);
+            set => SetValue(HitCommandProperty, value);
+        }
+        #endregion
+        #region Constructors
         public ChartPanelView()
         {
             InitializeComponent();
+            VisualLifetimeProbe.Track("ChartPanelView", this);
+            PlotSurface.LostMouseCapture += (sender, args) => CancelInput(false);
+            PlotSurface.SizeChanged += (sender, args) => CancelInput();
+            SetBinding(PlotProperty, new Binding("Plot") { Mode = BindingMode.OneWay });
+            Loaded += (sender, args) =>
+            {
+                _loaded = true;
+                AttachPlot();
+            };
+            Unloaded += (sender, args) =>
+            {
+                _loaded = false;
+                CancelInput();
+                AttachPlot();
+            };
+        }
+        #endregion
+        #region Methods
+        private void AttachPlot()
+        {
+            var next = _loaded ? Plot : null;
+            if (ReferenceEquals(_plot, next))
+            {
+                return;
+            }
+
+            CancelInput();
+            if (_plot != null)
+            {
+                _plot.PropertyChanged -= OnPlotChanged;
+            }
+            _plot = next;
+            if (_plot != null)
+            {
+                _plot.PropertyChanged += OnPlotChanged;
+            }
         }
 
-        private void Begin(MouseButtonEventArgs e)
+        private void OnPlotChanged(object sender, PropertyChangedEventArgs args)
         {
-            _start = e.GetPosition(PlotSurface);
-            _dragging = true;
-            PlotSurface.CaptureMouse();
+            if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName == nameof(DistributionPlot.Image))
+            {
+                CancelInput();
+            }
+        }
+
+        private void CancelInput(bool releaseCapture = true)
+        {
+            bool captured = _dragging;
+            _dragging = false;
+            if (Region != null)
+            {
+                Region.Visibility = Visibility.Collapsed;
+            }
+
+            if (captured && releaseCapture)
+            {
+                PlotSurface.ReleaseMouseCapture();
+            }
+        }
+
+        private Point ClampPoint(Point point) => new Point(
+            Math.Max(0, Math.Min(PlotSurface.ActualWidth, point.X)),
+            Math.Max(0, Math.Min(PlotSurface.ActualHeight, point.Y)));
+
+        private void Begin(object sender, MouseButtonEventArgs e)
+        {
+            if (!_loaded || _plot == null || PlotSurface.ActualWidth <= 0 || PlotSurface.ActualHeight <= 0)
+            {
+                return;
+            }
+
+            CancelInput();
+            _start = ClampPoint(e.GetPosition(PlotSurface));
+            _toggle = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            _dragging = PlotSurface.CaptureMouse();
             e.Handled = true;
         }
 
-        private void Move(MouseEventArgs e)
+        private void Move(object sender, MouseEventArgs e)
         {
             if (!_dragging)
             {
                 return;
             }
 
-            var p = e.GetPosition(PlotSurface);
+            var p = ClampPoint(e.GetPosition(PlotSurface));
             Canvas.SetLeft(Region, Math.Min(_start.X, p.X));
             Canvas.SetTop(Region, Math.Min(_start.Y, p.Y));
             Region.Width = Math.Abs(_start.X - p.X);
@@ -48,19 +135,18 @@ namespace MmsWebLab
             Region.Visibility = Visibility.Visible;
         }
 
-        private void End(MouseButtonEventArgs e)
+        private void End(object sender, MouseButtonEventArgs e)
         {
             if (!_dragging)
             {
                 return;
             }
 
-            _dragging = false;
-            PlotSurface.ReleaseMouseCapture();
-            Region.Visibility = Visibility.Collapsed;
-            if (DataContext is GroupingLineChartViewModel model)
+            var p = ClampPoint(e.GetPosition(PlotSurface));
+            CancelInput();
+            e.Handled = true;
+            if (HitCommand != null)
             {
-                var p = e.GetPosition(PlotSurface);
                 if (PlotSurface.ActualWidth <= 0 || PlotSurface.ActualHeight <= 0)
                 {
                     return;
@@ -68,13 +154,13 @@ namespace MmsWebLab
 
                 double xScale = DistributionPlot.Width / PlotSurface.ActualWidth;
                 double yScale = DistributionPlot.Height / PlotSurface.ActualHeight;
-                var ids = model.Plot.Hit(_start.X * xScale, _start.Y * yScale, p.X * xScale, p.Y * yScale);
-                var args = (ids, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
-                if (model.SelectCommand.CanExecute(args))
+                var request = (_start.X * xScale, _start.Y * yScale, p.X * xScale, p.Y * yScale, _toggle);
+                if (HitCommand.CanExecute(request))
                 {
-                    model.SelectCommand.Execute(args);
+                    HitCommand.Execute(request);
                 }
             }
         }
+        #endregion
     }
 }

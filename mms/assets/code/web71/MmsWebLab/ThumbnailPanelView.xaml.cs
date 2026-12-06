@@ -1,3 +1,4 @@
+using IndependentDemo.Core;
 using System.Windows.Controls;
 
 namespace MmsWebLab
@@ -7,6 +8,7 @@ namespace MmsWebLab
         public ThumbnailPanelView()
         {
             InitializeComponent();
+            VisualLifetimeProbe.Track("ThumbnailPanelView", this);
             DefaultStyleKey = typeof(ListBox);
         }
     }

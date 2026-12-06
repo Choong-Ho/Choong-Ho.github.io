@@ -8,6 +8,7 @@ namespace IndependentDemo.Core
     // 취소 → 진행 중 작업의 완료 대기 → 소유 리소스 해제 순서로 진행한다. Dispatcher를 동기 차단하지 않는다.
     public sealed class TabLifetime
     {
+        #region Fields
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
         private readonly List<Task> _jobs = new List<Task>();
         private readonly Stack<IDisposable> _resources = new Stack<IDisposable>();
@@ -15,11 +16,15 @@ namespace IndependentDemo.Core
         private Task _close;
         private bool _closing;
 
+        #endregion
+        #region Constructors
         public TabLifetime(Action verifyAccess)
         {
-            _verifyAccess = verifyAccess;
+            _verifyAccess = verifyAccess ?? throw new ArgumentNullException(nameof(verifyAccess));
         }
 
+        #endregion
+        #region Methods
         public void Own(IDisposable resource)
         {
             _verifyAccess();
@@ -33,6 +38,7 @@ namespace IndependentDemo.Core
 
         public Task Run(Func<CancellationToken, Task> operation)
         {
+            ArgumentNullException.ThrowIfNull(operation);
             _verifyAccess();
             if (_closing)
             {
@@ -48,8 +54,9 @@ namespace IndependentDemo.Core
 
         public CancellationToken Token => _stop.Token;
 
-        public Task<TResult> Run<TResult>(Func<CancellationToken, Task<TResult>> operation)
+        public Task<TResult> Run<TResult>(Func<CancellationToken, Task<TResult>> operation, Action<Task<TResult>> registered = null)
         {
+            ArgumentNullException.ThrowIfNull(operation);
             _verifyAccess();
             if (_closing)
             {
@@ -58,23 +65,24 @@ namespace IndependentDemo.Core
 
             var completion = new TaskCompletionSource<TResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             _jobs.Add(completion.Task);
-            _ = ExecuteResultAsync(operation, completion);
+            _ = ExecuteResultAsync(operation, completion, registered);
             return completion.Task;
         }
 
-        private async Task ExecuteResultAsync<TResult>(Func<CancellationToken, Task<TResult>> operation, TaskCompletionSource<TResult> completion)
+        private async Task ExecuteResultAsync<TResult>(Func<CancellationToken, Task<TResult>> operation, TaskCompletionSource<TResult> completion, Action<Task<TResult>> registered)
         {
+            Task<TResult> task = null;
             try
             {
-                completion.TrySetResult(await operation(_stop.Token));
+                // The owner may publish the already tracked task and register
+                // its first consumer before any operation callback is invoked.
+                registered?.Invoke(completion.Task);
+                task = operation(_stop.Token);
+                completion.TrySetResult(await task);
             }
-            catch (OperationCanceledException)
+            catch (Exception error)
             {
-                completion.TrySetCanceled();
-            }
-            catch (Exception ex)
-            {
-                completion.TrySetException(ex);
+                CompleteFailure(completion, task, error);
             }
             finally
             {
@@ -84,23 +92,32 @@ namespace IndependentDemo.Core
 
         private async Task ExecuteAsync(Func<CancellationToken, Task> operation, TaskCompletionSource<bool> completion)
         {
+            Task task = null;
             try
             {
-                await operation(_stop.Token);
+                task = operation(_stop.Token);
+                await task;
                 completion.TrySetResult(true);
             }
-            catch (OperationCanceledException)
+            catch (Exception error)
             {
-                completion.TrySetCanceled();
-            }
-            catch (Exception ex)
-            {
-                completion.TrySetException(ex);
+                CompleteFailure(completion, task, error);
             }
             finally
             {
                 _jobs.Remove(completion.Task);
             }
+        }
+
+        private static void CompleteFailure<TResult>(TaskCompletionSource<TResult> completion, Task task, Exception error)
+        {
+            // Await may expose only one exception, including a faulted OCE.
+            if (task?.IsFaulted == true)
+                completion.TrySetException(task.Exception.InnerExceptions);
+            else if (error is OperationCanceledException canceled)
+                completion.TrySetCanceled(canceled.CancellationToken);
+            else
+                completion.TrySetException(error);
         }
 
         public Task CloseAsync()
@@ -135,8 +152,9 @@ namespace IndependentDemo.Core
             {
                 await all;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (all.IsCanceled)
             {
+                // Actual cooperative cancellation is expected during close.
             }
             catch (Exception ex)
             {
@@ -162,7 +180,8 @@ namespace IndependentDemo.Core
                 }
             }
 
-            _stop.Dispose();
+            try { _stop.Dispose(); }
+            catch (Exception ex) { (errors ??= new List<Exception>()).Add(ex); }
             if (errors == null)
             {
                 completion.TrySetResult(true);
@@ -172,5 +191,6 @@ namespace IndependentDemo.Core
                 completion.TrySetException(errors);
             }
         }
+        #endregion
     }
 }

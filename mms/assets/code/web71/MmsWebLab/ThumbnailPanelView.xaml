@@ -5,26 +5,13 @@
     xmlns:imaging="clr-namespace:MmsWebLab;assembly=Demo.Web.Imaging"
     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
     x:Class="MmsWebLab.ThumbnailPanelView"
-    ItemsSource="{Binding Thumbnails}"
+    ItemsSource="{Binding Thumbnails, Mode=OneWay}"
     Height="480"
     HorizontalContentAlignment="Stretch"
     VirtualizingStackPanel.VirtualizationMode="Standard"
     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-    ScrollViewer.VerticalScrollBarVisibility="Auto">
-    <ListBox.ItemsPanel>
-        <ItemsPanelTemplate>
-            <VirtualizingStackPanel Orientation="Vertical"/>
-        </ItemsPanelTemplate>
-    </ListBox.ItemsPanel>
-    <ListBox.ItemTemplate>
-        <DataTemplate>
-            <imaging:ThumbnailView/>
-        </DataTemplate>
-    </ListBox.ItemTemplate>
-    <ListBox.ItemContainerStyle>
-        <Style TargetType="ListBoxItem">
-            <Setter Property="Height" Value="232"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        </Style>
-    </ListBox.ItemContainerStyle>
+    ScrollViewer.VerticalScrollBarVisibility="Auto"
+            ItemsPanel="{StaticResource ThumbnailGroupPanel}"
+            ItemContainerStyle="{StaticResource ThumbnailGroupContainer}"
+            ItemTemplate="{StaticResource ThumbnailGroupTemplate}">
 </ListBox>

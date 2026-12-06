@@ -1,20 +1,18 @@
 <ChildWindow
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
+    xmlns:local="clr-namespace:MmsWebLab"
     xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
     x:Class="MmsWebLab.OriginalImageWindow"
     x:Name="OriginalRoot"
+    local:OriginalImageWindow.NavigationCommand="{Binding NavigateCommand, Mode=OneWay}"
     IsModal="False"
     Title="합성 원본 이미지 탐색"
     Width="480"
     Height="520">
-    <i:Interaction.Triggers>
-        <i:EventTrigger EventName="Loaded">
-            <i:InvokeCommandAction Command="{Binding InitializeCommand, Mode=OneTime}" />
-        </i:EventTrigger>
-    </i:Interaction.Triggers>
-    <Grid Margin="12">
+    <Grid x:Name="WindowContent" Margin="12" Loaded="OnContentLoaded" Unloaded="OnContentUnloaded">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -22,35 +20,49 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock Text="현재 Job의 이미지 · 순환 탐색" FontWeight="SemiBold" />
-        <Grid Grid.Row="1" Margin="0,8">
-            <Image Source="{Binding Image, Mode=OneWay}" Stretch="Uniform" />
+        <Grid x:Name="ImageViewport" Grid.Row="1" Margin="0,8" Background="Transparent" a11y:BrowserAccessibility.Name="원본 이미지 영역" MouseEnter="OnImageEnter" MouseLeave="OnImageLeave">
+            <Image Source="{Binding Image, Mode=OneWay}" a11y:BrowserAccessibility.Name="{Binding Label, Mode=OneWay}" Stretch="Uniform" />
             <controls:PathRepeatButton
                 Style="{StaticResource OriginalNavigationStyle}"
+                x:Name="PreviousButton"
+                Visibility="Collapsed"
                 Data="{StaticResource NavigatePrevious}"
-                Command="{Binding PreviousCommand, Mode=OneTime}"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Center"
                 Width="36"
                 Height="52"
                 PathBgOpacity="0.5"
-                Content="이전" AutomationProperties.Name="이전" />
+                a11y:BrowserAccessibility.Name="이전" >
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="Click">
+                        <i:InvokeCommandAction Command="{Binding PreviousCommand, Mode=OneWay}"/>
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+            </controls:PathRepeatButton>
             <controls:PathRepeatButton
                 Style="{StaticResource OriginalNavigationStyle}"
+                x:Name="NextButton"
+                Visibility="Collapsed"
                 Data="{StaticResource NavigateNext}"
-                Command="{Binding NextCommand, Mode=OneTime}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 Width="36"
                 Height="52"
                 PathBgOpacity="0.5"
-                Content="다음" AutomationProperties.Name="다음" />
+                a11y:BrowserAccessibility.Name="다음" >
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="Click">
+                        <i:InvokeCommandAction Command="{Binding NextCommand, Mode=OneWay}"/>
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+            </controls:PathRepeatButton>
         </Grid>
         <TextBlock Grid.Row="2" Text="{Binding Label, Mode=OneWay}" TextWrapping="Wrap" />
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <Button x:Name="RetryButton" Content="재조회" Command="{Binding RetryCommand, Mode=OneWay}" Margin="0,0,8,0"/>
         <Button
-            Grid.Row="3"
             Content="닫기"
-            Margin="0,8,0,0"
-            HorizontalAlignment="Right"
-            Command="{Binding CloseWindowCommand, ElementName=OriginalRoot, Mode=OneTime}" />
+            HorizontalAlignment="Right" Click="CloseClick" />
+        </StackPanel>
     </Grid>
 </ChildWindow>

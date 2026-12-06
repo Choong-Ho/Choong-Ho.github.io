@@ -195,11 +195,11 @@ document.createImageManager = function (loadCallback, errorCallback) {
             img.style.objectPosition = 'left top';
             img.addEventListener('load', function (e) {
                 this.style.display = '';
-                loadCallback(id);
+                loadCallback.withoutReturnValue(id);
             })
             img.addEventListener('error', function (e) {
                 this.style.display = 'none';
-                errorCallback(id);
+                errorCallback.withoutReturnValue(id);
             });
 
             element.appendChild(img);
@@ -1947,7 +1947,7 @@ document.createResizeManager = (function (onresizeCallback) {
                 continue;
             }
 
-            onresizeCallback(id, entry.contentRect.width, entry.contentRect.height);
+            onresizeCallback.withoutReturnValue(id, entry.contentRect.width, entry.contentRect.height);
         }
     }
 

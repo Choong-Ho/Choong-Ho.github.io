@@ -1,34 +1,25 @@
 <UserControl
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
     x:Class="MmsWebLab.ChartPanelView"
     x:Name="ChartRoot">
     <StackPanel>
         <TextBlock Text="CD Distribution · 계측 ID 보존" FontWeight="Bold"/>
-        <TextBlock Text="{Binding Plot.Statistics}" Margin="0,4"/>
+        <TextBlock Text="{Binding Plot.Statistics, Mode=OneWay}" Margin="0,4"/>
         <Grid
             x:Name="PlotSurface"
+            MouseLeftButtonDown="Begin"
+            MouseLeftButtonUp="End"
+            MouseMove="Move"
             Height="230"
             HorizontalAlignment="Stretch"
             Background="{StaticResource LabPanel}">
-            <i:Interaction.Triggers>
-                <i:EventTrigger EventName="MouseLeftButtonDown">
-                    <i:InvokeCommandAction Command="{Binding BeginCommand, ElementName=ChartRoot}" PassEventArgsToCommand="True"/>
-                </i:EventTrigger>
-                <i:EventTrigger EventName="MouseLeftButtonUp">
-                    <i:InvokeCommandAction Command="{Binding EndCommand, ElementName=ChartRoot}" PassEventArgsToCommand="True"/>
-                </i:EventTrigger>
-                <i:EventTrigger EventName="MouseMove">
-                    <i:InvokeCommandAction Command="{Binding MoveCommand, ElementName=ChartRoot}" PassEventArgsToCommand="True"/>
-                </i:EventTrigger>
-            </i:Interaction.Triggers>
             <Image
-                Source="{Binding Plot.Image}"
+                Source="{Binding Plot.Image, Mode=OneWay}"
                 Stretch="Fill"
                 IsHitTestVisible="False" />
             <Image
-                Source="{Binding Plot.SelectionImage}"
+                Source="{Binding Plot.SelectionImage, Mode=OneWay}"
                 Stretch="Fill"
                 IsHitTestVisible="False" />
             <Canvas IsHitTestVisible="False">

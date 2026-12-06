@@ -12,7 +12,10 @@
     <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
     <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
     <ProjectReference Include="../Demo.Web.Foundation/Demo.Web.Foundation.csproj" />
+    <Compile Include="MapLabelLayout.cs" />
+    <Compile Include="MapSelectionRaster.cs" />
     <Compile Include="DistributionPlot.cs" />
+    <Compile Include="DistributionIndex.cs" />
     <Compile Include="MapView.xaml.cs">
       <DependentUpon>MapView.xaml</DependentUpon>
     </Compile>
@@ -21,6 +24,8 @@
     </Page>
     <Compile Include="WaferMapViewModel.cs" />
     <Compile Include="MapSample.cs" />
+    <Compile Include="MapHitTest.cs" />
+    <Compile Include="MapSampleBuilder.cs" />
     <Compile Include="OptionViewModel.cs" />
     <Compile Include="MapRegionSample.cs" />
   </ItemGroup>

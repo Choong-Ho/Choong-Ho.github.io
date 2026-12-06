@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Collections.Specialized;
 using IndependentDemo.Core;
@@ -11,19 +11,178 @@ namespace MmsWebLab
 {
     public abstract class CachedTabControl : TabControl
     {
+        #region Fields
         private TabWorkspace<ITabSession> _workspace;
         private readonly Dictionary<string, TabItem> _tabs = new Dictionary<string, TabItem>();
         private bool _synchronizing;
-        public static readonly DependencyProperty WorkspaceProperty = DependencyProperty.Register(nameof(Workspace), typeof(TabWorkspace<ITabSession>), typeof(CachedTabControl), new PropertyMetadata(null, (source, args) => ((CachedTabControl)source).Attach((TabWorkspace<ITabSession>)args.NewValue)));
+        private ScrollViewer _headerScroll;
+        private FrameworkElement _headerPanel;
+        private ButtonBase _headerFirst, _headerPrevious, _headerNext, _headerLast;
+        private bool _revealSelected;
+        private double _lastHeaderViewport;
+        #endregion
+        #region Properties
+        public static readonly DependencyProperty WorkspaceProperty = DependencyProperty.Register(
+            nameof(Workspace), typeof(TabWorkspace<ITabSession>), typeof(CachedTabControl),
+            new PropertyMetadata(null, (source, args) =>
+                ((CachedTabControl)source).Attach((TabWorkspace<ITabSession>)args.NewValue)));
 
-        public TabWorkspace<ITabSession> Workspace { get => (TabWorkspace<ITabSession>)GetValue(WorkspaceProperty); set => SetValue(WorkspaceProperty, value); }
+        public TabWorkspace<ITabSession> Workspace
+        {
+            get => (TabWorkspace<ITabSession>)GetValue(WorkspaceProperty);
+            set => SetValue(WorkspaceProperty, value);
+        }
 
+        public static readonly DependencyProperty TabHeaderTemplateProperty = DependencyProperty.Register(
+            nameof(TabHeaderTemplate), typeof(DataTemplate), typeof(CachedTabControl), new PropertyMetadata(null));
+
+        public DataTemplate TabHeaderTemplate
+        {
+            get => (DataTemplate)GetValue(TabHeaderTemplateProperty);
+            set => SetValue(TabHeaderTemplateProperty, value);
+        }
+
+        public static readonly DependencyProperty CloseTabCommandProperty = DependencyProperty.Register(
+            nameof(CloseTabCommand), typeof(ICommand), typeof(CachedTabControl), new PropertyMetadata(null));
+
+        public ICommand CloseTabCommand
+        {
+            get => (ICommand)GetValue(CloseTabCommandProperty);
+            set => SetValue(CloseTabCommandProperty, value);
+        }
+        // 성공적으로 캐시에 연결/분리한 View만 누적한다.
+        public long ViewsCreated
+        {
+            get;
+            private set;
+        }
+
+        public long ViewsReleased
+        {
+            get;
+            private set;
+        }
+
+        public int CachedViewCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var tab in _tabs.Values)
+                {
+                    if (tab.Content is FrameworkElement)
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
+            }
+        }
+        #endregion
+        #region Constructors
         protected CachedTabControl()
         {
             DefaultStyleKey = typeof(TabControl);
+            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
+        }
+        #endregion
+        #region Methods
+        public bool HasCachedView(string key)
+        {
+            return _tabs.TryGetValue(key, out var tab) && tab.Content is FrameworkElement;
         }
 
-        protected abstract Type GetViewType(ITabSession session);
+        protected abstract FrameworkElement CreateView(ITabSession session);
+
+        public override void OnApplyTemplate()
+        {
+            DetachHeaderButtons();
+            base.OnApplyTemplate();
+            AttachHeaderButtons();
+            _headerScroll = GetTemplateChild("HeaderScrollViewer") as ScrollViewer;
+            _headerPanel = GetTemplateChild("TabPanelTop") as FrameworkElement;
+            _revealSelected = true;
+        }
+
+        private void AttachHeaderButtons()
+        {
+            DetachHeaderButtons();
+            _headerFirst = GetTemplateChild("PART_HeaderFirst") as ButtonBase;
+            _headerPrevious = GetTemplateChild("PART_HeaderPrevious") as ButtonBase;
+            _headerNext = GetTemplateChild("PART_HeaderNext") as ButtonBase;
+            _headerLast = GetTemplateChild("PART_HeaderLast") as ButtonBase;
+            if (_headerFirst != null) _headerFirst.Click += HeaderFirstClick;
+            if (_headerPrevious != null) _headerPrevious.Click += HeaderPreviousClick;
+            if (_headerNext != null) _headerNext.Click += HeaderNextClick;
+            if (_headerLast != null) _headerLast.Click += HeaderLastClick;
+        }
+
+        private void DetachHeaderButtons()
+        {
+            if (_headerFirst != null) _headerFirst.Click -= HeaderFirstClick;
+            if (_headerPrevious != null) _headerPrevious.Click -= HeaderPreviousClick;
+            if (_headerNext != null) _headerNext.Click -= HeaderNextClick;
+            if (_headerLast != null) _headerLast.Click -= HeaderLastClick;
+            _headerFirst = _headerPrevious = _headerNext = _headerLast = null;
+        }
+
+        private void HeaderFirstClick(object sender, RoutedEventArgs args) => ScrollFirstHeader();
+        private void HeaderPreviousClick(object sender, RoutedEventArgs args) => ScrollPreviousHeader();
+        private void HeaderNextClick(object sender, RoutedEventArgs args) => ScrollNextHeader();
+        private void HeaderLastClick(object sender, RoutedEventArgs args) => ScrollLastHeader();
+
+        public void ScrollFirstHeader() => _headerScroll?.ScrollToHorizontalOffset(0);
+
+        public void ScrollPreviousHeader() => _headerScroll?.LineLeft();
+
+        public void ScrollNextHeader() => _headerScroll?.LineRight();
+
+        public void ScrollLastHeader()
+        {
+            if (_headerScroll != null)
+            {
+                _headerScroll.ScrollToHorizontalOffset(_headerScroll.ScrollableWidth);
+            }
+        }
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            AttachHeaderButtons();
+            LayoutUpdated -= OnLayoutUpdated;
+            LayoutUpdated += OnLayoutUpdated;
+            _revealSelected = true;
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            LayoutUpdated -= OnLayoutUpdated;
+            DetachHeaderButtons();
+        }
+
+        private void OnLayoutUpdated(object sender, EventArgs e)
+        {
+            if (_headerScroll == null || _headerPanel == null
+                || !(SelectedItem is TabItem tab) || _headerScroll.ViewportWidth <= 0 || tab.ActualWidth <= 0)
+            {
+                return;
+            }
+
+            var viewport = _headerScroll.ViewportWidth;
+            if (!_revealSelected && Math.Abs(viewport - _lastHeaderViewport) < 0.5)
+            {
+                return;
+            }
+
+            _lastHeaderViewport = viewport;
+            _revealSelected = false;
+            var left = tab.TransformToVisual(_headerPanel).Transform(new Point(0, 0)).X;
+            // 66차와 같이 선택 헤더를 뷰포트 중앙에 배치하되 양 끝의 실제 범위를 넘지 않는다.
+            var center = left + (tab.ActualWidth - _headerScroll.ViewportWidth) / 2;
+            var offset = Math.Max(0, Math.Min(center, _headerScroll.ScrollableWidth));
+            _headerScroll.ScrollToHorizontalOffset(offset);
+        }
 
         private void Attach(TabWorkspace<ITabSession> workspace)
         {
@@ -32,44 +191,73 @@ namespace MmsWebLab
                 return;
             }
 
-            if (_workspace != null)
+            bool previous = _synchronizing;
+            _synchronizing = true;
+            try
             {
-                _workspace.SelectionChanged -= Synchronize;
-                _workspace.Releasing -= Release;
-                ((INotifyCollectionChanged)_workspace.Items).CollectionChanged -= OnItemsChanged;
-                SelectionChanged -= OnTabChanged;
-                foreach (var tab in _tabs.Values)
+                ResourceCleanup.RunAll(DetachWorkspace, () =>
                 {
-                    if (tab.Content is FrameworkElement view)
+                    if (workspace == null)
                     {
-                        view.DataContext = null;
+                        return;
                     }
 
-                    tab.Content = null;
-                }
-
-                Items.Clear();
-                _tabs.Clear();
+                    _workspace = workspace;
+                    workspace.SelectionChanged += Synchronize;
+                    workspace.Releasing += Release;
+                    ((INotifyCollectionChanged)workspace.Items).CollectionChanged += OnItemsChanged;
+                    SelectionChanged += OnTabChanged;
+                    Synchronize();
+                });
             }
+            finally
+            {
+                _synchronizing = previous;
+            }
+        }
 
+        private void DetachWorkspace()
+        {
+            var workspace = _workspace;
             if (workspace == null)
             {
-                _workspace = null;
                 return;
             }
 
-            _workspace = workspace;
-            _workspace.SelectionChanged += Synchronize;
-            _workspace.Releasing += Release;
-            ((INotifyCollectionChanged)_workspace.Items).CollectionChanged += OnItemsChanged;
-            SelectionChanged += OnTabChanged;
-            Synchronize();
+            _workspace = null;
+            workspace.SelectionChanged -= Synchronize;
+            workspace.Releasing -= Release;
+            ((INotifyCollectionChanged)workspace.Items).CollectionChanged -= OnItemsChanged;
+            SelectionChanged -= OnTabChanged;
+            var tabs = new List<TabItem>(_tabs.Values);
+            _tabs.Clear();
+            var actions = new List<Action>(tabs.Count + 1);
+            foreach (var tab in tabs)
+            {
+                actions.Add(() => ClearContent(tab));
+            }
+
+            actions.Add(Items.Clear);
+            ResourceCleanup.RunAll(actions.ToArray());
+        }
+
+        private void ClearContent(TabItem tab)
+        {
+            var view = tab.Content as FrameworkElement;
+            ResourceCleanup.RunAll(
+                () => { if (view != null) view.DataContext = null; },
+                () => tab.Content = null);
+            if (view != null)
+            {
+                ViewsReleased++;
+            }
         }
 
         private void OnItemsChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
             if (e.Action == NotifyCollectionChangedAction.Add)
             {
+                _revealSelected = true;
                 Synchronize();
                 return;
             }
@@ -80,11 +268,22 @@ namespace MmsWebLab
                 try
                 {
                     var tab = (TabItem)Items[e.OldStartingIndex];
-                    Items.RemoveAt(e.OldStartingIndex);
-                    Items.Insert(e.NewStartingIndex, tab);
-                    RefreshIndices();
-                    var selected = _workspace.Selected;
-                    SelectedItem = selected == null ? null : _tabs[selected.Key];
+                    ResourceCleanup.RunAll(
+                        () => Items.RemoveAt(e.OldStartingIndex),
+                        () =>
+                        {
+                            if (!Items.Contains(tab))
+                            {
+                                Items.Insert(e.NewStartingIndex, tab);
+                            }
+                        },
+                        RefreshIndices,
+                        () =>
+                        {
+                            var selected = _workspace.Selected;
+                            SelectedItem = selected == null ? null : _tabs[selected.Key];
+                            _revealSelected = true;
+                        });
                 }
                 finally
                 {
@@ -95,20 +294,28 @@ namespace MmsWebLab
 
         private void Synchronize()
         {
+            bool previous = _synchronizing;
             _synchronizing = true;
             try
             {
                 foreach (var entry in _workspace.Items)
                 {
-                    if (_tabs.ContainsKey(entry.Key))
+                    if (_tabs.TryGetValue(entry.Key, out var existing))
                     {
+                        if (!Items.Contains(existing))
+                        {
+                            Items.Add(existing);
+                        }
+
                         continue;
                     }
 
                     // 헤더를 추가할 때 View는 생성하지 않는다.
                     var tab = new CachedTabItem
                     {
-                        Header = entry.Title,
+                        Header = TabHeaderTemplate == null ? (object)entry.Title : new CachedTabHeader(entry.Key, entry.Title, entry.IsPinned, CloseTabCommand),
+                        HeaderTemplate = TabHeaderTemplate,
+                        Tag = entry.Key,
                         IsButtonVisible = !entry.IsPinned
                     };
                     _tabs.Add(entry.Key, tab);
@@ -127,16 +334,33 @@ namespace MmsWebLab
                 var activeTab = _tabs[selected.Key];
                 if (activeTab.Content == null && selected.IsRealized)
                 {
-                    var view = (FrameworkElement)Activator.CreateInstance(GetViewType(selected.Session));
-                    view.DataContext = selected.Session;
-                    activeTab.Content = view;
+                    FrameworkElement view = null;
+                    try
+                    {
+                        view = CreateView(selected.Session) ??
+                            throw new InvalidOperationException("View factory returned null.");
+                        view.DataContext = selected.Session;
+                        activeTab.Content = view;
+                        ViewsCreated++;
+                    }
+                    catch (Exception creation)
+                    {
+                        ResourceCleanup.RunAll(
+                            () => { if (view != null) view.DataContext = null; },
+                            () => activeTab.Content = null,
+                            () => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(creation).Throw());
+                    }
                 }
 
+                if (!ReferenceEquals(SelectedItem, activeTab))
+                {
+                    _revealSelected = true;
+                }
                 SelectedItem = activeTab;
             }
             finally
             {
-                _synchronizing = false;
+                _synchronizing = previous;
             }
         }
 
@@ -150,15 +374,11 @@ namespace MmsWebLab
             _synchronizing = true;
             try
             {
-                if (tab.Content is FrameworkElement view)
-                {
-                    view.DataContext = null;
-                }
-
-                tab.Content = null;
-                Items.Remove(tab);
                 _tabs.Remove(entry.Key);
-                RefreshIndices();
+                ResourceCleanup.RunAll(
+                    () => ClearContent(tab),
+                    () => Items.Remove(tab),
+                    RefreshIndices);
             }
             finally
             {
@@ -185,11 +405,12 @@ namespace MmsWebLab
                 return;
             }
 
-            var pair = _tabs.FirstOrDefault(x => ReferenceEquals(x.Value, SelectedItem));
-            if (pair.Key != null)
+            if (SelectedItem is CachedTabItem tab && tab.Tag is string key)
             {
-                _workspace.Select(pair.Key);
+                _revealSelected = true;
+                _workspace.Select(key);
             }
         }
+        #endregion
     }
 }

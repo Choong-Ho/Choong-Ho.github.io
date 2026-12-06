@@ -1,15 +1,16 @@
 <UserControl
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
     xmlns:local="clr-namespace:MmsWebLab"
     xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
     xmlns:search="clr-namespace:MmsWebLab;assembly=Demo.Web.Search"
     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
     x:Class="MmsWebLab.MainPage">
-    <Grid Background="{StaticResource LabSurface}" Margin="0">
+    <Grid x:Name="LabRoot" Background="{StaticResource LabSurface}" Margin="0" VerticalAlignment="Top" SizeChanged="OnLabSizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Margin="12,10,12,8">
             <TextBlock
@@ -19,11 +20,11 @@
                 Foreground="{StaticResource LabAccent}" />
             <TextBlock Text="실제 C# · XAML · 합성 계측 데이터" Foreground="{StaticResource LabMuted}"/>
             <TextBlock
-                Text="{Binding ReportStatus}"
+                Text="{Binding ReportStatus, Mode=OneWay}"
                 Foreground="{StaticResource LabMuted}"
                 TextWrapping="Wrap" />
         </StackPanel>
-        <TabControl Grid.Row="1" x:Name="WorkspacePages">
+        <TabControl Grid.Row="1" x:Name="WorkspacePages" SelectedIndex="{Binding SelectedPageIndex, Mode=TwoWay}">
             <TabItem Header="CDU 검색 및 미리보기">
                 <local:PreviewWorkspaceView DataContext="{Binding PreviewModel, Mode=OneTime}"/>
             </TabItem>
@@ -31,42 +32,84 @@
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <ComboBox
                             Width="88"
+                            a11y:BrowserAccessibility.Name="Report 계측 데이터 개수"
                             ItemsSource="{Binding Counts, Mode=OneTime}"
                             SelectedItem="{Binding DataCount, Mode=TwoWay}" />
                         <Button
                             Content="Report 추가"
-                            Command="{Binding AddCommand}"
+                            Command="{Binding AddCommand, Mode=OneWay}"
                             Margin="4,0"
                             Background="{StaticResource LabAccent}"
                             Foreground="{StaticResource LabAccentText}" />
                         <Button
                             Content="재사용"
-                            Command="{Binding ReopenCommand}"
+                            Command="{Binding ReopenCommand, Mode=OneWay}"
                             Margin="4,0" />
-                        <Button Content="←" Command="{Binding MoveLeftCommand}"/>
+                        <Button Content="←" a11y:BrowserAccessibility.Name="선택 탭 왼쪽 이동" Command="{Binding MoveLeftCommand, Mode=OneWay}"/>
                         <Button
-                            Content="→"
-                            Command="{Binding MoveRightCommand}"
+                            Content="→" a11y:BrowserAccessibility.Name="선택 탭 오른쪽 이동"
+                            Command="{Binding MoveRightCommand, Mode=OneWay}"
                             Margin="4,0" />
                         <Button
                             Content="선택 탭 닫기"
-                            Command="{Binding CloseCommand}"
+                            Command="{Binding CloseCommand, Mode=OneWay}"
                             Margin="8,0" />
-                        <Button Content="다른 탭 닫기" Command="{Binding CloseOthersCommand}"/>
+                        <Button Content="다른 탭 닫기" Command="{Binding CloseOthersCommand, Mode=OneWay}"/>
                         <Button
                             Content="전체 닫기"
-                            Command="{Binding CloseAllCommand}"
+                            Command="{Binding CloseAllCommand, Mode=OneWay}"
                             Margin="8,0" />
+                        <TextBlock Text="탭 이동" Margin="8,0,4,0" VerticalAlignment="Center"/>
+                        <ComboBox Width="140" MaxDropDownHeight="180" a11y:BrowserAccessibility.Name="Report 탭 이동" ItemsSource="{Binding Workspace.Items, Mode=OneTime}"
+                                  DisplayMemberPath="Title" a11y:BrowserAccessibility.Value="{Binding SelectedEntry.Title, Mode=OneWay}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"/>
                     </WrapPanel>
+                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                        <WrapPanel>
+                            <Button x:Name="InspectorToggle" Content="객체 관계 및 수명 보기"
+                                    Click="OnInspectorToggle" Margin="0,0,6,0" />
+                            <Button x:Name="InspectorRefresh" Content="현재 계수 갱신"
+                                    Click="OnInspectorRefresh" Visibility="Collapsed" Margin="0,0,6,0" />
+                            <Button x:Name="InspectorIdentifiers" Content="전체 GUID 보기"
+                                    Click="OnInspectorIdentifiers" Visibility="Collapsed" />
+                        </WrapPanel>
+                        <Border x:Name="InspectorPanel" Visibility="Collapsed"
+                                Background="{StaticResource LabPanel}" BorderBrush="{StaticResource LabBorder}"
+                                BorderThickness="1" Padding="10" Margin="0,6,0,0">
+                            <StackPanel>
+                                <TextBlock Text="실행 중인 C# 객체 · 소유 관계와 메시지 범위"
+                                           Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="계수는 현재 Workspace 수명의 실제 등록·캐시 연결·분리·종료 성공 횟수입니다. GUID는 기본 8자리로 표시하며 전체 값을 확인할 수 있습니다. GC 수집 횟수가 아닙니다."
+                                           Foreground="{StaticResource LabMuted}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <TextBlock x:Name="InspectorMetrics" TextWrapping="Wrap" FontWeight="SemiBold"
+                                           Margin="0,0,0,8" />
+                                <TextBlock x:Name="InspectorObjects" TextWrapping="Wrap" FontSize="12" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                     <local:CachedReportTabControl
                         x:Name="ReportTabs"
-                        Grid.Row="1"
-                        Workspace="{Binding Workspace, Mode=OneTime}" />
+                        Style="{StaticResource ScrollableReportTabs}"
+                        Grid.Row="2"
+                        CloseTabCommand="{Binding CloseTabCommand, Mode=OneTime}"
+                        Workspace="{Binding Workspace, Mode=OneTime}">
+                        <local:CachedReportTabControl.TabHeaderTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title, Mode=OneTime}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <Button Content="×" Visibility="{Binding CloseVisibility, Mode=OneTime}"
+                                            Command="{Binding CloseCommand, Mode=OneTime}" CommandParameter="{Binding Key, Mode=OneTime}"
+                                            MinHeight="22" Width="24" Padding="0" BorderThickness="0"
+                                            a11y:BrowserAccessibility.Name="탭 닫기"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </local:CachedReportTabControl.TabHeaderTemplate>
+                    </local:CachedReportTabControl>
                 </Grid>
             </TabItem>
         </TabControl>

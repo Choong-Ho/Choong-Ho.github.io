@@ -76,11 +76,37 @@
     }
   }
 
-  // One origin-checked notification for the live iframe; no polling or retained frame references.
+  // Only the active same-origin lab can request its height or document scroll position.
   window.addEventListener('message', event => {
-    if (frame && event.origin===location.origin && event.source===frame.contentWindow && event.data?.type==='mms-lab-ready') {
-      frame.dataset.ready='true';
-      byId('wasm-state').textContent='실행 중 · 분석 준비 완료';
+    if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
+    const data = event.data;
+    if (data?.type === 'mms-lab-shell-ready') {
+      frame.dataset.ready = 'true';
+      byId('wasm-state').textContent = '실행 중 · 미리보기 계산 중';
+    } else if (data?.type === 'mms-lab-preview-state') {
+      const labels = {pending:'실행 중 · 미리보기 계산 중', ready:'실행 중 · 분석 준비 완료',
+        empty:'실행 중 · 검색 결과 없음', failed:'실행 중 · 미리보기 계산 실패',
+        report:'실행 중 · Report 페이지'};
+      if (Object.hasOwn(labels,data.state)) {
+        frame.dataset.ready = 'true';
+        frame.dataset.previewState = data.state;
+        byId('wasm-state').textContent = labels[data.state];
+      }
+    } else if (data?.type === 'mms-lab-size' && Number.isFinite(data.height) && data.height > 0 && data.height < 20000) {
+      const height = `${Math.ceil(data.height) + 4}px`;
+      if (host.style.height !== height) host.style.height = height;
+    } else if (data?.type === 'mms-lab-scroll' && Number.isFinite(data.top) && data.top >= 0 && data.top <= host.offsetHeight) {
+      window.scrollTo({top: window.scrollY + frame.getBoundingClientRect().top + data.top, behavior: 'instant'});
+    } else if (data?.type === 'mms-lab-reveal' && Number.isFinite(data.top) && Number.isFinite(data.bottom) && data.top >= -2 && data.bottom >= data.top && data.bottom <= host.offsetHeight + 4) {
+      // The ChildWindow is centered inside a full-document iframe, not the visible browser viewport.
+      // Reveal its actual content rectangle without changing the iframe or its analysis state.
+      const rect = frame.getBoundingClientRect();
+      const top = rect.top + data.top - 44;
+      const bottom = rect.top + data.bottom + 12;
+      if (top < 0 || bottom > window.innerHeight) {
+        const shift = bottom - top >= window.innerHeight ? top : (top + bottom - window.innerHeight) / 2;
+        window.scrollTo({top: Math.max(0, window.scrollY + shift), behavior: 'instant'});
+      }
     }
   });
 
@@ -92,6 +118,7 @@
       byId('wasm-state').textContent='HTTP/HTTPS 필요';
       return;
     }
+    host.style.height='';
     frame=document.createElement('iframe');
     frame.title='실제 C#·XAML 계측 분석 클라이언트';
     frame.src='./wasm/';
@@ -106,20 +133,53 @@
     byId('wasm-stop').hidden=false;
   }
 
-  function stopLab() {
-    if (frame) {
-      const oldFrame = frame;
-      frame = null;
-      oldFrame.remove();
-    }
+  let stopping = null;
+  function removeLabFrame(completed) {
+    if (frame) { const oldFrame = frame; frame = null; oldFrame.remove(); }
+    host.style.height='';
     host.replaceChildren();
     const p=document.createElement('p');p.className='wasm-notice';p.textContent='시연 세션이 종료되었습니다. 다시 시작 버튼을 눌러 실행할 수 있습니다.';host.append(p);
-    byId('wasm-state').textContent='세션 종료';
+    byId('wasm-state').textContent=completed===true?'세션 종료 · 작업 정리 완료':completed===false?'세션 종료 · 런타임 제거':'세션 종료';
     byId('wasm-stop').hidden=true;
   }
 
+  function stopLab() {
+    if (stopping) return stopping;
+    const current=frame;
+    if (!current || current.dataset.ready!=='true') {
+      removeLabFrame(null);
+      return Promise.resolve();
+    }
+    byId('wasm-state').textContent='세션 종료 · 작업 정리 중';
+    byId('wasm-stop').disabled=true;
+    byId('wasm-restart').disabled=true;
+    stopping = new Promise(resolve=>{
+      let timeout;
+      const finish=completed=>{
+        clearTimeout(timeout);
+        window.removeEventListener('message',onStop);
+        if (frame===current) removeLabFrame(completed);
+        resolve();
+      };
+      const onStop=event=>{
+        if(event.origin===location.origin && event.source===current.contentWindow &&
+           event.data?.type==='mms-lab-stopped') finish(event.data.completed===true);
+      };
+      window.addEventListener('message',onStop);
+      // Browser removal is a fallback, not a successful managed drain.
+      timeout=setTimeout(()=>finish(false),15000);
+      current.contentWindow.postMessage({type:'mms-lab-stop'},location.origin);
+    }).finally(()=>{
+      stopping=null;
+      byId('wasm-stop').disabled=false;
+      byId('wasm-restart').disabled=false;
+    });
+    return stopping;
+  }
+
   function navigate(request) {
-    const id = ['preview','lab'].includes(request) ? 'lab-page' : document.querySelector(`[data-page="${CSS.escape(request)}"]`) ? request : 'contribution';
+    const anchor = request === 'desktop' ? 'wpf-reference' : ['wpf-reference','web-source-list'].includes(request) ? request : null;
+    const id = anchor ? 'assemblies' : ['preview','lab'].includes(request) ? 'lab-page' : document.querySelector(`[data-page="${CSS.escape(request)}"]`) ? request : 'contribution';
     ++inspectionGeneration;
     releaseEditor();
     for (const card of document.querySelectorAll('.code-file[open]')) card.open=false;
@@ -130,8 +190,14 @@
     for (const link of document.querySelectorAll('[data-nav]')) link.setAttribute('aria-current',link.dataset.nav===id?'page':'false');
     const group=document.querySelector('.side-nav [aria-current="page"]')?.closest('.nav-group');
     for (const other of document.querySelectorAll('.nav-group')) other.open=other===group;
-    if (location.hash !== '#'+id) history.replaceState(null,'','#'+id);
+    const hash = '#'+(anchor || id);
+    if (location.hash !== hash) history.replaceState(null,'',hash);
     window.scrollTo(0,0);
+    if (anchor) {
+      const target=byId(anchor);
+      if (anchor==='web-source-list') target.open=true;
+      target.scrollIntoView({block:'start'});
+    }
     if (id==='lab-page') startLab();
   }
 
@@ -155,7 +221,7 @@
     releaseEditor();
     byId('inspectType').textContent=info.type;
     byId('inspectTitle').textContent=info.title;
-    byId('inspectSourceLabel').textContent='Windows WPF · 독립 설계 참고 코드 (웹 실행 소스와 구분)';
+    byId('inspectSourceLabel').textContent=info.source==='web'?'현재 웹 실행 · 실제 C# / XAML 빌드 입력':'Windows WPF · 독립 설계 참고 코드 (웹 실행 소스와 구분)';
     byId('inspectDesc').textContent=info.desc;
     byId('inspectRefs').replaceChildren();
     for(const id of ['inspectCodeTools','inspectEditor','inspectSourceLabel']) byId(id).hidden=!info.refs.length;
@@ -164,7 +230,7 @@
     const buttons=info.refs.map(ref=>{
       const b=document.createElement('button');b.type='button';b.textContent=ref.file+' · L'+ref.line;
       const small=document.createElement('small');small.textContent=ref.anchor;b.append(small);
-      b.onclick=()=>{for(const other of byId('inspectRefs').querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===b));byId('inspectLocation').textContent=ref.file+' · L'+ref.line;showCode(byId('inspectEditor'),'./assets/code/wpf62/'+ref.file,/\.(xaml|csproj)$/.test(ref.file)?'application/xml':'text/x-csharp',ref.line);};
+      b.onclick=()=>{for(const other of byId('inspectRefs').querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===b));byId('inspectLocation').textContent=ref.file+' · L'+ref.line;showCode(byId('inspectEditor'),'./assets/code/'+(info.source==='web'?'web71':'wpf62')+'/'+ref.file,/\.(xaml|csproj|html)$/.test(ref.file)?'application/xml':'text/x-csharp',ref.line);};
       byId('inspectRefs').append(b);return b;
     });
     buttons[0]?.click();byId('inspectClose').focus();
@@ -194,7 +260,7 @@
     }
     if(card.id==='web-source-list'&&card.open&&!webIndexLoaded&&!webIndexLoading){
       webIndexLoading=true;
-      try{const res=await fetch('./assets/web-sources.json');if(!res.ok)throw new Error(`HTTP ${res.status}`);const files=await res.json();const frag=document.createDocumentFragment();for(const file of files){const d=document.createElement('details');d.className='code-file';const s=document.createElement('summary');s.textContent=file;const h=document.createElement('div');h.className='editor-host';h.dataset.source='./assets/code/web71/'+file;h.dataset.mode=/\.(xaml|csproj)$/.test(file)?'application/xml':'text/x-csharp';const tools=document.createElement('div');tools.className='code-tools';for(const [action,label] of [['copy','복사'],['wrap','줄 바꿈'],['fold','모두 접기'],['unfold','모두 펼치기']]){const b=document.createElement('button');b.dataset.editorAction=action;b.textContent=label;tools.append(b);}d.append(s,tools,h);frag.append(d);}byId('web-code-files').replaceChildren(frag);webIndexLoaded=true;}catch(e){byId('web-code-files').textContent=e.message;}finally{webIndexLoading=false;}
+      try{const res=await fetch('./assets/web-sources.json');if(!res.ok)throw new Error(`HTTP ${res.status}`);const files=await res.json();const frag=document.createDocumentFragment();for(const file of files){const d=document.createElement('details');d.className='code-file';const s=document.createElement('summary');s.textContent=file;const h=document.createElement('div');h.className='editor-host';h.dataset.source='./assets/code/web71/'+file;h.dataset.mode=/\.(xaml|csproj|html)$/.test(file)?'application/xml':'text/x-csharp';const tools=document.createElement('div');tools.className='code-tools';for(const [action,label] of [['copy','복사'],['wrap','줄 바꿈'],['fold','모두 접기'],['unfold','모두 펼치기']]){const b=document.createElement('button');b.dataset.editorAction=action;b.textContent=label;tools.append(b);}d.append(s,tools,h);frag.append(d);}byId('web-code-files').replaceChildren(frag);webIndexLoaded=true;}catch(e){byId('web-code-files').textContent=e.message;}finally{webIndexLoading=false;}
     }
   },true);
 
@@ -218,11 +284,11 @@
   byId('inspectClose').onclick=()=>closeInspector();
   inspector.addEventListener('cancel',event=>{event.preventDefault();closeInspector();});
   for(const [id,action] of [['inspectWrap','wrap'],['inspectFold','fold'],['inspectUnfold','unfold'],['inspectCopy','copy']])byId(id).onclick=()=>editorAction(action,byId(id));
-  byId('open-web-source')?.addEventListener('click', event=>{event.preventDefault();const catalog=byId('web-source-list');catalog.open=true;catalog.scrollIntoView({block:'start'});});
-  byId('wasm-restart').onclick=()=>{stopLab();startLab();};
+  byId('open-web-source')?.addEventListener('click', event=>{event.preventDefault();navigate('web-source-list');});
+  byId('wasm-restart').onclick=async()=>{await stopLab();startLab();};
   window.addEventListener('pageshow',event=>{if(event.persisted && !byId('lab-page').hidden) startLab();});
   byId('wasm-stop').onclick=stopLab;
   window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));
-  window.addEventListener('pagehide',()=>{stopLab();releaseEditor();});
+  window.addEventListener('pagehide',()=>{removeLabFrame(null);releaseEditor();});
   navigate(location.hash.slice(1)||'contribution');
 })();

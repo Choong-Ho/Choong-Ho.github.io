@@ -11,10 +11,13 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
     <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
+    <Compile Include="PagedListBox.cs" />
     <Compile Include="ImageListBox.cs" />
     <Compile Include="CachedTabControl.cs" />
     <Compile Include="VirtualizingWrapPanel.cs" />
     <Compile Include="CachedTabItem.cs" />
+    <Compile Include="CachedTabHeader.cs" />
+    <Compile Include="ResponsiveColumnsPanel.cs" />
     <Compile Include="PathRepeatButton.cs" />
   </ItemGroup>
 </Project>

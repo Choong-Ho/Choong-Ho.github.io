@@ -11,9 +11,15 @@ namespace IndependentDemo.Core
             Y = y;
         }
 
-        public double X { get; }
+        public double X
+        {
+            get;
+        }
 
-        public double Y { get; }
+        public double Y
+        {
+            get;
+        }
 
         public bool Equals(MapPosition other) => X.Equals(other.X) && Y.Equals(other.Y);
 

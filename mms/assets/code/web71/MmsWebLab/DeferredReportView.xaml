@@ -1,0 +1,10 @@
+<UserControl
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:MmsWebLab"
+    x:Class="MmsWebLab.DeferredReportView">
+    <Grid>
+        <TextBlock x:Name="Status" Text="{Binding LoadingStatus, Mode=OneWay}" Margin="12" TextWrapping="Wrap"/>
+        <ContentControl x:Name="ReportHost" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch"/>
+    </Grid>
+</UserControl>

@@ -4,36 +4,39 @@ namespace IndependentDemo.Core
 {
     public sealed class Measurement
     {
-#region Properties
-        public int Id { get; }
+        #region Properties
+        public int Id
+        {
+            get;
+        }
 
         public int JobID => 1 + Lot * 6 + Id / 640 % 6;
+
+        public int GroupNumber => 1 + Id % 3;
 
         public int Seq => Id;
 
         public bool NoImageInfo => Id % 291 == 0;
 
-        public int Lot { get; }
+        public int Lot => Id % 2;
 
-        public int Die { get; }
+        public int Die => (Id / 2) % 20;
 
-        public int X { get; }
+        public int X => (Id / 40) % 4;
 
-        public int Y { get; }
+        public int Y => (Id / 40) % 16 / 4;
 
-        public double CD { get; }
+        public double CD
+        {
+            get;
+        }
 
         public string Label => $"Lot {Lot + 1} / Die {Die} / #{Id} / CD {CD:F3}";
-#endregion
-#region Constructors
+        #endregion
+        #region Constructors
         public Measurement(int id, int seed = 0)
         {
             Id = id;
-            Lot = id % 2;
-            Die = (id / 2) % 20;
-            int shot = (id / 40) % 16;
-            X = shot % 4;
-            Y = shot / 4;
             // 동일 seed를 재사용하면 같은 분석 데이터를 다시 열 수 있다.
             uint noise = unchecked((uint)(id + seed) * 2654435761u);
             noise ^= noise >> 16;
@@ -41,8 +44,8 @@ namespace IndependentDemo.Core
             double drift = GetDrift(kind);
             CD = 29.5 + drift + (noise / (double)uint.MaxValue - 0.5) * 2.5;
         }
-#endregion
-#region Methods
+        #endregion
+        #region Methods
         // 정상 편차, 반경 방향 편차, 국소 편차, Lot 간 편차를 구분한다.
         private double GetDrift(int kind)
         {
@@ -60,6 +63,6 @@ namespace IndependentDemo.Core
                     return 0;
             }
         }
-#endregion
+        #endregion
     }
 }

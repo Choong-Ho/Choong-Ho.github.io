@@ -1,79 +1,81 @@
 <UserControl
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
+    xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
     xmlns:local="clr-namespace:MmsWebLab"
     xmlns:viz="clr-namespace:MmsWebLab;assembly=Demo.Web.Visualization"
-    xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
     x:Class="MmsWebLab.ReportView"
-    x:Name="ReportRoot">
+    x:Name="ReportRoot"
+    VerticalAlignment="Top">
     <Grid Margin="6">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,8">
             <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="Lot" VerticalAlignment="Center"/>
                 <ComboBox
                     Width="94"
+                    a11y:BrowserAccessibility.Name="Lot 필터"
                     ItemsSource="{Binding LotLabels, Mode=OneTime}"
                     SelectedItem="{Binding SelectedLotLabel, Mode=TwoWay}"
                     Margin="6,0" />
                 <TextBlock Text="Die" VerticalAlignment="Center"/>
                 <ComboBox
                     Width="94"
+                    a11y:BrowserAccessibility.Name="Die 필터"
                     ItemsSource="{Binding DieLabels, Mode=OneTime}"
                     SelectedItem="{Binding SelectedDieLabel, Mode=TwoWay}"
                     Margin="6,0" />
                 <Button
                     Content="필터 초기화"
-                    Command="{Binding ResetFilterCommand}"
+                    Command="{Binding ResetFilterCommand, Mode=OneWay}"
                     Margin="6,0" />
                 <CheckBox
                     Content="전체 선택"
                     IsChecked="{Binding AllSelected, Mode=OneWay}"
                     Command="{Binding ToggleAllCommand, Mode=OneTime}"
                     Margin="6,0" />
-                <Button Content="제외" Command="{Binding ExcludeCommand}"/>
+                <Button Content="제외" Command="{Binding ExcludeCommand, Mode=OneWay}"/>
                 <Button
                     Content="복원"
-                    Command="{Binding RestoreCommand}"
+                    Command="{Binding RestoreCommand, Mode=OneWay}"
                     Margin="6,0" />
-                <Button Content="색상 범위 변경" Command="{Binding RangeCommand}"/>
-                <Button
-                    Content="썸네일 보기"
-                    Margin="6,0"
-                    Command="{Binding ShowThumbnailsCommand, ElementName=ReportRoot}" />
-                <Button Content="CSV 저장" Command="{Binding ExportCommand}"/>
+                <CheckBox Content="맵·차트 선택에 따라 목록 구성"
+                    IsChecked="{Binding ThumbnailModule.ShowSelectedOnly, Mode=TwoWay}" Margin="6,0"/>
+                <Button Content="색상 범위 변경" Command="{Binding RangeCommand, Mode=OneWay}"/>
+                <Button Content="썸네일 보기" Click="OnShowThumbnails" Margin="6,0" />
+                <Button Content="CSV 저장" Command="{Binding ExportCommand, Mode=OneWay}"/>
             </WrapPanel>
             <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="맵 모드" Margin="4"/>
                 <ComboBox
                     Width="84"
+                    a11y:BrowserAccessibility.Name="맵 표시 모드"
                     ItemsSource="{Binding Map.Options.Modes, Mode=OneTime}"
                     SelectedItem="{Binding MapMode, Mode=TwoWay}" />
                 <TextBlock Text="보간 해상도" Margin="8,4"/>
                 <ComboBox
                     Width="74"
+                    a11y:BrowserAccessibility.Name="보간 해상도"
                     ItemsSource="{Binding Resolutions, Mode=OneTime}"
                     SelectedItem="{Binding MapResolution, Mode=TwoWay}" />
                 <TextBlock Text="표시 소수점" Margin="8,4"/>
                 <ComboBox
                     Width="64"
+                    a11y:BrowserAccessibility.Name="표시 소수점"
                     ItemsSource="{Binding Map.Options.DecimalPlaces, Mode=OneTime}"
                     SelectedItem="{Binding MapDigits, Mode=TwoWay}" />
                 <Button
                     Content="공통 Dialog로 표시 옵션 변경"
-                    Command="{Binding OptionsCommand}"
+                    Command="{Binding OptionsCommand, Mode=OneWay}"
                     Margin="8,0" />
                 <CheckBox
                     Content="측정 위치 표시"
                     IsChecked="{Binding ShowDefects, Mode=TwoWay}"
                     Margin="6,4" />
-                <CheckBox
-                    Content="이동 모드"
-                    IsChecked="{Binding MoveMode, Mode=TwoWay}"
-                    Margin="10,4" />
             </WrapPanel>
             <Border
                 Background="{StaticResource LabPanel}"
@@ -82,152 +84,144 @@
                 Padding="10,6"
                 Margin="0,2,0,0">
                 <TextBlock
-                    Text="{Binding Status}"
+                    Text="{Binding Status, Mode=OneWay}"
                     TextWrapping="Wrap"
                     Margin="0"
                     FontSize="14"
                     FontWeight="SemiBold" />
             </Border>
         </StackPanel>
-        <ScrollViewer
-            x:Name="ReportScroll"
-            Grid.Row="1"
-            HorizontalScrollBarVisibility="Disabled"
-            VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <WrapPanel Orientation="Horizontal" Margin="0,4,0,10">
-                    <Border
-                        Style="{StaticResource PanelCard}"
-                        Margin="0,0,8,8">
-                        <StackPanel>
-                            <TextBlock Text="WaferMap · Die 개요" Style="{StaticResource SectionTitle}"/>
-                            <WrapPanel Orientation="Horizontal">
-                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotAVisibility}">
-                                    <TextBlock
-                                        Text="LOT A / Wafer"
-                                        FontWeight="SemiBold"
-                                        HorizontalAlignment="Center"
-                                        Margin="0,2,0,6" />
-                                    <viz:MapView
-                                        Lot="0"
-                                        Model="{Binding Map}"
-                                        MoveMode="{Binding MoveMode}"
-                                        PointCommand="{Binding PointCommand}"
-                                        RegionCommand="{Binding RegionCommand}"
-                                        FocusCommand="{Binding FocusCommand}"
-                                        Visibility="{Binding LotAVisibility}"
-                                        HorizontalAlignment="Center" />
-                                </StackPanel>
-                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotBVisibility}">
-                                    <TextBlock
-                                        Text="LOT B / Wafer"
-                                        FontWeight="SemiBold"
-                                        HorizontalAlignment="Center"
-                                        Margin="0,2,0,6" />
-                                    <viz:MapView
-                                        Lot="1"
-                                        Model="{Binding MapB}"
-                                        MoveMode="{Binding MoveMode}"
-                                        PointCommand="{Binding PointCommand}"
-                                        RegionCommand="{Binding RegionCommand}"
-                                        FocusCommand="{Binding FocusCommand}"
-                                        Visibility="{Binding LotBVisibility}"
-                                        HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-                    <Border
-                        Style="{StaticResource PanelCard}"
-                        Margin="0">
-                        <StackPanel>
-                            <TextBlock Text="DieMap · Shot 상세" Style="{StaticResource SectionTitle}"/>
-                            <WrapPanel Orientation="Horizontal">
-                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotAVisibility}">
-                                    <TextBlock
-                                        Text="LOT A / Die"
-                                        FontWeight="SemiBold"
-                                        HorizontalAlignment="Center"
-                                        Margin="0,2,0,6" />
-                                    <viz:MapView
-                                        Lot="0"
-                                        IsDie="True"
-                                        Model="{Binding DieMap}"
-                                        MoveMode="{Binding MoveMode}"
-                                        PointCommand="{Binding PointCommand}"
-                                        RegionCommand="{Binding RegionCommand}"
-                                        Visibility="{Binding LotAVisibility}"
-                                        HorizontalAlignment="Center" />
-                                </StackPanel>
-                                <StackPanel Margin="0,0,12,6" Visibility="{Binding LotBVisibility}">
-                                    <TextBlock
-                                        Text="LOT B / Die"
-                                        FontWeight="SemiBold"
-                                        HorizontalAlignment="Center"
-                                        Margin="0,2,0,6" />
-                                    <viz:MapView
-                                        Lot="1"
-                                        IsDie="True"
-                                        Model="{Binding DieMapB}"
-                                        MoveMode="{Binding MoveMode}"
-                                        PointCommand="{Binding PointCommand}"
-                                        RegionCommand="{Binding RegionCommand}"
-                                        Visibility="{Binding LotBVisibility}"
-                                        HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-                </WrapPanel>
-                <Border Style="{StaticResource PanelCard}" Margin="0,0,0,10">
-                    <local:ChartPanelView DataContext="{Binding ChartModule, Mode=OneTime}" Margin="0"/>
-                </Border>
-                <Grid Margin="0,0,0,8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="300"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource PanelCard}" Margin="0,0,5,0">
-                        <StackPanel>
-                            <TextBlock
-                                Text="상세 계측 목록 · 전체 데이터 유지"
-                                FontWeight="Bold"
-                                Style="{StaticResource SectionTitle}" />
-                            <local:DetailPanelView DataContext="{Binding DetailModule, Mode=OneTime}"/>
-                        </StackPanel>
-                    </Border>
-                    <Border
-                        Grid.Column="1"
-                        Style="{StaticResource PanelCard}"
-                        Margin="5,0,0,0">
-                        <StackPanel>
-                            <TextBlock
-                                Text="Job별 썸네일 · 수직 Standard / 수평 Recycling"
-                                FontWeight="Bold"
-                                Margin="0,12,0,6" />
-                            <WrapPanel Orientation="Horizontal">
-                                <CheckBox Content="실제 HTTP 이미지 요청" IsChecked="{Binding HttpMode, Mode=TwoWay}"/>
-                                <TextBlock Text="크기" Margin="12,4"/>
-                                <ComboBox
-                                    Width="70"
-                                    ItemsSource="{Binding ImageSizes, Mode=OneTime}"
-                                    SelectedItem="{Binding ImageSize, Mode=TwoWay}" />
-                                <TextBlock Text="지연(ms)" Margin="12,4"/>
-                                <ComboBox
-                                    Width="70"
-                                    ItemsSource="{Binding ImageDelays, Mode=OneTime}"
-                                    SelectedItem="{Binding ImageDelay, Mode=TwoWay}" />
-                                <Button
-                                    Content="재조회"
-                                    Command="{Binding RetryCommand}"
-                                    Margin="8,0" />
-                            </WrapPanel>
-                            <TextBlock Text="{Binding ImageStatus}" Margin="0,4"/>
-                            <local:ThumbnailPanelView DataContext="{Binding ThumbnailModule, Mode=OneTime}"/>
-                        </StackPanel>
-                    </Border>
-                </Grid>
+        <StackPanel Grid.Row="1">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="{Binding AnalysisStatus, Mode=OneWay}" VerticalAlignment="Center" />
+                <Button Content="다시 분석" Command="{Binding RetryAnalysisCommand, Mode=OneTime}" Visibility="{Binding RetryAnalysisVisibility, Mode=OneWay}" Margin="8,0" />
             </StackPanel>
-        </ScrollViewer>
+            <controls:ResponsiveColumnsPanel IsHitTestVisible="{Binding IsAnalysisReady, Mode=OneWay}" MinimumColumnWidth="510" MaximumColumns="2" Gap="10" Margin="0,0,0,10">
+                <Border
+                    Style="{StaticResource PanelCard}"
+                    VerticalAlignment="Stretch">
+                    <StackPanel>
+                        <TextBlock Text="WaferMap · Die 개요" Style="{StaticResource SectionTitle}"/>
+                        <controls:ResponsiveColumnsPanel MinimumColumnWidth="235" MaximumColumns="2" Gap="8">
+                            <StackPanel Visibility="{Binding LotAVisibility, Mode=OneWay}">
+                                <TextBlock
+                                    Text="LOT A / Wafer"
+                                    FontWeight="SemiBold"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,2,0,6" />
+                                <viz:MapView
+                                    Lot="0"
+                                    Model="{Binding Map, Mode=OneWay}"
+                                    PointCommand="{Binding PointCommand, Mode=OneWay}"
+                                    RegionCommand="{Binding RegionCommand, Mode=OneWay}"
+                                    FocusCommand="{Binding FocusCommand, Mode=OneWay}"
+                                    OriginalImageCommand="{Binding OriginalImageCommand, Mode=OneTime}"
+                                    Visibility="{Binding LotAVisibility, Mode=OneWay}"
+                                    HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding LotBVisibility, Mode=OneWay}">
+                                <TextBlock
+                                    Text="LOT B / Wafer"
+                                    FontWeight="SemiBold"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,2,0,6" />
+                                <viz:MapView
+                                    Lot="1"
+                                    Model="{Binding MapB, Mode=OneWay}"
+                                    PointCommand="{Binding PointCommand, Mode=OneWay}"
+                                    RegionCommand="{Binding RegionCommand, Mode=OneWay}"
+                                    FocusCommand="{Binding FocusCommand, Mode=OneWay}"
+                                    OriginalImageCommand="{Binding OriginalImageCommand, Mode=OneTime}"
+                                    Visibility="{Binding LotBVisibility, Mode=OneWay}"
+                                    HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                        </controls:ResponsiveColumnsPanel>
+                    </StackPanel>
+                </Border>
+                <Border
+                    Style="{StaticResource PanelCard}"
+                    VerticalAlignment="Stretch">
+                    <StackPanel>
+                        <TextBlock Text="DieMap · Shot 상세" Style="{StaticResource SectionTitle}"/>
+                        <controls:ResponsiveColumnsPanel MinimumColumnWidth="235" MaximumColumns="2" Gap="8">
+                            <StackPanel Visibility="{Binding LotAVisibility, Mode=OneWay}">
+                                <TextBlock
+                                    Text="LOT A / Die"
+                                    FontWeight="SemiBold"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,2,0,6" />
+                                <viz:MapView
+                                    Lot="0"
+                                    IsDie="True"
+                                    Model="{Binding DieMap, Mode=OneWay}"
+                                    PointCommand="{Binding PointCommand, Mode=OneWay}"
+                                    RegionCommand="{Binding RegionCommand, Mode=OneWay}"
+                                    Visibility="{Binding LotAVisibility, Mode=OneWay}"
+                                    HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding LotBVisibility, Mode=OneWay}">
+                                <TextBlock
+                                    Text="LOT B / Die"
+                                    FontWeight="SemiBold"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,2,0,6" />
+                                <viz:MapView
+                                    Lot="1"
+                                    IsDie="True"
+                                    Model="{Binding DieMapB, Mode=OneWay}"
+                                    PointCommand="{Binding PointCommand, Mode=OneWay}"
+                                    RegionCommand="{Binding RegionCommand, Mode=OneWay}"
+                                    Visibility="{Binding LotBVisibility, Mode=OneWay}"
+                                    HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                        </controls:ResponsiveColumnsPanel>
+                    </StackPanel>
+                </Border>
+            </controls:ResponsiveColumnsPanel>
+            <Border IsHitTestVisible="{Binding IsAnalysisReady, Mode=OneWay}" Style="{StaticResource PanelCard}" Margin="0,0,0,10">
+                <local:ChartPanelView DataContext="{Binding ChartModule, Mode=OneTime}" HitCommand="{Binding HitCommand, Mode=OneTime}" Margin="0"/>
+            </Border>
+            <StackPanel Margin="0,0,0,8">
+                <Border Style="{StaticResource PanelCard}" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock
+                            Text="상세 계측 목록 · 전체 데이터 유지"
+                            FontWeight="Bold"
+                            Style="{StaticResource SectionTitle}" />
+                        <local:DetailPanelView DataContext="{Binding DetailModule, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+                <Border
+                    x:Name="ThumbnailSection"
+                    Style="{StaticResource PanelCard}">
+                    <StackPanel>
+                        <TextBlock
+                            Text="Job별 썸네일 · 수직 Standard / 수평 Recycling"
+                            Style="{StaticResource SectionTitle}" />
+                        <WrapPanel Orientation="Horizontal">
+                            <CheckBox Content="실제 HTTP 이미지 요청" IsChecked="{Binding HttpMode, Mode=TwoWay}"/>
+                            <TextBlock Text="크기" Margin="12,4"/>
+                            <ComboBox
+                                Width="70"
+                                a11y:BrowserAccessibility.Name="썸네일 이미지 크기"
+                                ItemsSource="{Binding ImageSizes, Mode=OneTime}"
+                                SelectedItem="{Binding ImageSize, Mode=TwoWay}" />
+                            <TextBlock Text="지연(ms)" Margin="12,4"/>
+                            <ComboBox
+                                Width="70"
+                                a11y:BrowserAccessibility.Name="이미지 요청 지연"
+                                ItemsSource="{Binding ImageDelays, Mode=OneTime}"
+                                SelectedItem="{Binding ImageDelay, Mode=TwoWay}" />
+                            <Button
+                                Content="재조회"
+                                Command="{Binding RetryCommand, Mode=OneWay}"
+                                Margin="8,0" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding ImageStatus, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4"/>
+                        <local:ThumbnailPanelView DataContext="{Binding ThumbnailModule, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
     </Grid>
 </UserControl>

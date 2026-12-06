@@ -13,15 +13,17 @@
     <PackageReference Include="ReactiveUI" Version="20.1.63" />
     <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
     <Compile Include="ICurrent.cs" />
+    <Compile Include="BrowserAccessibility.cs" />
     <Compile Include="LifetimeViewModel.cs" />
+    <Compile Include="OwnedSubscriptions.cs" />
     <Compile Include="DisposableCollection.cs" />
     <Compile Include="IViewType.cs" />
     <Compile Include="IParent.cs" />
-    <Compile Include="ViewCommand.cs" />
     <Compile Include="DialogBaseViewModel.cs" />
     <Compile Include="BaseItemViewModel.cs" />
     <Compile Include="NotifyPropertyChanged.cs" />
     <Compile Include="BaseViewModel.cs" />
+    <Compile Include="RasterSurface.cs" />
     <Compile Include="TabItemContentViewModel.cs" />
   </ItemGroup>
 </Project>

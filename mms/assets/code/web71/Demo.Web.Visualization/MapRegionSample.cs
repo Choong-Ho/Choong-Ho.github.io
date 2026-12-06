@@ -6,14 +6,23 @@ namespace MmsWebLab
     // 측정 ID는 기존 Defect 모델이 소유하므로 영역에서 다시 복제하지 않는다.
     public sealed class MapRegionSample
     {
-#region Properties
-        public MapPosition Position { get; }
+        #region Properties
+        public MapPosition Position
+        {
+            get;
+        }
 
-        public MapSample[] Defects { get; }
+        public MapSample[] Defects
+        {
+            get;
+        }
 
-        public double Average { get; }
-#endregion
-#region Constructors
+        public double Average
+        {
+            get;
+        }
+        #endregion
+        #region Constructors
         public MapRegionSample(MapPosition position, MapSample[] defects)
         {
             Position = position;
@@ -28,6 +37,6 @@ namespace MmsWebLab
 
             Average = count == 0 ? 0 : sum / count;
         }
-#endregion
+        #endregion
     }
 }

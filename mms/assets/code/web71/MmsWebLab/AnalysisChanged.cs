@@ -1,24 +1,44 @@
-using System.Collections.Generic;
+using IndependentDemo.Core;
 
 namespace IndependentDemo.Desktop
 {
     public sealed class AnalysisChanged
     {
-        public AnalysisChanged(string parent, string source, int[] selectedIds, bool isSelection)
+        #region Properties
+        public string ParentGUID
+        {
+            get;
+        }
+
+        public string CurrentGUID
+        {
+            get;
+        }
+
+        public int SelectionCount
+        {
+            get;
+        }
+
+        public bool IsSelection
+        {
+            get;
+        }
+
+        public SelectionDelta Delta
+        {
+            get;
+        }
+        #endregion
+        #region Constructors
+        public AnalysisChanged(string parent, string source, int count, bool isSelection, SelectionDelta delta)
         {
             ParentGUID = parent;
             CurrentGUID = source;
-            // 발행자가 준비한 배열을 전달받아 읽기 전용 계약으로 사용한다.
-            SelectedIds = selectedIds;
+            SelectionCount = count;
             IsSelection = isSelection;
+            Delta = delta;
         }
-
-        public IReadOnlyList<int> SelectedIds { get; }
-
-        public bool IsSelection { get; }
-
-        public string ParentGUID { get; }
-
-        public string CurrentGUID { get; }
+        #endregion
     }
 }

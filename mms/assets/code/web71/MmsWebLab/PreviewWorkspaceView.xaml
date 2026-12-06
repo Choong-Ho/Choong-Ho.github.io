@@ -5,123 +5,121 @@
     xmlns:search="clr-namespace:MmsWebLab;assembly=Demo.Web.Search"
     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
     xmlns:local="clr-namespace:MmsWebLab"
+    xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
     x:Class="MmsWebLab.PreviewWorkspaceView"
-    x:Name="PreviewRoot">
+    x:Name="PreviewRoot"
+    VerticalAlignment="Top">
     <UserControl.Resources>
         <local:PreviewDoubleClickConverter x:Key="PreviewDoubleClick"/>
     </UserControl.Resources>
-    <ScrollViewer
-        HorizontalScrollBarVisibility="Disabled"
-        VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="12">
-            <ItemsControl ItemsSource="{Binding Finders, Mode=OneTime}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <search:StandardDataFinderView Width="140" Height="218" Margin="3"/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <WrapPanel Orientation="Horizontal" Margin="0,10">
-                <Button
-                    Content="검색"
-                    Command="{Binding SearchCommand}"
-                    Padding="12,5"
-                    Background="{StaticResource LabAccent}"
-                    Foreground="{StaticResource LabAccentText}" />
-                <Button
-                    Content="이전 페이지"
-                    Command="{Binding PageCommand, ElementName=PreviewRoot, Mode=OneTime}"
-                    CommandParameter="previous"
-                    Margin="8,0" />
-                <Button
-                    Content="다음 페이지"
-                    Command="{Binding PageCommand, ElementName=PreviewRoot, Mode=OneTime}"
-                    CommandParameter="next" />
-                <TextBlock Text="{Binding PreviewStatus}" TextWrapping="Wrap" Margin="12,5"/>
-            </WrapPanel>
-            <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="팔레트" Margin="4"/>
-                <ComboBox
-                    Width="90"
-                    ItemsSource="{Binding Palettes, Mode=OneTime}"
-                    SelectedItem="{Binding Palette, Mode=TwoWay}" />
-                <TextBlock Text="최소" Margin="8,4"/>
-                <TextBox Width="56" Text="{Binding MinimumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                <TextBlock Text="최대" Margin="8,4"/>
-                <TextBox Width="56" Text="{Binding MaximumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                <Button
-                    Content="색상 적용"
-                    Command="{Binding ApplyRangeCommand}"
-                    Margin="8,0" />
-                <TextBlock
-                    Text="{Binding RangeError}" TextWrapping="Wrap"
-                    Foreground="Red"
-                    Margin="4" />
-            </WrapPanel>
-            <controls:ImageListBox
-                x:Name="PreviewList"
-                ItemsSource="{Binding Previews, Mode=OneWay}"
-                ItemAppliedCommand="{Binding ItemAppliedCommand, Mode=OneTime}"
-                ItemReleasedCommand="{Binding ItemReleasedCommand, Mode=OneTime}"
-                Height="520"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                ScrollViewer.VerticalScrollBarVisibility="Auto">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <controls:VirtualizingWrapPanel
-                            ItemWidth="198"
-                            ItemHeight="280" />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Border
-                            BorderBrush="{StaticResource LabBorder}"
-                            BorderThickness="1"
-                            Background="White"
-                            Padding="8"
-                            Margin="4"
-                            Width="190">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="44"/>
-                                    <RowDefinition Height="160"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="{Binding Header, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                <Image
-                                    Grid.Row="1"
-                                    Source="{Binding Source.Image, Mode=OneWay}"
-                                    Width="160"
-                                    Height="160"
-                                    Stretch="Uniform">
-                                    <i:Interaction.Triggers>
-                                        <i:EventTrigger EventName="MouseLeftButtonDown">
-                                            <i:InvokeCommandAction
-                                                Command="{Binding OpenCommand, Mode=OneWay}"
-                                                EventArgsConverter="{StaticResource PreviewDoubleClick}"
-                                                EventArgsConverterParameter="{Binding}" />
-                                        </i:EventTrigger>
-                                    </i:Interaction.Triggers>
-                                </Image>
-                                <Button
-                                    Grid.Row="2"
-                                    Margin="0,6,0,0"
-                                    Content="Report 열기 / 재사용"
-                                    Command="{Binding OpenCommand, Mode=OneWay}"
-                                    CommandParameter="{Binding Metadata, Mode=OneWay}"
-                                    Background="{StaticResource LabAccent}"
-                                    Foreground="{StaticResource LabAccentText}" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </controls:ImageListBox>
-        </StackPanel>
-    </ScrollViewer>
+    <StackPanel Margin="12">
+        <ItemsControl ItemsSource="{Binding Finders, Mode=OneTime}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <search:StandardDataFinderView Width="140" Height="218" Margin="3"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <WrapPanel Orientation="Horizontal" Margin="0,10">
+            <Button
+                Content="검색"
+                Command="{Binding SearchCommand, Mode=OneWay}"
+                Padding="12,5"
+                Background="{StaticResource LabAccent}"
+                Foreground="{StaticResource LabAccentText}" />
+            <Button
+                Content="이전 페이지"
+                Margin="8,0" Click="PreviousPageClick" />
+            <Button
+                Content="다음 페이지" Click="NextPageClick" />
+            <TextBlock Text="{Binding PreviewStatus, Mode=OneWay}" TextWrapping="Wrap" Margin="12,5"/>
+        </WrapPanel>
+        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="팔레트" Margin="4"/>
+            <ComboBox
+                Width="90"
+                a11y:BrowserAccessibility.Name="CDU 팔레트"
+                ItemsSource="{Binding Palettes, Mode=OneTime}"
+                SelectedItem="{Binding Palette, Mode=TwoWay}" />
+            <TextBlock Text="최소" Margin="8,4"/>
+            <TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최소" Text="{Binding MinimumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <TextBlock Text="최대" Margin="8,4"/>
+            <TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최대" Text="{Binding MaximumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <Button
+                Content="색상 적용"
+                Command="{Binding ApplyRangeCommand, Mode=OneWay}"
+                Margin="8,0" />
+            <TextBlock
+                Text="{Binding RangeError, Mode=OneWay}" TextWrapping="Wrap"
+                Foreground="{StaticResource LabError}"
+                Margin="4" />
+        </WrapPanel>
+        <controls:ImageListBox
+            x:Name="PreviewList"
+            ItemsSource="{Binding Previews, Mode=OneWay}"
+            ItemAppliedCommand="{Binding ItemAppliedCommand, Mode=OneTime}"
+            ItemReleasedCommand="{Binding ItemReleasedCommand, Mode=OneTime}"
+            Height="520"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <controls:VirtualizingWrapPanel
+                        ItemWidth="198"
+                        ItemHeight="280" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Border
+                        BorderBrush="{StaticResource LabBorder}"
+                        BorderThickness="1"
+                        Background="White"
+                        Padding="8"
+                        Margin="4"
+                        Width="190">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="44"/>
+                                <RowDefinition Height="160"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{Binding Header, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="1" Text="{Binding Source.PreviewMessage, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource LabMuted}"/>
+                            <Image
+                                Grid.Row="1"
+                                Source="{Binding Source.Image, Mode=OneWay}"
+                                a11y:BrowserAccessibility.Name="{Binding Header, Mode=OneWay}"
+                                ToolTipService.ToolTip="{Binding Description, Mode=OneWay}"
+                                Width="160"
+                                Height="160"
+                                Stretch="Uniform">
+                                <i:Interaction.Triggers>
+                                    <i:EventTrigger EventName="MouseLeftButtonDown">
+                                        <i:InvokeCommandAction
+                                            Command="{Binding OpenCommand, Mode=OneWay}"
+                                            EventArgsConverter="{StaticResource PreviewDoubleClick}"
+                                            EventArgsConverterParameter="{Binding Mode=OneWay}" />
+                                    </i:EventTrigger>
+                                </i:Interaction.Triggers>
+                            </Image>
+                            <Button
+                                Grid.Row="2"
+                                Margin="0,6,0,0"
+                                Content="Report 열기 / 재사용"
+                                Command="{Binding OpenCommand, Mode=OneWay}"
+                                CommandParameter="{Binding Metadata, Mode=OneWay}"
+                                Background="{StaticResource LabAccent}"
+                                Foreground="{StaticResource LabAccentText}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </controls:ImageListBox>
+    </StackPanel>
 </UserControl>

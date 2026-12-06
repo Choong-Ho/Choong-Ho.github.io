@@ -7,7 +7,6 @@ namespace MmsWebLab
 {
     public sealed class PreviewDoubleClickConverter : IValueConverter
     {
-#region Methods
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             if (value is MouseButtonEventArgs e && e.ClickCount == 2 && parameter is Preview preview)
@@ -23,6 +22,5 @@ namespace MmsWebLab
         {
             throw new NotSupportedException();
         }
-#endregion
     }
 }

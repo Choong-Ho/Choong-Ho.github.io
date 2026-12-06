@@ -16,6 +16,7 @@
       <DependentUpon>StandardDataFinderView.xaml</DependentUpon>
     </Compile>
     <Compile Include="StandardData.cs" />
+    <Compile Include="CheckedListBox.cs" />
     <Page Include="StandardDataFinderView.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -518,3 +518,8 @@ span.CodeMirror-selectedtext { background: none; }
 
 /* 시연 컨테이너 자체는 스크롤 소유자가 아니다. 가상화 목록은 자체 뷰포트를 유지한다. */
 .wasm-shell{border-radius:0;overflow:hidden}.wasm-host iframe{max-width:100%;min-width:0}.wasm-toolbar small{display:inline-block;line-height:1.5}.wasm-host{isolation:isolate}
+
+/* Parent page owns vertical navigation; the live XAML layout supplies content height. */
+.wasm-host{height:620px;min-height:0;overflow:hidden}.wasm-host iframe{height:100%;width:100%;display:block;overflow:hidden}.wasm-shell{overflow:visible}
+
+.web-runtime-contracts{margin:16px 0;padding:14px 16px;border-top:1px solid var(--line,#d4d8cf);border-bottom:1px solid var(--line,#d4d8cf)}.web-runtime-contracts h3{margin:0 0 10px;font-size:15px}.web-runtime-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}.web-runtime-flow article{min-width:0;padding:8px 0;border-bottom:1px solid #e5e5dc}.web-runtime-flow p{margin:5px 0;font-size:13px}.web-runtime-flow .web-code-link{border:0;background:none;padding:0;color:#47614e;text-decoration:underline;text-underline-offset:3px;text-align:left;font-weight:600;font-size:14px;cursor:pointer;box-shadow:none}.web-runtime-flow .web-code-link:hover{color:#233b2b}.web-runtime-flow .web-code-link:focus-visible{outline:2px solid #47614e;outline-offset:3px}@media(max-width:700px){.web-runtime-flow{grid-template-columns:1fr}}

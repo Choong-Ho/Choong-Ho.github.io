@@ -8,10 +8,14 @@ namespace IndependentDemo.Desktop
     // 공통 화면과 검색 상호작용은 기반 클래스에 남기고, 실제 조회 규칙만 파생 타입에 둔다.
     public sealed class LotStandardDataFinderViewModel : StandardDataFinderViewModel
     {
+        #region Constructors
         public LotStandardDataFinderViewModel(string parentGUID, string field, IEnumerable<string> values) : base(parentGUID, field, values)
         {
         }
 
+        #endregion
+
+        #region Methods
         protected override IEnumerable<StandardData> GetStandardDatas(string keyword, CancellationToken token)
         {
             return string.IsNullOrEmpty(keyword) ? AllItems : Filter(keyword, token);
@@ -33,5 +37,6 @@ namespace IndependentDemo.Desktop
         {
             return GetCheckedConditions();
         }
+        #endregion
     }
 }

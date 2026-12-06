@@ -1,15 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Threading;
 
 namespace IndependentDemo.Core
 {
     public sealed class TabWorkspace<T>
         where T : class, ITabSession
     {
+        #region Fields
         private readonly Dictionary<string, TabEntry<T>> _index = new Dictionary<string, TabEntry<T>>(StringComparer.Ordinal);
         private readonly ObservableCollection<TabEntry<T>> _items = new ObservableCollection<TabEntry<T>>();
         private readonly Dictionary<string, T> _closing = new Dictionary<string, T>(StringComparer.Ordinal);
@@ -17,7 +19,12 @@ namespace IndependentDemo.Core
         private readonly Action _verifyAccess;
         private readonly int _maxOpen;
         private bool _mutating, _shutdown, _batch;
+        private bool _selectionDirty;
+        private Task _shutdownTask;
+        private readonly WorkspaceItems _notifications;
 
+        #endregion
+        #region Constructors
         public TabWorkspace(Action verifyAccess, int maxOpen = 12)
         {
             _verifyAccess = verifyAccess ?? throw new ArgumentNullException(nameof(verifyAccess));
@@ -27,19 +34,91 @@ namespace IndependentDemo.Core
             }
 
             _maxOpen = maxOpen;
-            Items = new ReadOnlyObservableCollection<TabEntry<T>>(_items);
+            _notifications = new WorkspaceItems(_items);
+            Items = _notifications;
         }
 
-        public ReadOnlyObservableCollection<TabEntry<T>> Items { get; }
+        #endregion
+        #region Properties
+        public ReadOnlyObservableCollection<TabEntry<T>> Items
+        {
+            get;
+        }
 
-        public TabEntry<T> Selected { get; private set; }
+        public TabEntry<T> Selected
+        {
+            get;
+            private set;
+        }
 
         public bool IsChanging => _mutating || _batch || _shutdown;
 
+        public long HeadersAdded
+        {
+            get;
+            private set;
+        }
+
+        public long SessionsCreated
+        {
+            get;
+            private set;
+        }
+
+        public long SelectionsReused
+        {
+            get;
+            private set;
+        }
+
+        public long HeadersRemoved
+        {
+            get;
+            private set;
+        }
+
+        public long SessionsClosed
+        {
+            get;
+            private set;
+        }
+
+        public int ClosingCount => _closing.Count;
+
+        #endregion
+        #region Events
         // View 호스트는 세션 종료 전에 화면 콘텐츠를 동기적으로 분리한다.
         public event Action<TabEntry<T>> Releasing;
 
         public event Action SelectionChanged;
+        #endregion
+
+        #region Methods
+        // 사용자 입력의 정상적인 거절은 예외가 아닌 결과로 표현한다.
+        // 실제 Add/Open은 소유권 불변식에 대한 방어 검증을 계속 수행한다.
+        public bool TryCheckOpen(string key, out string reason)
+        {
+            _verifyAccess();
+            if (IsChanging)
+            {
+                reason = "Report 변경 작업 중입니다.";
+            }
+            else if (_closing.ContainsKey(key))
+            {
+                reason = "이 Report의 종료 작업이 진행 중입니다.";
+            }
+            else if (!_index.ContainsKey(key) && _items.Count + _closing.Count >= _maxOpen)
+            {
+                reason = $"Report는 최대 {_maxOpen}개까지 열 수 있습니다. 기존 Report를 닫아 주세요.";
+            }
+            else
+            {
+                reason = null;
+                return true;
+            }
+
+            return false;
+        }
 
         // 단순 추가는 선택이나 분석 데이터 생성을 유발하지 않는다.
         public TabEntry<T> AddDeferred(string key, string title, bool isPinned, Func<T> factory)
@@ -70,7 +149,8 @@ namespace IndependentDemo.Core
             {
                 var entry = new TabEntry<T>(key, title, isPinned, factory);
                 _index.Add(key, entry);
-                _items.Add(entry);
+                HeadersAdded++;
+                _notifications.Change(() => _items.Add(entry));
                 return entry;
             }
             finally
@@ -119,8 +199,13 @@ namespace IndependentDemo.Core
 
                 var entry = new TabEntry<T>(key, session);
                 _index.Add(key, entry);
-                _items.Add(entry);
-                SetSelected(entry);
+                HeadersAdded++;
+                SessionsCreated++;
+                // Collection observers see a committed header. Their failure
+                // must not skip the remaining selection/activation boundary.
+                ResourceCleanup.RunAll(
+                    () => _notifications.Change(() => _items.Add(entry)),
+                    () => SetSelected(entry));
                 return entry;
             }
             finally
@@ -149,6 +234,11 @@ namespace IndependentDemo.Core
                     }
 
                     entry.AttachSession(session);
+                    SessionsCreated++;
+                }
+                else
+                {
+                    SelectionsReused++;
                 }
 
                 SetSelected(entry);
@@ -161,16 +251,24 @@ namespace IndependentDemo.Core
 
         private void SetSelected(TabEntry<T> entry)
         {
-            if (ReferenceEquals(Selected, entry))
+            if (!ReferenceEquals(Selected, entry))
             {
-                return;
+                Selected = entry;
+                _selectionDirty = true;
             }
 
-            Selected = entry;
-            if (!_batch)
+            if (!_batch && _selectionDirty)
             {
-                SelectionChanged?.Invoke();
+                PublishSelection();
             }
+        }
+
+        private void PublishSelection()
+        {
+            // A failed View creation is retried by an explicit reselection
+            // instead of treating a committed selection as synchronized.
+            ResourceCleanup.RunNotifications(SelectionChanged);
+            _selectionDirty = false;
         }
 
         public Task CloseAsync(string key)
@@ -200,7 +298,7 @@ namespace IndependentDemo.Core
             _mutating = true;
             try
             {
-                _items.Move(_items.IndexOf(entry), targetIndex);
+                _notifications.Change(() => _items.Move(_items.IndexOf(entry), targetIndex));
             }
             finally
             {
@@ -225,22 +323,31 @@ namespace IndependentDemo.Core
             await RemoveBatchAsync(_items.Where(x => !x.IsPinned).ToArray());
         }
 
-        public async Task ShutdownAsync()
+        public Task ShutdownAsync()
         {
             _verifyAccess();
-            if (_mutating)
+            if (_shutdownTask != null)
+            {
+                return _shutdownTask;
+            }
+
+            if (_mutating || _batch)
             {
                 throw new InvalidOperationException("Reentrant workspace change.");
             }
 
+            return ResourceCleanup.RunOnceAsync(ref _shutdownTask, ShutdownCoreAsync);
+        }
+
+        private async Task ShutdownCoreAsync()
+        {
             _shutdown = true;
             var pending = _pending.ToArray();
-            await Task.WhenAll(pending.Concat(new[] { RemoveBatchAsync(_items.ToArray()) }));
+            await ResourceCleanup.AwaitAllAsync(pending.Concat(new[] { RemoveBatchAsync(_items.ToArray()) }));
         }
 
         private async Task RemoveBatchAsync(TabEntry<T>[] entries)
         {
-            var previous = Selected;
             var jobs = new List<Task>();
             _batch = true;
             try
@@ -255,12 +362,12 @@ namespace IndependentDemo.Core
                 _batch = false;
             }
 
-            if (!ReferenceEquals(previous, Selected))
+            if (_selectionDirty)
             {
                 _mutating = true;
                 try
                 {
-                    SelectionChanged?.Invoke();
+                    PublishSelection();
                 }
                 catch (Exception ex)
                 {
@@ -272,7 +379,7 @@ namespace IndependentDemo.Core
                 }
             }
 
-            await Task.WhenAll(jobs);
+            await ResourceCleanup.AwaitAllAsync(jobs);
         }
 
         private Task Remove(TabEntry<T> entry)
@@ -285,10 +392,24 @@ namespace IndependentDemo.Core
                 _closing.Add(entry.Key, entry.Session);
                 entry.ReleaseFactory();
                 _index.Remove(entry.Key);
+                HeadersRemoved++;
                 // 컬렉션 제거 및 모델 종료 전에 View를 분리한다.
                 try
                 {
-                    Releasing?.Invoke(entry);
+                    List<Exception> releaseErrors = null;
+                    foreach (var release in Delegate.EnumerateInvocationList(Releasing))
+                    {
+                        try
+                        {
+                            release(entry);
+                        }
+                        catch (Exception error)
+                        {
+                            (releaseErrors ??= new List<Exception>()).Add(error);
+                        }
+                    }
+
+                    ResourceCleanup.RethrowFailures(releaseErrors);
                 }
                 catch (Exception ex)
                 {
@@ -298,7 +419,7 @@ namespace IndependentDemo.Core
                 bool wasSelected = ReferenceEquals(Selected, entry);
                 try
                 {
-                    _items.Remove(entry);
+                    _notifications.Change(() => _items.Remove(entry));
                 }
                 catch (Exception ex)
                 {
@@ -350,19 +471,31 @@ namespace IndependentDemo.Core
         // 비동기 종료 작업의 완료 상태를 전달하고 종료 중인 키를 정리한다.
         private async Task CompleteCloseAsync(TabEntry<T> entry, List<Exception> errors, TaskCompletionSource<bool> completion)
         {
+            Task closing = null;
             try
             {
                 if (entry.IsRealized)
                 {
-                    await entry.Session.CloseAsync();
+                    closing = entry.Session.CloseAsync();
+                    await closing;
+                    SessionsClosed++;
                 }
             }
-            catch (Exception ex)
+            catch (Exception error)
             {
-                (errors ?? (errors = new List<Exception>())).Add(ex);
+                errors ??= new List<Exception>();
+                if (closing?.IsFaulted == true)
+                {
+                    errors.AddRange(closing.Exception.InnerExceptions);
+                }
+                else
+                {
+                    errors.Add(error);
+                }
             }
             finally
             {
+                entry.DetachSession();
                 _closing.Remove(entry.Key);
                 _pending.Remove(completion.Task);
                 if (errors == null)
@@ -371,7 +504,16 @@ namespace IndependentDemo.Core
                 }
                 else
                 {
-                    completion.TrySetException(errors);
+                    // Await must preserve every independent failure, not only
+                    // the first item of a multi-exception Task.
+                    try
+                    {
+                        ResourceCleanup.RethrowFailures(errors);
+                    }
+                    catch (Exception error)
+                    {
+                        completion.TrySetException(error);
+                    }
                 }
             }
         }
@@ -384,9 +526,70 @@ namespace IndependentDemo.Core
                 throw new ObjectDisposedException(nameof(TabWorkspace<T>));
             }
 
-            if (_mutating)
+            if (_mutating || _batch)
             {
                 throw new InvalidOperationException("Reentrant workspace change.");
+            }
+        }
+        #endregion
+
+        private sealed class WorkspaceItems : ReadOnlyObservableCollection<TabEntry<T>>
+        {
+            private List<Exception> _errors;
+
+            protected override event NotifyCollectionChangedEventHandler CollectionChanged;
+            protected override event PropertyChangedEventHandler PropertyChanged;
+
+            public WorkspaceItems(ObservableCollection<TabEntry<T>> source) : base(source)
+            {
+            }
+
+            public void Change(Action mutation)
+            {
+                try
+                {
+                    mutation();
+                }
+                catch (Exception error)
+                {
+                    (_errors ??= new List<Exception>()).Add(error);
+                }
+                finally
+                {
+                    var errors = _errors;
+                    _errors = null;
+                    ResourceCleanup.RethrowFailures(errors);
+                }
+            }
+
+            protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs args)
+            {
+                foreach (var observer in Delegate.EnumerateInvocationList(CollectionChanged))
+                {
+                    try
+                    {
+                        observer(this, args);
+                    }
+                    catch (Exception error)
+                    {
+                        (_errors ??= new List<Exception>()).Add(error);
+                    }
+                }
+            }
+
+            protected override void OnPropertyChanged(PropertyChangedEventArgs args)
+            {
+                foreach (var observer in Delegate.EnumerateInvocationList(PropertyChanged))
+                {
+                    try
+                    {
+                        observer(this, args);
+                    }
+                    catch (Exception error)
+                    {
+                        (_errors ??= new List<Exception>()).Add(error);
+                    }
+                }
             }
         }
     }

@@ -6,21 +6,34 @@ namespace IndependentDemo.Core
     public sealed class TabEntry<T>
         where T : class, ITabSession
     {
-#region Fields
+        #region Fields
         private Func<T> _factory;
-#endregion
-#region Properties
-        public string Key { get; }
+        #endregion
+        #region Properties
+        public string Key
+        {
+            get;
+        }
 
-        public string Title { get; }
+        public string Title
+        {
+            get;
+        }
 
-        public bool IsPinned { get; }
+        public bool IsPinned
+        {
+            get;
+        }
 
-        public T Session { get; private set; }
+        public T Session
+        {
+            get;
+            private set;
+        }
 
         public bool IsRealized => Session != null;
-#endregion
-#region Constructors
+        #endregion
+        #region Constructors
         internal TabEntry(string key, string title, bool isPinned, Func<T> factory)
         {
             Key = key;
@@ -36,8 +49,8 @@ namespace IndependentDemo.Core
             Title = session.Title;
             IsPinned = session.IsPinned;
         }
-#endregion
-#region Methods
+        #endregion
+        #region Methods
         internal T CreateSession() => _factory();
 
         internal void AttachSession(T session)
@@ -47,6 +60,8 @@ namespace IndependentDemo.Core
         }
 
         internal void ReleaseFactory() => _factory = null;
-#endregion
+
+        internal void DetachSession() => Session = null;
+        #endregion
     }
 }

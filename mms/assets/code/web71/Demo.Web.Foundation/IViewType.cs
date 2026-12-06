@@ -4,6 +4,9 @@ namespace IndependentDemo.Foundation
 {
     public interface IViewType
     {
-        Type ViewType { get; }
+        Type ViewType
+        {
+            get;
+        }
     }
 }

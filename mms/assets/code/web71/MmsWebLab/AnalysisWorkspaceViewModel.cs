@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using System.Windows;
 using IndependentDemo.Core;
 using IndependentDemo.Desktop;
 using IndependentDemo.Foundation;
@@ -59,7 +60,16 @@ namespace MmsWebLab
             }
         }
 
-        public string ReportStatus => $"열린 Report {Workspace.Items.Count} / 생성된 세션 {Workspace.Items.Count(entry => entry.IsRealized)} / {_error}";
+        public string ReportStatus => $"열린 Report {Workspace.Items.Count} / 생성된 세션 {Workspace.Items.Count(entry => entry.IsRealized)}" +
+            (string.IsNullOrEmpty(_error) ? string.Empty : $" / {_error}");
+
+        // Empty-state UI is derived from the real workspace, not a second tab state store.
+        public Visibility ReportTabsVisibility => Workspace.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility ReportEmptyVisibility => Workspace.Selected == null ? Visibility.Visible : Visibility.Collapsed;
+        public string ReportEmptyTitle => Workspace.Items.Count == 0 ? "새 분석 Report를 시작하세요" : "등록된 Report 탭을 선택하세요";
+        public string ReportEmptyMessage => Workspace.Items.Count == 0
+            ? "CDU 검색 결과에서 Report를 열거나, 위에서 계측 데이터 개수를 선택해 Report를 추가하세요."
+            : "선택한 탭의 분석 데이터와 View를 처음 생성합니다. 이미 열린 Report는 기존 View와 상태를 재사용합니다.";
 
         public int[] Counts
         {
@@ -114,11 +124,18 @@ namespace MmsWebLab
         }
         #endregion
         #region Methods
+        private void NotifyReportPresentation() => ResourceCleanup.RunAll(
+            () => OnPropertyChanged(nameof(ReportStatus)),
+            () => OnPropertyChanged(nameof(ReportTabsVisibility)),
+            () => OnPropertyChanged(nameof(ReportEmptyVisibility)),
+            () => OnPropertyChanged(nameof(ReportEmptyTitle)),
+            () => OnPropertyChanged(nameof(ReportEmptyMessage)));
+
         private void OnSelectionChanged()
         {
             ResourceCleanup.RunAll(
                 UpdateActiveReport,
-                () => OnPropertyChanged(nameof(ReportStatus)),
+                () => NotifyReportPresentation(),
                 () => OnPropertyChanged(nameof(SelectedEntry)));
         }
 
@@ -153,7 +170,7 @@ namespace MmsWebLab
             if (selected != null)
             {
                 Workspace.Open(selected.Key, () => throw new InvalidOperationException("Existing key must be reused."));
-                OnPropertyChanged(nameof(ReportStatus));
+                NotifyReportPresentation();
             }
         }
 
@@ -194,7 +211,7 @@ namespace MmsWebLab
                 Console.Error.WriteLine(error);
             }
 
-            OnPropertyChanged(nameof(ReportStatus));
+            NotifyReportPresentation();
         }
 
         private bool CheckOpen(string key)
@@ -205,7 +222,7 @@ namespace MmsWebLab
             }
 
             _error = reason;
-            OnPropertyChanged(nameof(ReportStatus));
+            NotifyReportPresentation();
             return false;
         }
 
@@ -228,7 +245,7 @@ namespace MmsWebLab
                 Console.Error.WriteLine(error);
             }
 
-            OnPropertyChanged(nameof(ReportStatus));
+            NotifyReportPresentation();
         }
 
         public Task ShutdownAsync() => IndependentDemo.Core.ResourceCleanup.RunOnceAsync(ref _shutdown, ShutdownCoreAsync);
@@ -275,7 +292,7 @@ namespace MmsWebLab
                 Console.Error.WriteLine(error);
             }
 
-            OnPropertyChanged(nameof(ReportStatus));
+            NotifyReportPresentation();
         }
         #endregion
     }

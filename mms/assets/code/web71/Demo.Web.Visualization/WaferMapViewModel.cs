@@ -106,6 +106,8 @@ namespace MmsWebLab
 
         public IReadOnlyList<MapSample> Samples => _samples;
 
+        public string LocationSummary => $"계측 위치 {_samples.Length:N0} · 합성 주의 {_samples.Count(sample => sample.First.IsWeakPoint):N0}";
+
         public IReadOnlyList<MapRegionSample> Regions => _regions;
 
         public double CellSize => MapCoordinates.CellSize(_die);
@@ -489,8 +491,10 @@ namespace MmsWebLab
                         {
                             int x = Pixel(sample.Position.X, SurfaceSize);
                             int y = Pixel(sample.Position.Y, SurfaceSize);
-                            DrawPoint(bitmap, x, y, RasterColor.FromRgb(0x354739u), 3, false);
-                            DrawPoint(bitmap, x, y, RasterColor.FromRgb(0xf8f7f2u), 2, false);
+                            // 계측점 자체를 결함으로 표현하지 않는다. 합성 주의 위치만 별도 색상/크기로 구분한다.
+                            bool weak = sample.First.IsWeakPoint;
+                            DrawPoint(bitmap, x, y, RasterColor.FromRgb(weak ? 0x963c23u : 0x536879u), weak ? 4 : 2, false);
+                            DrawPoint(bitmap, x, y, RasterColor.FromRgb(weak ? 0xf7b75cu : 0xf8fafcu), weak ? 2 : 1, false);
                         }
                     }
                 }

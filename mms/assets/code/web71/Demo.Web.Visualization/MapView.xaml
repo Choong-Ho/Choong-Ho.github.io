@@ -18,8 +18,8 @@
                 <ComboBoxItem Content="이동"/>
                 <ComboBoxItem Content="영역 확대"/>
             </ComboBox>
-            <TextBlock x:Name="ZoomPercent" Text="100%" VerticalAlignment="Center" Margin="4,0"/>
         </WrapPanel>
+        <TextBlock x:Name="ZoomPercent" Text="100%" FontSize="11" Foreground="{StaticResource LabMuted}" HorizontalAlignment="Right" Margin="0,3,4,0"/>
         <Grid
             x:Name="Viewport"
             MouseLeftButtonDown="BeginInput"
@@ -63,6 +63,7 @@
                     Visibility="Collapsed" />
             </Canvas>
         </Grid>
+        <TextBlock x:Name="LocationStatus" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{StaticResource LabInk}" Margin="0,4,0,0"/>
         <TextBlock
             x:Name="MapStatus"
             TextWrapping="Wrap"

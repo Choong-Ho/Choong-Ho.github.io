@@ -21,6 +21,7 @@
         </Grid.RowDefinitions>
         <TextBlock Text="현재 Job의 이미지 · 순환 탐색" FontWeight="SemiBold" />
         <Grid x:Name="ImageViewport" Grid.Row="1" Margin="0,8" Background="Transparent" a11y:BrowserAccessibility.Name="원본 이미지 영역" MouseEnter="OnImageEnter" MouseLeave="OnImageLeave">
+            <TextBlock Text="{Binding ImageStatus, Mode=OneWay}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{StaticResource LabMuted}" TextWrapping="Wrap"/>
             <Image Source="{Binding Image, Mode=OneWay}" a11y:BrowserAccessibility.Name="{Binding Label, Mode=OneWay}" Stretch="Uniform" />
             <controls:PathRepeatButton
                 Style="{StaticResource OriginalNavigationStyle}"

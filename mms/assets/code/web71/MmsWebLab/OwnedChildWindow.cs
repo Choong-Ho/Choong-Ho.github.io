@@ -58,7 +58,8 @@ namespace MmsWebLab
             }
 
             window.LayoutUpdated -= OnWindowLayoutUpdated;
-            BrowserViewport.Reveal(content);
+            if (window is not OriginalImageWindow)
+                BrowserViewport.Reveal(content);
         }
 
         private void OnClosed(object sender, EventArgs args)

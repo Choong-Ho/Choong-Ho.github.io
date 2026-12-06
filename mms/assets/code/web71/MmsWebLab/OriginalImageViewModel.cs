@@ -26,8 +26,15 @@ namespace MmsWebLab
         public BitmapSource Image
         {
             get => _image;
-            private set => SetPropertyChanged(ref _image, value);
+            private set
+            {
+                if (ReferenceEquals(_image, value)) return;
+                SetPropertyChanged(ref _image, value);
+                OnPropertyChanged(nameof(ImageStatus));
+            }
         }
+
+        public string ImageStatus => Image == null ? "원본 이미지 불러오는 중…" : string.Empty;
 
         internal Exception LastRequestError { get; private set; }
 

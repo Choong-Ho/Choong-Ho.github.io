@@ -16,6 +16,9 @@ namespace MmsWebLab
 
         public static bool TracePointerInput { get; set; }
         private ButtonBase _first, _previous, _next, _last;
+        private bool _pointerInside;
+        private bool _keyboardInside;
+        private bool _touchDevice;
         #endregion
         #region DependencyProperties
         public static readonly DependencyProperty LeftNavigationProperty = DependencyProperty.Register(nameof(LeftNavigation), typeof(Visibility), typeof(ThumbnailListBox), new PropertyMetadata(Visibility.Collapsed));
@@ -49,6 +52,10 @@ namespace MmsWebLab
             VisualLifetimeProbe.Track("ThumbnailListBox", this);
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+            MouseEnter += (sender, args) => { _pointerInside = true; UpdateNavigation(); };
+            MouseLeave += (sender, args) => { _pointerInside = false; UpdateNavigation(); };
+            GotFocus += (sender, args) => { _keyboardInside = true; UpdateNavigation(); };
+            LostFocus += (sender, args) => { _keyboardInside = false; UpdateNavigation(); };
         }
         #endregion
         #region Methods
@@ -95,6 +102,7 @@ namespace MmsWebLab
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            _touchDevice = OpenSilver.Interop.ExecuteJavaScriptGetResult<bool>("window.matchMedia('(hover: none)').matches");
             AttachNavigation();
             LayoutUpdated -= OnLayoutUpdated;
             LayoutUpdated += OnLayoutUpdated;
@@ -106,6 +114,8 @@ namespace MmsWebLab
             LayoutUpdated -= OnLayoutUpdated;
             DetachNavigation();
             _pointer.Reset();
+            _pointerInside = false;
+            _keyboardInside = false;
         }
 
         internal int RegisterPointer(int id, SelectionModifiers modifiers, MouseButtonEventArgs e)
@@ -129,8 +139,9 @@ namespace MmsWebLab
             // OpenSilver ScrollViewer는 sealed이므로 템플릿과 탐색 어댑터로 조합한다.
             // 가상화 호스트의 실제 스크롤 범위만 사용하며 선택이나 이미지 조회를 발생시키지 않는다.
             var scroll = _scrollViewer;
-            var left = scroll != null && scroll.HorizontalOffset > 0.01 ? Visibility.Visible : Visibility.Collapsed;
-            var right = scroll != null && scroll.HorizontalOffset + 0.01 < scroll.ScrollableWidth ? Visibility.Visible : Visibility.Collapsed;
+            bool show = _pointerInside || _keyboardInside || _touchDevice;
+            var left = show && scroll != null && scroll.HorizontalOffset > 0.01 ? Visibility.Visible : Visibility.Collapsed;
+            var right = show && scroll != null && scroll.HorizontalOffset + 0.01 < scroll.ScrollableWidth ? Visibility.Visible : Visibility.Collapsed;
             if (LeftNavigation != left)
             {
                 LeftNavigation = left;

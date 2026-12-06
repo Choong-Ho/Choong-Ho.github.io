@@ -18,57 +18,52 @@
                 FontSize="16"
                 FontWeight="Bold"
                 Foreground="{StaticResource LabAccent}" />
-            <TextBlock Text="실제 C# · XAML · 합성 계측 데이터" Foreground="{StaticResource LabMuted}"/>
+            <TextBlock Text="원본 MMS: Windows WPF / C# · 본 화면: 포트폴리오용 OpenSilver / .NET WebAssembly 독립 재구성 · 합성 데이터"
+                       Foreground="{StaticResource LabMuted}" TextWrapping="Wrap"/>
             <TextBlock
                 Text="{Binding ReportStatus, Mode=OneWay}"
                 Foreground="{StaticResource LabMuted}"
                 TextWrapping="Wrap" />
         </StackPanel>
         <TabControl Grid.Row="1" x:Name="WorkspacePages" SelectedIndex="{Binding SelectedPageIndex, Mode=TwoWay}">
-            <TabItem Header="CDU 검색 및 미리보기">
+            <TabItem Header="CDU 검색 및 미리보기" Style="{StaticResource WorkspacePageTabStyle}" HeaderTemplate="{StaticResource SearchWorkspaceHeader}">
                 <local:PreviewWorkspaceView DataContext="{Binding PreviewModel, Mode=OneTime}"/>
             </TabItem>
-            <TabItem Header="분석 Report">
+            <TabItem Header="분석 Report" Style="{StaticResource WorkspacePageTabStyle}" HeaderTemplate="{StaticResource AnalysisWorkspaceHeader}">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <ComboBox
-                            Width="88"
-                            a11y:BrowserAccessibility.Name="Report 계측 데이터 개수"
-                            ItemsSource="{Binding Counts, Mode=OneTime}"
-                            SelectedItem="{Binding DataCount, Mode=TwoWay}" />
-                        <Button
-                            Content="Report 추가"
-                            Command="{Binding AddCommand, Mode=OneWay}"
-                            Margin="4,0"
-                            Background="{StaticResource LabAccent}"
-                            Foreground="{StaticResource LabAccentText}" />
-                        <Button
-                            Content="재사용"
-                            Command="{Binding ReopenCommand, Mode=OneWay}"
-                            Margin="4,0" />
-                        <Button Content="←" a11y:BrowserAccessibility.Name="선택 탭 왼쪽 이동" Command="{Binding MoveLeftCommand, Mode=OneWay}"/>
-                        <Button
-                            Content="→" a11y:BrowserAccessibility.Name="선택 탭 오른쪽 이동"
-                            Command="{Binding MoveRightCommand, Mode=OneWay}"
-                            Margin="4,0" />
-                        <Button
-                            Content="선택 탭 닫기"
-                            Command="{Binding CloseCommand, Mode=OneWay}"
-                            Margin="8,0" />
-                        <Button Content="다른 탭 닫기" Command="{Binding CloseOthersCommand, Mode=OneWay}"/>
-                        <Button
-                            Content="전체 닫기"
-                            Command="{Binding CloseAllCommand, Mode=OneWay}"
-                            Margin="8,0" />
-                        <TextBlock Text="탭 이동" Margin="8,0,4,0" VerticalAlignment="Center"/>
-                        <ComboBox Width="140" MaxDropDownHeight="180" a11y:BrowserAccessibility.Name="Report 탭 이동" ItemsSource="{Binding Workspace.Items, Mode=OneTime}"
-                                  DisplayMemberPath="Title" a11y:BrowserAccessibility.Value="{Binding SelectedEntry.Title, Mode=OneWay}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"/>
-                    </WrapPanel>
+                    <Border Background="#F5F8FB" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="REPORT WORKSPACE" Foreground="{StaticResource LabMuted}" FontSize="11" FontWeight="Bold" Margin="2,0,0,4"/>
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Margin="0,2,10,4">
+                                    <ComboBox Width="88" a11y:BrowserAccessibility.Name="Report 계측 데이터 개수"
+                                        ItemsSource="{Binding Counts, Mode=OneTime}" SelectedItem="{Binding DataCount, Mode=TwoWay}"/>
+                                    <Button Content="Report 추가" Command="{Binding AddCommand, Mode=OneWay}" Margin="4,0"
+                                        Background="{StaticResource LabAccent}" Foreground="{StaticResource LabAccentText}"/>
+                                    <Button Content="재사용" Command="{Binding ReopenCommand, Mode=OneWay}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,10,4">
+                                    <TextBlock Text="순서" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="{StaticResource LabMuted}"/>
+                                    <Button Content="←" Width="30" a11y:BrowserAccessibility.Name="선택 탭 왼쪽 이동" Command="{Binding MoveLeftCommand, Mode=OneWay}"/>
+                                    <Button Content="→" Width="30" Margin="3,0" a11y:BrowserAccessibility.Name="선택 탭 오른쪽 이동" Command="{Binding MoveRightCommand, Mode=OneWay}"/>
+                                    <TextBlock Text="탭 이동" Margin="7,0,4,0" VerticalAlignment="Center" Foreground="{StaticResource LabMuted}"/>
+                                    <ComboBox Width="140" MaxDropDownHeight="180" a11y:BrowserAccessibility.Name="Report 탭 이동" ItemsSource="{Binding Workspace.Items, Mode=OneTime}"
+                                        DisplayMemberPath="Title" a11y:BrowserAccessibility.Value="{Binding SelectedEntry.Title, Mode=OneWay}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+                                    <Button Content="선택 탭 닫기" Command="{Binding CloseCommand, Mode=OneWay}"/>
+                                    <Button Content="다른 탭 닫기" Command="{Binding CloseOthersCommand, Mode=OneWay}" Margin="4,0"/>
+                                    <Button Content="전체 닫기" Command="{Binding CloseAllCommand, Mode=OneWay}"/>
+                                </StackPanel>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                     <StackPanel Grid.Row="1" Margin="0,0,0,8">
                         <WrapPanel>
                             <Button x:Name="InspectorToggle" Content="객체 관계 및 수명 보기"
@@ -94,22 +89,29 @@
                     </StackPanel>
                     <local:CachedReportTabControl
                         x:Name="ReportTabs"
+                        Visibility="{Binding ReportTabsVisibility, Mode=OneWay}"
                         Style="{StaticResource ScrollableReportTabs}"
+                        TabHeaderStyle="{StaticResource ReportTabItemStyle}"
                         Grid.Row="2"
                         CloseTabCommand="{Binding CloseTabCommand, Mode=OneTime}"
                         Workspace="{Binding Workspace, Mode=OneTime}">
                         <local:CachedReportTabControl.TabHeaderTemplate>
                             <DataTemplate>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title, Mode=OneTime}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <Button Content="×" Visibility="{Binding CloseVisibility, Mode=OneTime}"
-                                            Command="{Binding CloseCommand, Mode=OneTime}" CommandParameter="{Binding Key, Mode=OneTime}"
-                                            MinHeight="22" Width="24" Padding="0" BorderThickness="0"
-                                            a11y:BrowserAccessibility.Name="탭 닫기"/>
-                                </StackPanel>
+                                <ContentControl Content="{Binding Mode=OneWay}" ContentTemplate="{StaticResource ReportTabHeaderTemplate}"/>
                             </DataTemplate>
                         </local:CachedReportTabControl.TabHeaderTemplate>
                     </local:CachedReportTabControl>
+                    <Border Grid.Row="3" Visibility="{Binding ReportEmptyVisibility, Mode=OneWay}"
+                            Background="#F7FAFC" BorderBrush="{StaticResource LabBorder}" BorderThickness="1"
+                            CornerRadius="5" Margin="0,5,0,0" Padding="22,30">
+                        <StackPanel MaxWidth="500" HorizontalAlignment="Center">
+                            <Border Background="#E6F0F8" CornerRadius="8" Width="46" Height="46" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                <Path Data="{StaticResource WorkspaceReportIcon}" Stroke="#27618A" StrokeThickness="1.5" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="{Binding ReportEmptyTitle, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
+                            <TextBlock Text="{Binding ReportEmptyMessage, Mode=OneWay}" Foreground="{StaticResource LabMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,7,0,0"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </TabItem>
         </TabControl>

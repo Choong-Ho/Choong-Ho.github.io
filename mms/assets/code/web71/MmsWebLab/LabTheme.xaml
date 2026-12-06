@@ -39,21 +39,21 @@
         </PathFigure>
     </PathGeometry>
     <imaging:MeasurementPointerConverter x:Key="MeasurementPointerInput" />
-    <SolidColorBrush x:Key="LabInk" Color="#293229" />
-    <SolidColorBrush x:Key="LabMuted" Color="#5C695E" />
-    <SolidColorBrush x:Key="LabSurface" Color="#F8F7F2" />
-    <SolidColorBrush x:Key="LabPanel" Color="#EFF0E8" />
-    <SolidColorBrush x:Key="LabBorder" Color="#BCC3B6" />
-    <SolidColorBrush x:Key="LabAccent" Color="#354739" />
+    <SolidColorBrush x:Key="LabInk" Color="#273341" />
+    <SolidColorBrush x:Key="LabMuted" Color="#526477" />
+    <SolidColorBrush x:Key="LabSurface" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="LabPanel" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="LabBorder" Color="#CDD8E2" />
+    <SolidColorBrush x:Key="LabAccent" Color="#0C74C5" />
     <SolidColorBrush x:Key="LabAccentText" Color="#FFFFFF" />
     <SolidColorBrush x:Key="LabError" Color="#A4262C" />
     <Style TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Arial" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
     </Style>
     <Style x:Key="SectionTitle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Arial" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
@@ -63,7 +63,8 @@
         <Setter Property="Background" Value="{StaticResource LabSurface}" />
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="10" />
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="CornerRadius" Value="5" />
     </Style>
     <Style TargetType="Button">
         <Setter Property="Background" Value="{StaticResource LabSurface}" />
@@ -71,63 +72,70 @@
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="FontFamily" Value="Arial" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="Padding" Value="9,5" />
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
+                    <Grid x:Name="ButtonRoot">
                     <Border
                         x:Name="BackgroundBorder"
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}">
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="MouseOver">
                                     <Storyboard>
                                         <DoubleAnimation
-                                            Storyboard.TargetName="BackgroundBorder"
+                                            Storyboard.TargetName="ButtonHover"
                                             Storyboard.TargetProperty="Opacity"
-                                            To="0.8"
+                                            To="0.08"
                                             Duration="0:0:0.08" />
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <Storyboard>
                                         <DoubleAnimation
-                                            Storyboard.TargetName="BackgroundBorder"
+                                            Storyboard.TargetName="ButtonHover"
                                             Storyboard.TargetProperty="Opacity"
-                                            To="0.65"
+                                            To="0.16"
                                             Duration="0:0:0" />
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
                                     <Storyboard>
                                         <DoubleAnimation
-                                            Storyboard.TargetName="BackgroundBorder"
+                                            Storyboard.TargetName="ButtonRoot"
                                             Storyboard.TargetProperty="Opacity"
                                             To="0.4"
                                             Duration="0:0:0" />
                                     </Storyboard>
                                 </VisualState>
                             </VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="ButtonFocus" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused"/>
+                            </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="ButtonHover" Background="#164E78" Opacity="0" CornerRadius="4" IsHitTestVisible="False"/>
                         <ContentPresenter
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             Margin="{TemplateBinding Padding}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center" />
-                    </Border>
+                        <Border x:Name="ButtonFocus" BorderBrush="#0C74C5" BorderThickness="1" Margin="2" CornerRadius="3" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
     <Style TargetType="ComboBox">
-        <Setter Property="FontFamily" Value="Arial" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
         <Setter Property="Background" Value="{StaticResource LabSurface}" />
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
@@ -136,7 +144,7 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style TargetType="TextBox">
-        <Setter Property="FontFamily" Value="Arial" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
@@ -146,21 +154,153 @@
         <Setter Property="Padding" Value="5,3" />
     </Style>
     <Style TargetType="CheckBox">
-        <Setter Property="FontFamily" Value="Arial" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="Foreground" Value="{StaticResource LabInk}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="2" />
     </Style>
-    <Style TargetType="TabItem">
-        <Setter Property="FontFamily" Value="Arial" />
-        <Setter Property="Foreground" Value="{StaticResource LabInk}" />
-        <Setter Property="Background" Value="{StaticResource LabPanel}" />
-        <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="Padding" Value="12,7" />
+    <!-- Separate navigation, closable analysis documents and content layout.
+         OpenSilver named native parts preserve selected state, keyboard and header content. -->
+    <PathGeometry x:Key="WorkspaceSearchIcon">
+        <PathFigure StartPoint="1,1" IsClosed="True"><LineSegment Point="12,1"/><LineSegment Point="12,12"/><LineSegment Point="1,12"/></PathFigure>
+        <PathFigure StartPoint="4,4"><LineSegment Point="9,4"/></PathFigure>
+        <PathFigure StartPoint="4,7"><LineSegment Point="9,7"/></PathFigure>
+        <PathFigure StartPoint="4,10"><LineSegment Point="7,10"/></PathFigure>
+        <PathFigure StartPoint="11,11"><LineSegment Point="16,16"/></PathFigure>
+    </PathGeometry>
+    <PathGeometry x:Key="WorkspaceReportIcon">
+        <PathFigure StartPoint="1,1" IsClosed="True"><LineSegment Point="15,1"/><LineSegment Point="15,15"/><LineSegment Point="1,15"/></PathFigure>
+        <PathFigure StartPoint="4,12"><LineSegment Point="4,8"/></PathFigure>
+        <PathFigure StartPoint="8,12"><LineSegment Point="8,4"/></PathFigure>
+        <PathFigure StartPoint="12,12"><LineSegment Point="12,6"/></PathFigure>
+    </PathGeometry>
+    <Style x:Key="WorkspacePageTabStyle" TargetType="TabItem">
+        <Setter Property="Height" Value="44"/>
+        <Setter Property="Padding" Value="14,8"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="PageHover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="TemplateTopUnselected" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0"/></Storyboard></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="SelectionStates"><VisualState x:Name="Selected"/><VisualState x:Name="Unselected"/></VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="FocusVisualElement" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="TemplateTopSelected" Visibility="Collapsed">
+                            <Border Background="#EAF3FA" CornerRadius="4,4,0,0"/>
+                            <Border Height="3" VerticalAlignment="Bottom" Background="{StaticResource LabAccent}"/>
+                            <ContentControl x:Name="HeaderTopSelected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" FontWeight="Bold"/>
+                        </Grid>
+                        <Grid x:Name="TemplateTopUnselected" Visibility="Collapsed">
+                            <Border Background="White"/>
+                            <Border x:Name="PageHover" Background="#F0F4F8" CornerRadius="4" Opacity="0"/>
+                            <ContentControl x:Name="HeaderTopUnselected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" Opacity="0.78"/>
+                        </Grid>
+                        <Border x:Name="FocusVisualElement" BorderBrush="{StaticResource LabAccent}" BorderThickness="1" Margin="2" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
-    <imaging:ThumbnailSelectionBrushConverter x:Key="ThumbnailSelectionBrush" NormalBrush="{StaticResource LabSurface}" SelectedBrush="{StaticResource LabPanel}" />
+    <DataTemplate x:Key="SearchWorkspaceHeader">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Data="{StaticResource WorkspaceSearchIcon}" Stroke="#27618A" StrokeThickness="1.5" Width="17" Height="17" Stretch="Uniform" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="AnalysisWorkspaceHeader">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Data="{StaticResource WorkspaceReportIcon}" Stroke="#27618A" StrokeThickness="1.5" Width="17" Height="17" Stretch="Uniform" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+    </DataTemplate>
+    <!-- AnalysisView / RemoveTabStyle: a quiet inactive document, a distinct active
+         document joined to the content surface, plus a reusable close template. -->
+    <Style x:Key="ReportTabItemStyle" TargetType="controls:CachedTabItem">
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="Background" Value="#E9EEF3"/>
+        <Setter Property="Foreground" Value="#334155"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:CachedTabItem">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="DocumentHover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="UnselectedBorder" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0"/></Storyboard></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="SelectionStates"><VisualState x:Name="Selected"/><VisualState x:Name="Unselected"/></VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="FocusVisualElement" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="TemplateTopSelected" Visibility="Collapsed" Background="White">
+                            <Border BorderThickness="1,1,1,0" BorderBrush="#91A9BF" Background="White" CornerRadius="5,5,0,0"/>
+                            <Border Height="3" VerticalAlignment="Top" Background="{StaticResource LabAccent}" CornerRadius="4,4,0,0"/>
+                            <ContentControl x:Name="HeaderTopSelected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" FontWeight="SemiBold" IsTabStop="False"/>
+                        </Grid>
+                        <Grid x:Name="TemplateTopUnselected" Visibility="Collapsed">
+                            <Border x:Name="UnselectedBorder" Background="#E9EEF3" BorderBrush="#D2DCE5" BorderThickness="1" CornerRadius="5,5,0,0"/>
+                            <Border x:Name="DocumentHover" Background="#D9E7F2" Opacity="0" CornerRadius="5,5,0,0"/>
+                            <ContentControl x:Name="HeaderTopUnselected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" Opacity="0.84"/>
+                        </Grid>
+                        <Border x:Name="FocusVisualElement" BorderBrush="{StaticResource LabAccent}" BorderThickness="1" Margin="2" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Padding" Value="10,3"/>
+        <Setter Property="Margin" Value="0,0,3,0"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+    </Style>
+    <PathGeometry x:Key="TabCloseGeometry">
+        <PathFigure StartPoint="1,1"><LineSegment Point="9,9"/></PathFigure>
+        <PathFigure StartPoint="9,1"><LineSegment Point="1,9"/></PathFigure>
+    </PathGeometry>
+    <Style x:Key="ReportTabCloseStyle" TargetType="Button">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                    <Border x:Name="CloseSurface" Background="#DCE6F1" Opacity="0" CornerRadius="3"/>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="CloseSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="CloseSurface" Storyboard.TargetProperty="Opacity" To="0.65" Duration="0:0:0"/></Storyboard></VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Path Data="{StaticResource TabCloseGeometry}" Stroke="#475569" StrokeThickness="1.7" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <DataTemplate x:Key="ReportTabHeaderTemplate">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title, Mode=OneTime}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <Button Content="×" Style="{StaticResource ReportTabCloseStyle}" Visibility="{Binding CloseVisibility, Mode=OneTime}"
+                    Command="{Binding CloseCommand, Mode=OneTime}" CommandParameter="{Binding Key, Mode=OneTime}"
+                    a11y:BrowserAccessibility.Name="탭 닫기"/>
+        </StackPanel>
+    </DataTemplate>
+    <imaging:ThumbnailSelectionBrushConverter x:Key="ThumbnailSelectionBrush" NormalBrush="{StaticResource LabSurface}" SelectedBrush="#B1D6F0" />
     <Style x:Key="NavigationStyle" TargetType="controls:PathRepeatButton">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="30" />
@@ -208,34 +348,39 @@
         <Setter Property="PathMargin" Value="9,12" />
     </Style>
     <!-- Top 탭의 native TabPanel/ContentPresenter 계약을 유지하고 헤더만 스크롤한다. -->
+    <Style x:Key="TabRailButton" TargetType="controls:PathRepeatButton" BasedOn="{StaticResource NavigationStyle}">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Background" Value="#F2F6FA"/>
+        <Setter Property="PathColor" Value="#39556D"/>
+        <Setter Property="MouseOverColor" Value="#DCEAF4"/>
+        <Setter Property="MousePressColor" Value="#C2D8E9"/>
+        <Setter Property="PathBgOpacity" Value="1"/>
+        <Setter Property="PathMargin" Value="8,9"/>
+    </Style>
     <Style x:Key="ScrollableReportTabs" TargetType="controls:CachedTabControl">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:CachedTabControl">
                     <Grid x:Name="TemplateTop">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Content="|‹" Width="26" Height="30" Padding="0" a11y:BrowserAccessibility.Name="처음 탭" x:Name="PART_HeaderFirst" />
-                                <RepeatButton Content="‹" Width="26" Height="30" Padding="0" a11y:BrowserAccessibility.Name="이전 탭" x:Name="PART_HeaderPrevious" />
-                            </StackPanel>
-                            <ScrollViewer x:Name="HeaderScrollViewer" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                                <TabPanel x:Name="TabPanelTop"/>
-                            </ScrollViewer>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RepeatButton Content="›" Width="26" Height="30" Padding="0" a11y:BrowserAccessibility.Name="다음 탭" x:Name="PART_HeaderNext" />
-                                <Button Content="›|" Width="26" Height="30" Padding="0" a11y:BrowserAccessibility.Name="마지막 탭" x:Name="PART_HeaderLast" />
-                            </StackPanel>
-                        </Grid>
-                        <Border Grid.Row="1" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" Background="{StaticResource LabSurface}">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Border Background="#F2F6FA" BorderBrush="#B8C9D8" BorderThickness="0,0,0,1" Padding="3,5,3,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel x:Name="HeaderLeftRail" Visibility="Collapsed" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,3,0">
+                                    <controls:PathRepeatButton x:Name="PART_HeaderFirst" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigateFirst}" a11y:BrowserAccessibility.Name="처음 탭"/>
+                                    <controls:PathRepeatButton x:Name="PART_HeaderPrevious" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigatePrevious}" a11y:BrowserAccessibility.Name="이전 탭"/>
+                                </StackPanel>
+                                <ScrollViewer x:Name="HeaderScrollViewer" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Padding="0">
+                                    <TabPanel x:Name="TabPanelTop"/>
+                                </ScrollViewer>
+                                <StackPanel x:Name="HeaderRightRail" Grid.Column="2" Visibility="Collapsed" Orientation="Horizontal" VerticalAlignment="Center" Margin="3,0,0,0">
+                                    <controls:PathRepeatButton x:Name="PART_HeaderNext" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigateNext}" a11y:BrowserAccessibility.Name="다음 탭"/>
+                                    <controls:PathRepeatButton x:Name="PART_HeaderLast" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigateLast}" a11y:BrowserAccessibility.Name="마지막 탭"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="1" BorderBrush="#B8C9D8" BorderThickness="1,0,1,1" Background="{StaticResource LabSurface}">
                             <ContentPresenter x:Name="ContentTop"/>
                         </Border>
                     </Grid>
@@ -248,51 +393,26 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="imaging:ThumbnailListBox">
-                    <Grid>
-                        <ScrollViewer
-                            x:Name="ScrollViewer"
-                            HorizontalScrollBarVisibility="Hidden"
-                            VerticalScrollBarVisibility="Disabled"
-                            Padding="32,0">
-                            <ItemsPresenter/>
-                        </ScrollViewer>
-                        <StackPanel
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            Visibility="{Binding LeftNavigation, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}">
-                            <controls:PathRepeatButton
-                                x:Name="PART_ScrollFirst"
-                                Style="{StaticResource NavigationStyle}"
-                                Data="{StaticResource NavigateFirst}"
-                                PathBgOpacity="0.55"
-                                Margin="0,2"
-                                a11y:BrowserAccessibility.Name="처음 썸네일" />
-                            <controls:PathRepeatButton
-                                x:Name="PART_ScrollPrevious"
-                                Style="{StaticResource NavigationStyle}"
-                                Data="{StaticResource NavigatePrevious}"
-                                PathBgOpacity="0.55"
-                                Margin="0,2"
-                                a11y:BrowserAccessibility.Name="이전 썸네일" />
+                    <Grid Background="#F1F4F7">
+                        <ScrollViewer x:Name="ScrollViewer" HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Disabled" Padding="0"><ItemsPresenter/></ScrollViewer>
+                        <StackPanel HorizontalAlignment="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Visibility="{Binding LeftNavigation, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}">
+                            <controls:PathRepeatButton x:Name="PART_ScrollFirst" Style="{StaticResource OriginalNavigationStyle}"
+                                Data="{StaticResource NavigateFirst}" Width="28" Height="52" PathMargin="8,14"
+                                Background="#FFFFFF" PathColor="#34516A" PathBgOpacity="0.72" a11y:BrowserAccessibility.Name="처음 썸네일"/>
+                            <controls:PathRepeatButton x:Name="PART_ScrollPrevious" Style="{StaticResource OriginalNavigationStyle}"
+                                Data="{StaticResource NavigatePrevious}" Width="28" Height="52" PathMargin="8,14"
+                                Background="#FFFFFF" PathColor="#34516A" PathBgOpacity="0.72" a11y:BrowserAccessibility.Name="이전 썸네일"/>
                         </StackPanel>
-                        <StackPanel
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Visibility="{Binding RightNavigation, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}">
-                            <controls:PathRepeatButton
-                                x:Name="PART_ScrollNext"
-                                Style="{StaticResource NavigationStyle}"
-                                Data="{StaticResource NavigateNext}"
-                                PathBgOpacity="0.55"
-                                Margin="0,2"
-                                a11y:BrowserAccessibility.Name="다음 썸네일" />
-                            <controls:PathRepeatButton
-                                x:Name="PART_ScrollLast"
-                                Style="{StaticResource NavigationStyle}"
-                                Data="{StaticResource NavigateLast}"
-                                PathBgOpacity="0.55"
-                                Margin="0,2"
-                                a11y:BrowserAccessibility.Name="마지막 썸네일" />
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Visibility="{Binding RightNavigation, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}">
+                            <controls:PathRepeatButton x:Name="PART_ScrollNext" Style="{StaticResource OriginalNavigationStyle}"
+                                Data="{StaticResource NavigateNext}" Width="28" Height="52" PathMargin="8,14"
+                                Background="#FFFFFF" PathColor="#34516A" PathBgOpacity="0.72" a11y:BrowserAccessibility.Name="다음 썸네일"/>
+                            <controls:PathRepeatButton x:Name="PART_ScrollLast" Style="{StaticResource OriginalNavigationStyle}"
+                                Data="{StaticResource NavigateLast}" Width="28" Height="52" PathMargin="8,14"
+                                Background="#FFFFFF" PathColor="#34516A" PathBgOpacity="0.72" a11y:BrowserAccessibility.Name="마지막 썸네일"/>
                         </StackPanel>
                     </Grid>
                 </ControlTemplate>
@@ -319,7 +439,7 @@
         <VirtualizingStackPanel Orientation="Vertical"/>
     </ItemsPanelTemplate>
     <Style x:Key="ThumbnailGroupContainer" TargetType="ListBoxItem">
-        <Setter Property="Height" Value="232"/>
+        <Setter Property="Height" Value="252"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">

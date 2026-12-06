@@ -17,6 +17,7 @@ namespace MmsWebLab
         private bool _synchronizing;
         private ScrollViewer _headerScroll;
         private FrameworkElement _headerPanel;
+        private FrameworkElement _headerLeftRail, _headerRightRail;
         private ButtonBase _headerFirst, _headerPrevious, _headerNext, _headerLast;
         private bool _revealSelected;
         private double _lastHeaderViewport;
@@ -31,6 +32,15 @@ namespace MmsWebLab
         {
             get => (TabWorkspace<ITabSession>)GetValue(WorkspaceProperty);
             set => SetValue(WorkspaceProperty, value);
+        }
+
+        public static readonly DependencyProperty TabHeaderStyleProperty = DependencyProperty.Register(
+            nameof(TabHeaderStyle), typeof(Style), typeof(CachedTabControl), new PropertyMetadata(null));
+
+        public Style TabHeaderStyle
+        {
+            get => (Style)GetValue(TabHeaderStyleProperty);
+            set => SetValue(TabHeaderStyleProperty, value);
         }
 
         public static readonly DependencyProperty TabHeaderTemplateProperty = DependencyProperty.Register(
@@ -103,6 +113,8 @@ namespace MmsWebLab
             AttachHeaderButtons();
             _headerScroll = GetTemplateChild("HeaderScrollViewer") as ScrollViewer;
             _headerPanel = GetTemplateChild("TabPanelTop") as FrameworkElement;
+            _headerLeftRail = GetTemplateChild("HeaderLeftRail") as FrameworkElement;
+            _headerRightRail = GetTemplateChild("HeaderRightRail") as FrameworkElement;
             _revealSelected = true;
         }
 
@@ -163,6 +175,7 @@ namespace MmsWebLab
 
         private void OnLayoutUpdated(object sender, EventArgs e)
         {
+            UpdateHeaderNavigation();
             if (_headerScroll == null || _headerPanel == null
                 || !(SelectedItem is TabItem tab) || _headerScroll.ViewportWidth <= 0 || tab.ActualWidth <= 0)
             {
@@ -182,6 +195,19 @@ namespace MmsWebLab
             var center = left + (tab.ActualWidth - _headerScroll.ViewportWidth) / 2;
             var offset = Math.Max(0, Math.Min(center, _headerScroll.ScrollableWidth));
             _headerScroll.ScrollToHorizontalOffset(offset);
+        }
+
+        private void UpdateHeaderNavigation()
+        {
+            if (_headerScroll == null || _headerLeftRail == null || _headerRightRail == null ||
+                _headerScroll.ViewportWidth <= 0 || ActualWidth <= 0) return;
+            // The comparison uses the entire available strip, excluding permanent outer padding.
+            // It cannot become stuck in an overflow layout merely because the buttons consume space.
+            double available = Math.Max(0, ActualWidth - 6);
+            var visibility = _headerScroll.ExtentWidth > available + 1
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (_headerLeftRail.Visibility != visibility) _headerLeftRail.Visibility = visibility;
+            if (_headerRightRail.Visibility != visibility) _headerRightRail.Visibility = visibility;
         }
 
         private void Attach(TabWorkspace<ITabSession> workspace)
@@ -315,6 +341,7 @@ namespace MmsWebLab
                     {
                         Header = TabHeaderTemplate == null ? (object)entry.Title : new CachedTabHeader(entry.Key, entry.Title, entry.IsPinned, CloseTabCommand),
                         HeaderTemplate = TabHeaderTemplate,
+                        Style = TabHeaderStyle,
                         Tag = entry.Key,
                         IsButtonVisible = !entry.IsPinned
                     };

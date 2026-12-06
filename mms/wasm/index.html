@@ -10,12 +10,13 @@
             const style = document.createElement('link');
             style.setAttribute('rel', 'stylesheet');
             style.setAttribute('type', 'text/css');
-            style.setAttribute('href', 'loading-indicator.css?v=121-r3-candidate');
+            style.setAttribute('href', 'loading-indicator.css?v=122-r9-candidate');
             document.head.appendChild(style);
         })();
     </script>
 <script src="image-service.js"></script>
     <style>html,body{margin:0;width:100%;height:100%;font-family:Arial,"Malgun Gothic",sans-serif;overflow:hidden}
+    #opensilver-root .opensilver-textblock, #opensilver-root .opensilver-inline {font-family:"Segoe UI",Arial,"Malgun Gothic",sans-serif!important}
     [data-mms-a11y="control"]:focus-visible,[data-mms-a11y="option"]:focus-visible{outline:2px solid #126B80!important;outline-offset:-2px}</style>
 </head>
 <body>
@@ -58,11 +59,11 @@
         (function () {
             const script = document.createElement('script');
             script.setAttribute('type', 'application/javascript');
-            script.setAttribute('src', 'libs/OpenSilver.js?v=121-r3-candidate');
+            script.setAttribute('src', 'libs/OpenSilver.js?v=122-r9-candidate');
             script.addEventListener('load', function () {
                 const scriptWebAssembly = document.createElement('script');
                 scriptWebAssembly.setAttribute('type', 'application/javascript');
-                scriptWebAssembly.setAttribute('src', '_framework/blazor.webassembly.js?v=121-r3-candidate');
+                scriptWebAssembly.setAttribute('src', '_framework/blazor.webassembly.js?v=122-r9-candidate');
                 document.body.appendChild(scriptWebAssembly);
             });
             document.body.appendChild(script);

@@ -8,6 +8,8 @@ namespace MmsWebLab
     {
         #region Fields
         private BrowserWindowInput _input;
+        private FrameworkElement _contentRoot;
+        private bool _positioned;
         #endregion
 
         #region Dependency Properties
@@ -28,15 +30,35 @@ namespace MmsWebLab
         #endregion
 
         #region Methods
+        public override void OnApplyTemplate()
+        {
+            base.OnApplyTemplate();
+            _contentRoot = GetTemplateChild("ContentRoot") as FrameworkElement;
+        }
+
         private void OnContentLoaded(object sender, RoutedEventArgs e)
         {
             _input ??= new BrowserWindowInput(WindowContent, OnBrowserKey);
+            LayoutUpdated -= PositionInViewport;
+            LayoutUpdated += PositionInViewport;
+        }
+
+        // WPF의 독립 비모달 창을 문서 전체 높이 iframe에 그대로 중앙 배치하면
+        // 사용자가 클릭한 위치에서 창이 보이지 않는다. 브라우저 viewport에서 최초 위치만 조정한다.
+        private void PositionInViewport(object sender, System.EventArgs args)
+        {
+            if (_positioned || _contentRoot == null || _contentRoot.ActualHeight <= 0) return;
+            _positioned = true;
+            LayoutUpdated -= PositionInViewport;
+            BrowserViewport.PlaceInVisibleViewport(_contentRoot);
         }
 
         private void OnContentUnloaded(object sender, RoutedEventArgs e) => DetachInput();
 
         internal void DetachInput()
         {
+            LayoutUpdated -= PositionInViewport;
+            _contentRoot = null;
             var input = _input;
             _input = null;
             input?.Dispose();

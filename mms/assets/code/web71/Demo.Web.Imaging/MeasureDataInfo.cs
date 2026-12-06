@@ -78,6 +78,9 @@ namespace IndependentDemo.Imaging
 
         public string CDText => $"{Data.CD:F3}";
 
+        public string PatternName => SyntheticPixel.PatternName(Data);
+        public string ImageCaption => NoImageInfo ? $"{CDText} · 이미지 없음" : $"{CDText} · {PatternName}";
+
         private bool _selected;
 
         public bool IsDataSelected

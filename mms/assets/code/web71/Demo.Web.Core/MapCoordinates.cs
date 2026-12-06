@@ -13,7 +13,12 @@ namespace IndependentDemo.Core
         public static MapPosition Defect(Measurement row, bool die)
         {
             var region = Region(row, die);
-            int index = die ? row.Id / 640 % 4 : row.Y * 4 + row.X;
+            if (die)
+            {
+                // Wafer에서 선택한 측정 위치와 Die 확대 화면이 동일 공간 위치를 가리킨다.
+                return region;
+            }
+            int index = row.Y * 4 + row.X;
             int count = die ? 2 : 4;
             double cell = CellSize(die);
             return new MapPosition(region.X + ((index % count + 0.5) / count - 0.5) * cell * 0.84, region.Y + ((index / count + 0.5) / count - 0.5) * cell * 0.70);

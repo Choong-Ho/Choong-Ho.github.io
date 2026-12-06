@@ -22,9 +22,17 @@ namespace IndependentDemo.Core
 
         public int Die => (Id / 2) % 20;
 
-        public int X => (Id / 40) % 4;
+        // 합성 계측 위치: Die별 1~6개 위치를 여러 측정 반복이 공유한다.
+        // 측정 건수, 공간 위치 개수 및 불량 개수는 서로 다른 개념이다.
+        public int SiteCount => 1 + (Die + Lot * 3) % 6;
+        public int SiteIndex => (Id / 40) % SiteCount;
+        private int GridIndex => (SiteIndex * 5 + Die * 3 + Lot) % 16;
+        public int X => GridIndex % 4;
+        public int Y => GridIndex / 4;
 
-        public int Y => (Id / 40) % 16 / 4;
+        // 실제 MMS 판정 기준이 아닌 시연용 주의 위치. 정상 위치가 대부분이며 일부 Die만 표시한다.
+        public bool IsWeakPoint => (Die % 7 == 2 && SiteIndex < 2) ||
+            (Die % 4 == 1 && SiteIndex == 0);
 
         public double CD
         {

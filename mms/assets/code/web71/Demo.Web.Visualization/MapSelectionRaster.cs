@@ -7,7 +7,7 @@ namespace MmsWebLab
     internal sealed class MapSelectionRaster
     {
         #region Fields
-        private static readonly int Color = RasterColor.FromRgb(0xf2aa35u);
+        private static readonly int Color = RasterColor.FromRgb(0x7c3aedu);
         private readonly int _size;
         private readonly ushort[] _coverage;
         #endregion

@@ -217,7 +217,7 @@
     if (generation !== inspectionGeneration) return;
     const info=architecture[element.dataset.inspect];
     if (!info) return;
-    for(const card of document.querySelectorAll('.code-file[open]')) card.open=false;
+    for(const card of document.querySelectorAll('.code-file[open]')) if(!card.contains(element))card.open=false;
     releaseEditor();
     byId('inspectType').textContent=info.type;
     byId('inspectTitle').textContent=info.title;
@@ -260,7 +260,53 @@
     }
     if(card.id==='web-source-list'&&card.open&&!webIndexLoaded&&!webIndexLoading){
       webIndexLoading=true;
-      try{const res=await fetch('./assets/web-sources.json');if(!res.ok)throw new Error(`HTTP ${res.status}`);const files=await res.json();const frag=document.createDocumentFragment();for(const file of files){const d=document.createElement('details');d.className='code-file';const s=document.createElement('summary');s.textContent=file;const h=document.createElement('div');h.className='editor-host';h.dataset.source='./assets/code/web71/'+file;h.dataset.mode=/\.(xaml|csproj|html)$/.test(file)?'application/xml':'text/x-csharp';const tools=document.createElement('div');tools.className='code-tools';for(const [action,label] of [['copy','복사'],['wrap','줄 바꿈'],['fold','모두 접기'],['unfold','모두 펼치기']]){const b=document.createElement('button');b.dataset.editorAction=action;b.textContent=label;tools.append(b);}d.append(s,tools,h);frag.append(d);}byId('web-code-files').replaceChildren(frag);webIndexLoaded=true;}catch(e){byId('web-code-files').textContent=e.message;}finally{webIndexLoading=false;}
+      try{
+        const [res, reviewRes, projectRes]=await Promise.all([fetch('./assets/web-sources.json'),fetch('./assets/code-reviews.json'),fetch('./assets/assembly-projects.json')]);
+        if(!res.ok||!reviewRes.ok||!projectRes.ok)throw new Error('소스 구조를 불러오지 못했습니다.');
+        const files=await res.json(),reviews=await reviewRes.json(),projects=await projectRes.json();
+        const frag=document.createDocumentFragment(),nodes=new Map();
+        function folder(path){
+          if(nodes.has(path))return nodes.get(path);
+          const parts=path.split('/'),parent=parts.length===1?frag:folder(parts.slice(0,-1).join('/'));
+          const d=document.createElement('details');d.className=parts.length===1?'project-node':'folder-node';d.open=parts.length===1&&path==='Demo.Web.Controls';
+          const s=document.createElement('summary');s.textContent=parts[parts.length-1];d.append(s);const body=document.createElement('div');body.className='tree-children';d.append(body);parent.append(d);nodes.set(path,body);return body;
+        }
+        for(const file of files){
+          const parts=file.split('/'),parent=folder(parts.slice(0,-1).join('/'));
+          const d=document.createElement('details');d.className='code-file';const s=document.createElement('summary');s.textContent=parts.at(-1);if(reviews[file]){const tag=document.createElement('span');tag.className='review-tag';tag.textContent='리뷰';s.append(tag);}
+          const h=document.createElement('div');h.className='editor-host';h.dataset.source='./assets/code/web71/'+file;h.dataset.mode=/\.(xaml|csproj|html)$/.test(file)?'application/xml':'text/x-csharp';
+          const tools=document.createElement('div');tools.className='code-tools';
+          for(const [action,label] of [['copy','복사'],['wrap','줄 바꿈'],['fold','모두 접기'],['unfold','모두 펼치기']]){const b=document.createElement('button');b.dataset.editorAction=action;b.textContent=label;tools.append(b);}
+          d.append(s);
+          if(reviews[file]){const review=document.createElement('div');review.className='source-review';const title=document.createElement('strong');title.textContent=reviews[file].title;const p=document.createElement('p');p.textContent=reviews[file].description;const button=document.createElement('button');button.dataset.inspect=reviews[file].inspect;button.textContent='관련 코드 리뷰 위치';review.append(title,p,button);d.append(review);}
+          d.append(tools,h);parent.append(d);
+        }
+        byId('web-code-files').replaceChildren(frag);
+        const filter=byId('source-filter'),reviewOnly=byId('source-review-only');
+        let beforeFilter=null;
+        function applyFilter(){
+          const q=filter.value.trim().toLowerCase(), filtering=!!q||reviewOnly.checked;
+          const folders=[...byId('web-code-files').querySelectorAll('.project-node,.folder-node')];
+          if(filtering&&beforeFilter===null)beforeFilter=new Map(folders.map(folder=>[folder,folder.open]));
+          let visible=0;
+          for(const file of byId('web-code-files').querySelectorAll('.code-file')){
+            const path=file.querySelector('.editor-host').dataset.source;
+            const match=path.toLowerCase().includes(q)&&(!reviewOnly.checked||!!file.querySelector('.source-review'));
+            if(!match&&file.open)file.open=false;
+            file.hidden=!match;if(match)visible++;
+          }
+          for(const folder of folders.reverse()){
+            folder.hidden=![...folder.querySelectorAll('.code-file')].some(file=>!file.hidden);
+            if(filtering&&!folder.hidden)folder.open=true;
+            else if(!filtering&&beforeFilter!==null)folder.open=beforeFilter.get(folder)??false;
+          }
+          if(!filtering)beforeFilter=null;
+          byId('source-count').textContent=visible+' / '+files.length+'개';
+        }
+        filter.addEventListener('input',applyFilter);reviewOnly.addEventListener('change',applyFilter);
+        applyFilter();
+        webIndexLoaded=true;
+      }catch(e){byId('web-code-files').textContent=e.message;}finally{webIndexLoading=false;}
     }
   },true);
 
@@ -279,7 +325,7 @@
     const focus = returnFocus;
     returnFocus = null;
     if (inspector.open) inspector.close();
-    if (restoreFocus) focus?.focus();
+    if (restoreFocus) { const card=focus?.closest('.code-file'); if(card?.open){const target=card.querySelector('.editor-host');const pending=showCode(target,target.dataset.source,target.dataset.mode);activeCard=card;pending.then(()=>focus.focus());}else focus?.focus(); }
   }
   byId('inspectClose').onclick=()=>closeInspector();
   inspector.addEventListener('cancel',event=>{event.preventDefault();closeInspector();});

@@ -4,7 +4,7 @@
     xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
     x:Class="MmsWebLab.ThumbnailCell"
     Width="116"
-    Height="156"
+    Height="176"
     x:Name="CellRoot">
     <Border
         DataContext="{Binding Item, ElementName=CellRoot, Mode=OneWay}"
@@ -17,6 +17,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="90"/>
+                <RowDefinition Height="28"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <TextBlock Text="{Binding ImageName, Mode=OneWay}" FontWeight="Bold"/>
@@ -28,7 +29,8 @@
                 Stretch="Uniform"
                 a11y:BrowserAccessibility.Name="{Binding ImageName, Mode=OneWay}"
                 MouseLeftButtonDown="OnImagePointerDown" />
-            <Grid Grid.Row="2" Margin="0,4,0,0">
+            <TextBlock Grid.Row="2" Text="{Binding ImageCaption, Mode=OneWay}" FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Grid Grid.Row="3" Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>

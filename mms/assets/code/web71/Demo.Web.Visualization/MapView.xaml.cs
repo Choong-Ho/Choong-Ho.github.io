@@ -173,6 +173,7 @@ namespace MmsWebLab
             }
 
             MapStatus.Text = _attached?.Status;
+            LocationStatus.Text = _attached?.LocationSummary;
             if (e == null || e.PropertyName == nameof(WaferMapViewModel.Samples))
             {
                 CancelInput();

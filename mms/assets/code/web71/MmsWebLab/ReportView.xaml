@@ -14,6 +14,9 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,8">
+            <Border Background="#F5F8FB" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,6">
+            <StackPanel>
+            <TextBlock Text="계측 데이터 · 필터와 선택" FontWeight="SemiBold" Foreground="{StaticResource LabMuted}" FontSize="12" Margin="0,0,0,5"/>
             <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="Lot" VerticalAlignment="Center"/>
                 <ComboBox
@@ -49,6 +52,8 @@
                 <Button Content="썸네일 보기" Click="OnShowThumbnails" Margin="6,0" />
                 <Button Content="CSV 저장" Command="{Binding ExportCommand, Mode=OneWay}"/>
             </WrapPanel>
+            <Border Height="1" Background="#DCE5ED" Margin="0,3,0,6"/>
+            <TextBlock Text="맵 표시 · 시각화 옵션" FontWeight="SemiBold" Foreground="{StaticResource LabMuted}" FontSize="12" Margin="0,0,0,5"/>
             <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="맵 모드" Margin="4"/>
                 <ComboBox
@@ -76,10 +81,25 @@
                     Content="측정 위치 표시"
                     IsChecked="{Binding ShowDefects, Mode=TwoWay}"
                     Margin="6,4" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                    <Ellipse Width="7" Height="7" Stroke="#536879" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock Text="일반 계측 위치" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                    <Ellipse Width="9" Height="9" Fill="#F7B75C" Stroke="#963C23" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock Text="합성 주의 위치 (Weak point)" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                    <Ellipse Width="10" Height="10" Stroke="#7C3AED" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock Text="보라색 테두리: 선택" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
             </WrapPanel>
+            </StackPanel>
+            </Border>
             <Border
-                Background="{StaticResource LabPanel}"
-                BorderBrush="{StaticResource LabBorder}"
+                CornerRadius="4"
+                Background="#EAF3FA"
+                BorderBrush="#BCD3E5"
                 BorderThickness="1"
                 Padding="10,6"
                 Margin="0,2,0,0">

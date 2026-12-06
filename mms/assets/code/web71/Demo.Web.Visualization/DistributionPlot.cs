@@ -39,6 +39,21 @@ namespace MmsWebLab
 
         public int PointCount => _index.Bins.Count;
 
+        public IReadOnlyList<string> DisplayModes { get; } = new[] { "Point", "Line", "DigitalLine", "Impuls" };
+        private string _displayMode = "Point";
+        public string DisplayMode
+        {
+            get => _displayMode;
+            set
+            {
+                if (_disposed || value == _displayMode || (value != "Point" && value != "Line" &&
+                    value != "DigitalLine" && value != "Impuls")) return;
+                _displayMode = value;
+                RenderBase();
+                OnPropertyChanged(nameof(DisplayMode));
+            }
+        }
+
         public int BaseBuilds
         {
             get;
@@ -96,11 +111,20 @@ namespace MmsWebLab
         {
             _index = index;
             _selectedCounts = new int[index.Bins.Count];
+            RenderBase();
+            Statistics = $"n={count:N0} · μ {index.Mean:F3} / 픽셀 {PointCount:N0}";
+            OnPropertyChanged(nameof(Statistics));
+        }
+
+        // 표현만 전환한다. 각 픽셀의 실제 ID와 선택 계층은 동일하게 유지한다.
+        // Line/DigitalLine은 화면 X 버킷별 가중 평균이며 모든 원시점은 아래에 표시한다.
+        private void RenderBase()
+        {
             var bitmap = _baseSurface ??= NewBitmap();
             Array.Fill(bitmap.Pixels, RasterColor.FromRgb(0xf8f7f2u));
             int grid = RasterColor.FromRgb(0xd5d7c9u);
             int point = RasterColor.FromRgb(0x687e68u);
-            for (int y = 25; y <= 205; y += 36)
+            for (int y = 25; y <= 205; y += 45)
             {
                 for (int x = 35; x < Width - 15; x++)
                 {
@@ -108,6 +132,38 @@ namespace MmsWebLab
                 }
             }
 
+            if (_displayMode != "Point")
+            {
+                var sums = new long[Width];
+                var counts = new int[Width];
+                foreach (var key in _index.Bins.Keys)
+                {
+                    int x = key % Width, y = key / Width;
+                    _index.Bins.TryGetValue(key, out var ids);
+                    sums[x] += (long)y * ids.Count;
+                    counts[x] += ids.Count;
+                }
+                int previous = -1, previousY = 0;
+                int ink = RasterColor.FromRgb(0x285d89u);
+                for (int x = 0; x < Width; x++)
+                {
+                    if (counts[x] == 0) continue;
+                    int y = (int)(sums[x] / counts[x]);
+                    if (_displayMode == "Impuls")
+                        DrawLine(bitmap, x, Height - 18, x, y, ink);
+                    else if (previous >= 0)
+                    {
+                        if (_displayMode == "DigitalLine")
+                        {
+                            DrawLine(bitmap, previous, previousY, x, previousY, ink);
+                            DrawLine(bitmap, x, previousY, x, y, ink);
+                        }
+                        else DrawLine(bitmap, previous, previousY, x, y, ink);
+                    }
+                    previous = x;
+                    previousY = y;
+                }
+            }
             foreach (var key in _index.Bins.Keys)
             {
                 Draw(bitmap, key, 1, point);
@@ -116,9 +172,7 @@ namespace MmsWebLab
             bitmap.Publish();
             bitmap.DiscardPixels();
             BaseBuilds++;
-            Statistics = $"n={count:N0} · μ {index.Mean:F3} / 픽셀 {PointCount:N0}";
             OnPropertyChanged(nameof(Image));
-            OnPropertyChanged(nameof(Statistics));
             OnPropertyChanged(nameof(BaseBuilds));
         }
 
@@ -251,7 +305,7 @@ namespace MmsWebLab
             int cx = key % Width;
             int cy = key / Width;
             var pixels = _selectionSurface.Pixels;
-            int color = RasterColor.FromRgb(0xd9a83cu);
+            int color = RasterColor.FromRgb(0x7c3aedu);
             for (int y = Math.Max(0, cy - 2); y <= Math.Min(Height - 1, cy + 2); y++)
             {
                 for (int x = Math.Max(0, cx - 2); x <= Math.Min(Width - 1, cx + 2); x++)
@@ -276,6 +330,22 @@ namespace MmsWebLab
         public int[] Hit(double x, double y, double endX, double endY) => _index.Hit(x, y, endX, endY);
 
         private static RasterSurface NewBitmap() => new RasterSurface(Width, Height);
+
+        private static void DrawLine(RasterSurface bitmap, int x0, int y0, int x1, int y1, int color)
+        {
+            int dx = Math.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+            int dy = -Math.Abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+            int error = dx + dy;
+            while (true)
+            {
+                if (x0 >= 0 && x0 < Width && y0 >= 0 && y0 < Height)
+                    bitmap.Pixels[y0 * Width + x0] = color;
+                if (x0 == x1 && y0 == y1) break;
+                int twice = 2 * error;
+                if (twice >= dy) { error += dy; x0 += sx; }
+                if (twice <= dx) { error += dx; y0 += sy; }
+            }
+        }
 
         private static void Draw(RasterSurface bitmap, int key, int radius, int color)
         {

@@ -1410,6 +1410,53 @@ with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
     for name,raw in files.items():z.writestr(name,raw)
 for p in root.rglob('*.xaml'):ET.parse(p)
 
+# Complete the final review corrections: actual CD-axis grid and project navigation restore.
+# The y coordinate in DistributionIndex is 25+(36-CD)*22.5, so 2 CD units =45 px.
+edit(P+'Demo.Web.Visualization/DistributionPlot.cs','for (int y = 25; y <= 205; y += 36)','for (int y = 25; y <= 205; y += 45)')
+with zipfile.ZipFile(ov) as z: files={n:z.read(n) for n in z.namelist()}
+js=files['mms/assets/portfolio.js'].decode()
+old="""        function applyFilter(){
+          const q=filter.value.trim().toLowerCase();let visible=0;"""
+new="""        let beforeFilter=null;
+        function applyFilter(){
+          const q=filter.value.trim().toLowerCase(), filtering=!!q||reviewOnly.checked;
+          const folders=[...byId('web-code-files').querySelectorAll('.project-node,.folder-node')];
+          if(filtering&&beforeFilter===null)beforeFilter=new Map(folders.map(folder=>[folder,folder.open]));
+          let visible=0;"""
+assert js.count(old)==1
+js=js.replace(old,new)
+old="""          for(const folder of [...byId('web-code-files').querySelectorAll('.project-node,.folder-node')].reverse()){
+            folder.hidden=![...folder.querySelectorAll('.code-file')].some(file=>!file.hidden);
+            if((q||reviewOnly.checked)&&!folder.hidden)folder.open=true;
+          }"""
+new="""          for(const folder of folders.reverse()){
+            folder.hidden=![...folder.querySelectorAll('.code-file')].some(file=>!file.hidden);
+            if(filtering&&!folder.hidden)folder.open=true;
+            else if(!filtering&&beforeFilter!==null)folder.open=beforeFilter.get(folder)??false;
+          }
+          if(!filtering)beforeFilter=null;"""
+assert js.count(old)==1
+js=js.replace(old,new)
+files['mms/assets/portfolio.js']=js.encode()
+with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
+    for name,raw in files.items():z.writestr(name,raw)
+p=integration/'browser.py';s=p.read_text()
+old="        page.locator('#source-review-only').check()"
+assert s.count(old)==1
+s=s.replace(old,"        initial_tree=page.locator('#web-code-files .project-node,#web-code-files .folder-node').evaluate_all('(nodes)=>nodes.map(n=>n.open)')\n"+old)
+old="        page.locator('#source-review-only').uncheck()"
+assert s.count(old)==1
+s=s.replace(old,old+"\n        assert page.locator('#web-code-files .project-node,#web-code-files .folder-node').evaluate_all('(nodes)=>nodes.map(n=>n.open)')==initial_tree")
+old="        mark('actual decoded map and chart purple selection; independent orange weak location')"
+assert s.count(old)==1
+s=s.replace(old,old+'''
+        # Read actual base chart PNG, not CSS or a synthetic chart image.
+        grid_rows=frame.locator('body').evaluate("""async ()=>{for(const img of document.images){if(img.naturalWidth!==920||img.naturalHeight!==230||!img.src.startsWith('data:image/png'))continue;await img.decode();const c=document.createElement('canvas');c.width=920;c.height=230;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const p=ctx.getImageData(0,0,920,230).data;const rows=[];for(let y=0;y<230;y++){let count=0;for(let x=35;x<905;x++){const n=(y*920+x)*4;if(p[n]===213&&p[n+1]===215&&p[n+2]===201&&p[n+3]===255)count++;}if(count>500)rows.push(y);}if(rows.length)return rows;}return [];}""")
+        assert grid_rows==[25,70,115,160,205],grid_rows
+        mark('actual chart grid coincides with CD ticks 36,34,32,30,28')
+''')
+p.write_text(s);compile(s,str(p),'exec')
+
 # Exact modified input snapshots.
 for folder,dest in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:

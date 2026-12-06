@@ -515,7 +515,7 @@ for rel,(title,desc,anchor) in reviews.items():
 cards=[]
 for csproj in sorted((root/'projects').glob('*/*.csproj')):
     name=csproj.parent.name
-    deps=[Path(x.attrib['Include']).stem for x in ET.parse(csproj).iter('ProjectReference')]
+    deps=[Path(x.attrib['Include'].replace(chr(92), '/')).stem for x in ET.parse(csproj).iter('ProjectReference')]
     cards.append({'name':name,'deps':deps,'file':name+'/'+csproj.name})
 for item in architecture.values():
     if item.get('source')!='web':continue
@@ -541,7 +541,7 @@ js=js[:old]+'''      try{
         function folder(path){
           if(nodes.has(path))return nodes.get(path);
           const parts=path.split('/'),parent=parts.length===1?frag:folder(parts.slice(0,-1).join('/'));
-          const d=document.createElement('details');d.className=parts.length===1?'project-node':'folder-node';d.open=parts.length===1;
+          const d=document.createElement('details');d.className=parts.length===1?'project-node':'folder-node';d.open=true;
           const s=document.createElement('summary');s.textContent=parts[parts.length-1];d.append(s);const body=document.createElement('div');body.className='tree-children';d.append(body);parent.append(d);nodes.set(path,body);return body;
         }
         for(const file of files){
@@ -567,6 +567,46 @@ files['mms/assets/portfolio.css']+=b'\n.platform-note{margin:8px auto;padding:10
 with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
     for name,raw in files.items():z.writestr(name,raw)
 for p in root.rglob('*.xaml'):ET.parse(p)
+# Verify actual native accessible close button, not the obsolete text glyph.
+p=integration/'browser.py'
+test=p.read_text()
+old="frame.get_by_text('×',exact=True).filter(visible=True)"
+assert test.count(old)==1
+test=test.replace(old,"frame.locator('[aria-label=\"탭 닫기\"]').filter(visible=True)")
+anchor="        mark('actual decoded map and chart correct RGBA selection colors')"
+assert test.count(anchor)==1
+test=test.replace(anchor,anchor+'''
+        # Changing chart display must alter the actual base raster and retain selected IDs.
+        def chart_sources():
+            return frame.locator('body').evaluate("""()=>[...document.images].filter(i=>i.naturalWidth===920&&i.naturalHeight===230).map(i=>i.src).sort()""")
+        before=chart_sources()
+        assert before
+        for current,target in [('Point','Line'),('Line','DigitalLine'),('DigitalLine','Impuls'),('Impuls','Point')]:
+            choose(current,target)
+            for _ in range(30):
+                after=chart_sources()
+                if after and after!=before:break
+                page.wait_for_timeout(100)
+            else:raise AssertionError(('chart mode did not change raster',target))
+            wait(r'전체 640 / 선택 640 / 제외 0',True)
+            before=after
+        page.screenshot(path=str(D/'chart-modes.png'))
+        mark('native chart modes change actual raster and retain selection')
+''')
+anchor="        card.get_by_text('원본',exact=True).click()\n        wait('현재 Job의 이미지 · 순환 탐색')"
+assert test.count(anchor)==1
+test=test.replace(anchor,'''        card.locator('img').first.scroll_into_view_if_needed()
+        card.locator('img').first.dblclick()
+        wait('현재 Job의 이미지 · 순환 탐색')
+        # No locator scroll into view after opening: verify actual user-visible placement.
+        visible_popup=frame.locator('[data-mms-original-window]')
+        for _ in range(30):
+            bounds=visible_popup.bounding_box()
+            if bounds and bounds['y']>=0 and bounds['y']+min(bounds['height'],100)<=1100:break
+            page.wait_for_timeout(100)
+        else:raise AssertionError(('double click popup not in viewport',bounds))
+        page.screenshot(path=str(D/'double-click-popup.png'))''')
+p.write_text(test)
 # Exact modified input snapshots.
 for folder,dest in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:

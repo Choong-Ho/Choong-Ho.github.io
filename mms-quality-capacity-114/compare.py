@@ -16,7 +16,7 @@ with sync_playwright() as p:
                 });
 '''+needle)
             route.fulfill(response=response,body=html)
-        page.route(re.compile(r'/mms/wasm/(?:index\.html)?(?:\?.*)?
+        page.route(re.compile(r'/mms/wasm/(?:index\.html)?(?:\?.*)?$'),route_index)
     page.on('pageerror',lambda e:result['errors'].append(str(e)))
     page.on('console',lambda m:result['errors'].append(m.text) if m.type=='error' else None)
     try:

@@ -19,9 +19,10 @@ with sync_playwright() as p:
    v=diag('BrushCensus113').split('|')
    rec={'label':label,'managed':int(v[0]),'publishers':{}}
    for x in v[1:]:
-    name,values=x.split(':');rec['publishers'][name]=dict(zip(['sealed','total','live','dead','unknown'],map(int,values.split(','))))
+    name,values=x.split(':');rec['publishers'][name]=dict(zip(['sealed','total','live','dead','disposed','unknown'],map(int,values.split(','))))
    r['samples'].append(rec);save();print('BRUSH113',json.dumps(rec),flush=True)
    return rec
+  r['delegateEquality']=diag('DelegateEquality113');print('DELEGATE113',r['delegateEquality'],flush=True)
   sample('initial')
   assert diag('HoldBrushTargets113',32)==32
   held=sample('held')

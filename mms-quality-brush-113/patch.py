@@ -21,7 +21,7 @@ if False:
  for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'112-r2-candidate',b'113-r1-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
-if not baseline:
+if False:
  for p in integration.glob('*.py'):
   p.write_text(p.read_text().replace('INTEGRATED112_PASS','INTEGRATED113_PASS'))
 

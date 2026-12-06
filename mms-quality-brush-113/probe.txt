@@ -44,6 +44,18 @@
             return count;
         }
 
+        private static void DelegateTarget113(object sender, EventArgs args) { }
+
+        [JSExport]
+        public static string DelegateEquality113()
+        {
+            var a=new Action<object,EventArgs>(DelegateTarget113);
+            var b=new Action<object,EventArgs>(DelegateTarget113);
+            var first=new EventHandler(a);
+            var second=new EventHandler(b);
+            return $"{a.Equals(b)}|{ReferenceEquals(a,b)}|{first.Equals(second)}|{first.Equals(new EventHandler(a))}";
+        }
+
         [JSExport]
         public static string BrushCensus113()
         {
@@ -51,7 +63,7 @@
             output.Append(GC.GetTotalMemory(true));
             foreach(var pair in Publishers113())
             {
-                int total=0,live=0,dead=0,unknown=0;
+                int total=0,live=0,dead=0,disposed=0,unknown=0;
                 var handlers = BrushChanged.GetValue(pair.Value) as Delegate;
                 if(handlers!=null)
                 foreach(var handler in handlers.GetInvocationList())
@@ -59,14 +71,16 @@
                     total++;
                     object target=handler.Target;
                     while(target is Delegate d) target=d.Target;
-                    var weak=target?.GetType().GetField("_weakInstance",BrushFlags)?.GetValue(target);
-                    if(weak==null){unknown++;continue;}
+                    var field=target?.GetType().GetField("_weakInstance",BrushFlags);
+                    if(field==null){unknown++;continue;}
+                    var weak=field.GetValue(target);
+                    if(weak==null){disposed++;continue;}
                     var args=new object[]{null};
                     var method=weak.GetType().GetMethod("TryGetTarget");
                     if((bool)method.Invoke(weak,args)) live++;else dead++;
                 }
                 output.Append('|').Append(pair.Key).Append(':').Append(pair.Value.IsSealed?1:0).Append(',')
-                    .Append(total).Append(',').Append(live).Append(',').Append(dead).Append(',').Append(unknown);
+                    .Append(total).Append(',').Append(live).Append(',').Append(dead).Append(',').Append(disposed).Append(',').Append(unknown);
             }
             return output.ToString();
         }

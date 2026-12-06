@@ -1,0 +1,66 @@
+name: MMS 123 r2 exact build and regression
+on:
+  push:
+    branches: [mms-quality-candidate-123-r2]
+    paths: ['.github/workflows/mms-quality-123-r2.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['true', 'false']
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - name: Restore verified independent inputs
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16013702347/zip > /tmp/r1.zip
+          echo '4dc5636e8bd82aa77369fbf2526a1dc2b18d2b15fcdc7947bae506834ec493b6  /tmp/r1.zip' | sha256sum -c -
+          unzip -q /tmp/r1.zip -d /tmp/r1
+          echo '238593228f169f4918966b60d37ce0dd470140c211e92cbc1bbe5f2a91324a25  /tmp/r1/mms110.zip' | sha256sum -c -
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16006289785/zip > /tmp/r9.zip
+          echo 'e5f56b95680f29ed3de03de3b3e4fae1f85f4693ffd48eda6266dc043e810ae9  /tmp/r9.zip' | sha256sum -c -
+          unzip -p /tmp/r9.zip tmp/integration110.zip > /tmp/integration.zip
+          mkdir -p /tmp/integration110
+          unzip -q /tmp/integration.zip -d /tmp/integration110
+          if test -f /tmp/integration110/integration110/stage.py; then cp /tmp/integration110/integration110/*py /tmp/integration110/; fi
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16014252822/zip > /tmp/replay.zip
+          echo '2e2bea2f68838f50fca1db4be01e0f0679edd7def9bbd3ee266fd714bc7dad34  /tmp/replay.zip' | sha256sum -c -
+          unzip -p /tmp/replay.zip integration110/browser.py > /tmp/integration110/browser.py
+          python mms-quality-123/prepare_r2.py /tmp/r1/mms110.zip /tmp/mms110 /tmp/r1/site110 /tmp/integration110/overlay.zip
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+          dotnet workload install wasm-tools
+      - name: Actual product build
+        run: |
+          cd /tmp/mms110
+          cat verification/build_candidate.sh
+          bash verification/build_candidate.sh ${{ matrix.trim }}
+      - name: Stage exact source and WASM
+        run: python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
+      - name: Real browser regression
+        run: |
+          python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &
+          python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r2-trim-${{ matrix.trim }}
+          include-hidden-files: true
+          path: |
+            /tmp/mms110.zip
+            /tmp/mms110/site-manifest.json
+            /tmp/site110
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+            /tmp/mms-http.log

@@ -158,16 +158,17 @@ edit(P+'MmsWebLab/LabTheme.xaml','''    <imaging:ThumbnailSelectionBrushConverte
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="CloseSurface" Background="Transparent" CornerRadius="3">
+                    <Grid Background="Transparent">
+                    <Border x:Name="CloseSurface" Background="#DCE6F1" Opacity="0" CornerRadius="3"/>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal"/>
-                                <VisualState x:Name="MouseOver"><Storyboard><ColorAnimation Storyboard.TargetName="CloseSurface" Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)" To="#DCE6F1" Duration="0:0:0"/></Storyboard></VisualState>
-                                <VisualState x:Name="Pressed"><Storyboard><ColorAnimation Storyboard.TargetName="CloseSurface" Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)" To="#B8CADC" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="CloseSurface" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="CloseSurface" Storyboard.TargetProperty="Opacity" To="0.65" Duration="0:0:0"/></Storyboard></VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Path Data="{StaticResource TabCloseGeometry}" Stroke="#475569" StrokeThickness="1.7" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Border>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -175,7 +176,7 @@ edit(P+'MmsWebLab/LabTheme.xaml','''    <imaging:ThumbnailSelectionBrushConverte
     <DataTemplate x:Key="ReportTabHeaderTemplate">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="{Binding Title, Mode=OneTime}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <Button Style="{StaticResource ReportTabCloseStyle}" Visibility="{Binding CloseVisibility, Mode=OneTime}"
+            <Button Content="×" Style="{StaticResource ReportTabCloseStyle}" Visibility="{Binding CloseVisibility, Mode=OneTime}"
                     Command="{Binding CloseCommand, Mode=OneTime}" CommandParameter="{Binding Key, Mode=OneTime}"
                     a11y:BrowserAccessibility.Name="탭 닫기"/>
         </StackPanel>
@@ -394,10 +395,37 @@ edit(P+'MmsWebLab/OriginalImageViewModel.cs','''        internal Exception LastR
         internal Exception LastRequestError''')
 edit(P+'MmsWebLab/OriginalImageViewModel.cs','''            private set => SetPropertyChanged(ref _image, value);''','''            private set
             {
-                if (SetPropertyChanged(ref _image, value))
-                    OnPropertyChanged(nameof(ImageStatus));
+                if (ReferenceEquals(_image, value)) return;
+                SetPropertyChanged(ref _image, value);
+                OnPropertyChanged(nameof(ImageStatus));
             }''')
-# Note: NotifyPropertyChanged.SetPropertyChanged signature is checked by compilation.
+# OriginalImageWindow positions itself in the visible viewport, not via generic scroll.
+edit(P+'MmsWebLab/OwnedChildWindow.cs','''            BrowserViewport.Reveal(content);''','''            if (window is not OriginalImageWindow)
+                BrowserViewport.Reveal(content);''')
+p=root/'verification/CoreTests/Program.cs';s=p.read_text()
+anchor='        Console.WriteLine("CORE77_ASYNC_PASS: 100000 identical rows, 40 matching scopes, pre-cancelled request");'
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+'''
+        foreach (var group in rows.GroupBy(row => (row.Lot, row.Die)))
+        {
+            int siteCount = group.First().SiteCount;
+            Assert(group.Select(row => MapCoordinates.Defect(row, false)).Distinct().Count() == siteCount, "Variable wafer sites");
+            Assert(group.Select(row => MapCoordinates.Defect(row, true)).Distinct().Count() == siteCount, "Matching die sites");
+        }
+        Assert(rows.Any(r => r.IsWeakPoint) && rows.Count(r => r.IsWeakPoint) < rows.Length / 2, "Sparse synthetic weak sites");
+        Assert(rows.Select(SyntheticPixel.PatternName).Distinct().Count() == 4, "Four pattern families");
+        var patternHashes = Enumerable.Range(0, 4).Select(kind =>
+            string.Join(",", Enumerable.Range(0, 256).Select(pixel =>
+                SyntheticPixel.Sample(new Measurement(2 + kind * 2), pixel % 16, pixel / 16, 16)))).Distinct().Count();
+        Assert(patternHashes == 4, "Four distinct actual pixel arrays");
+        Console.WriteLine("CORE122_SITE_AND_TEXTURE_PASS");
+''')
+p.write_text(s)
+p=root/'verification/CoreTests/CoreTests.csproj';s=p.read_text()
+if 'SyntheticPixel.cs' not in s and 'Demo.Web.Core.csproj' not in s:
+    s=s.replace('</Project>','<ItemGroup><Compile Include="../../projects/Demo.Web.Core/SyntheticPixel.cs" Link="SyntheticPixel.cs" /></ItemGroup></Project>')
+    p.write_text(s)
+
 edit(P+'MmsWebLab/MainPage.xaml','''<TextBlock Text="실제 C# · XAML · 합성 계측 데이터" Foreground="{StaticResource LabMuted}"/>''','''<TextBlock Text="원본 MMS: Windows WPF / C# · 본 화면: 포트폴리오용 OpenSilver / .NET WebAssembly 독립 재구성 · 합성 데이터"
                        Foreground="{StaticResource LabMuted}" TextWrapping="Wrap"/>''')
 edit(P+'MmsWebLab.Browser/wwwroot/index.html','121-r3-candidate','122-candidate',3)

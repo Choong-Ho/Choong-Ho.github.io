@@ -48,7 +48,7 @@ jobs:
           s=next(Path('/tmp/previous').rglob('browser.py')).read_text()
           assert s.count('https://choong-ho.github.io')==5
           s=s.replace('https://choong-ho.github.io','http://127.0.0.1:8766')
-          assert s.count("assert '현재 웹 실행' in page.locator('#inspectSourceLabel').inner_text()")==1
+          assert s.count("assert '현재 웹 실행' in page.locator('#inspectSourceLabel').inner_text()")==2
           s=s.replace("assert '현재 웹 실행' in page.locator('#inspectSourceLabel').inner_text()","assert '웹 시연 · 실제 C# / XAML 코드' in page.locator('#inspectSourceLabel').inner_text()")
           compile(s,'browser.py','exec')
           Path('/tmp/integration110/browser.py').write_text(s)

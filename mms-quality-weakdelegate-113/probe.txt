@@ -1,0 +1,86 @@
+        // Diagnostic build only: inspect known, exact-version publishers.
+        private static readonly System.Reflection.BindingFlags BrushFlags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        private static readonly System.Reflection.FieldInfo BrushChanged =
+            typeof(System.Windows.Media.Brush).GetField("Changed", BrushFlags);
+        private static readonly System.Windows.Media.SolidColorBrush ControlBrush =
+            new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(255,10,20,30));
+        private static System.Windows.Controls.Border[] _heldBrushTargets;
+
+        [JSExport]
+        public static int HoldBrushTargets113(int count)
+        {
+            _heldBrushTargets = count == 0 ? null : new System.Windows.Controls.Border[count];
+            for (int i=0;i<count;i++)
+                _heldBrushTargets[i] = new System.Windows.Controls.Border { Background=ControlBrush };
+            return count;
+        }
+
+        private static System.Collections.Generic.Dictionary<string,System.Windows.Media.Brush> Publishers113()
+        {
+            var result = new System.Collections.Generic.Dictionary<string,System.Windows.Media.Brush>();
+            foreach (var key in new[] {"LabInk","LabMuted","LabSurface","LabPanel","LabBorder","LabAccent","LabAccentText"})
+                result.Add(key,(System.Windows.Media.Brush)Application.Current.Resources[key]);
+            var field = typeof(MmsWebLab.MapView).GetField("LabelBackground",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            result.Add("MapLabelBackground",(System.Windows.Media.Brush)field.GetValue(null));
+            result.Add("KnownBlack",System.Windows.Media.Brushes.Black);
+            result.Add("Control",ControlBrush);
+            return result;
+        }
+
+        [JSExport]
+        public static int SealBrushPublishers113()
+        {
+            var seal = typeof(DependencyObject).GetMethod("Seal",BrushFlags);
+            int count=0;
+            foreach(var pair in Publishers113())
+            {
+                if(pair.Key=="Control" || pair.Key=="KnownBlack") continue;
+                seal.Invoke(pair.Value,null);
+                if(!pair.Value.IsSealed) throw new InvalidOperationException("seal did not apply");
+                count++;
+            }
+            return count;
+        }
+
+        private static void DelegateTarget113(object sender, EventArgs args) { }
+
+        [JSExport]
+        public static string DelegateEquality113()
+        {
+            var a=new Action<object,EventArgs>(DelegateTarget113);
+            var b=new Action<object,EventArgs>(DelegateTarget113);
+            var first=new EventHandler(a);
+            var second=new EventHandler(b);
+            return $"{a.Equals(b)}|{ReferenceEquals(a,b)}|{first.Equals(second)}|{first.Equals(new EventHandler(a))}";
+        }
+
+        [JSExport]
+        public static string BrushCensus113()
+        {
+            var output = new System.Text.StringBuilder();
+            output.Append(GC.GetTotalMemory(true));
+            foreach(var pair in Publishers113())
+            {
+                int total=0,live=0,dead=0,disposed=0,unknown=0;
+                var handlers = BrushChanged.GetValue(pair.Value) as Delegate;
+                if(handlers!=null)
+                foreach(var handler in handlers.GetInvocationList())
+                {
+                    total++;
+                    object target=handler.Target;
+                    while(target is Delegate d) target=d.Target;
+                    var field=target?.GetType().GetField("_weakInstance",BrushFlags);
+                    if(field==null){unknown++;continue;}
+                    var weak=field.GetValue(target);
+                    if(weak==null){disposed++;continue;}
+                    var args=new object[]{null};
+                    var method=weak.GetType().GetMethod("TryGetTarget");
+                    if((bool)method.Invoke(weak,args)) live++;else dead++;
+                }
+                output.Append('|').Append(pair.Key).Append(':').Append(pair.Value.IsSealed?1:0).Append(',')
+                    .Append(total).Append(',').Append(live).Append(',').Append(dead).Append(',').Append(disposed).Append(',').Append(unknown);
+            }
+            return output.ToString();
+        }

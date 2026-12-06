@@ -607,6 +607,144 @@ test=test.replace(anchor,'''        card.locator('img').first.scroll_into_view_i
         else:raise AssertionError(('double click popup not in viewport',bounds))
         page.screenshot(path=str(D/'double-click-popup.png'))''')
 p.write_text(test)
+# 122 r5: actual source review, project layering, chart axes and compact navigation.
+# Use the actual WPF contract as the review baseline, not a claim of copying proprietary source.
+import html as htmlutil
+with zipfile.ZipFile(ov) as z: files={n:z.read(n) for n in z.namelist()}
+review_data=json.loads(files['mms/assets/code-reviews.json'])
+architecture=json.loads(files['mms/assets/architecture.json'])
+extra_reviews=[
+('Demo.Web.Foundation/BaseViewModel.cs','public abstract class BaseViewModel','독립 기능의 정체성','독립 화면과 기능의 공통 계약. 원본에서 Item과 독립 객체를 나눈 의도를 유지한다.','CurrentGUID는 인스턴스 식별자이며 UI 스레드·소유권을 그 자체로 보장하지 않는다.'),
+('Demo.Web.Foundation/BaseItemViewModel.cs','public abstract class BaseItemViewModel','소속 객체의 정체성','화면 내부 기능은 IParent와 ICurrent를 갖는다. 상위 객체의 구체 타입을 참조하지 않고 GUID를 전달한다.','ParentGUID는 통신 범위 및 소속 계약이다. 직접 Dispose 책임은 실제 소유 필드와 등록 경로에서 확인해야 한다.'),
+('Demo.Web.Foundation/LifetimeViewModel.cs','private ICommand RegisterCommand','Command와 수명','ReactiveCommand 생성·구독 등록을 공통화한다. 업무 코드에서 매번 등록과 해제를 반복하지 않는다.','비동기 작업의 종료까지 기다려야 하는 소유자는 별도 CloseAsync 계약을 사용한다. Dispose 자체가 모든 비동기 작업 종료를 보장하지 않는다.'),
+('Demo.Web.Foundation/DisposableCollection.cs','public bool OnlyRemove','삭제와 소유권 이전','일반 삭제는 소유 객체 폐기를 의미하지만 OnlyRemove는 객체를 살아 있게 유지하며 소유권 이전을 지원한다.','이전한 객체는 새 소유자가 관리해야 한다. 참조 동일성과 실패 시 정리 경로가 중요한 이유다.'),
+('Demo.Web.Foundation/TabItemContentViewModel.cs','public abstract class TabItemContentViewModel','탭 전용 역할','ViewType, 헤더, 고정 여부와 소속 계약을 하나의 역할로 제공한다. BaseItemViewModel을 억지로 상속하지 않는다.','탭 View 실체화·캐시는 컨트롤 책임이며 VM 계약과 분리한다.'),
+('MmsWebLab/ScopedSelectionLink.cs','private void Receive','Report 범위 선택 통신','발행·수신 객체의 GUID와 Report 범위를 사용한다. 여러 분석 모듈이 상대의 구체 타입을 몰라도 선택을 공유한다.','메시지 버스는 소유권을 대신하지 않는다. 구독 해제와 동일 발행자 재처리 방지는 별도로 검토한다.'),
+('MmsWebLab/ReportMessageBus.cs','public void SendMessage<T>','메시지 범위와 예외 격리','ReactiveUI MessageBus를 Report 단위로 소유하고 메시지 순서 및 구독 수명을 관리한다.','독립 시연의 실패 격리 개선이며 원본의 모든 메시지 경로가 동일하다는 뜻은 아니다.'),
+('MmsWebLab/DeferredReportSession.cs','private async Task LoadAsync','지연 생성과 종료 경쟁','헤더 등록은 저비용으로 유지하고 선택 시 Report를 준비한다. 닫기와 준비 완료가 경쟁해도 새 객체의 소유권을 잃지 않도록 한다.','완료된 세션 재사용과 미완료 작업 취소·정리는 다른 경로다.'),
+('Demo.Web.Core/TabWorkspace.cs','public TabEntry<T> AddDeferred','헤더 등록과 실체화 분리','업무 탭을 키로 관리하고 선택 전에는 factory 실행을 지연한다. 선택 및 닫기 순서는 공통 Workspace가 조정한다.','원본 CTabControl의 ViewType 기반 생성 의도를 웹 환경에 맞춰 별도 Workspace/컨트롤로 표현한 것이다.'),
+('Demo.Web.Core/ReportRefreshOwner.cs','private async Task RunAsync','최신 갱신 소유권','필터 변경과 Report 활성 상태에 맞춰 준비·취소·게시를 관리한다.','비동기 취소는 요청이며 종료 완료는 별도 대기해야 한다.'),
+('MmsWebLab/ThumbnailGroupViewModel.cs','private void ApplyProjection','Job 소유와 표시 집합','원래 Job 객체의 소유권을 유지하면서 선택·제외에 맞춰 표시 집합을 갱신한다.','표시 필터와 실제 그룹 폐기는 다르다. 선택 반향 방지 및 복원 경로가 필요하다.'),
+('Demo.Web.Imaging/ThumbnailImageStore.cs','private Task<ImageFetchResult> GetResultAsync','이미지 비용과 요청 공유','ID·크기·요청 조건에 따라 이미지 작업을 공유하고 동시 요청 및 캐시 예산을 관리한다.','WPF Freeze 및 서버 리사이즈의 설계 목적을 웹에서 재구성한다. 브라우저 디코딩 메모리와 실제 네트워크 비용은 별도 계측 대상이다.'),
+('MmsWebLab/PreviewMapCache.cs','public WaferMapViewModel Acquire','가시 영역 미리보기','가상화 컨테이너가 필요한 맵을 빌리고 계산을 요청한다. 읽는 객체와 유휴 캐시 예산을 구분한다.','화면 밖이라고 무조건 즉시 폐기하지 않는다. 재사용과 자원 상한 사이의 선택이다.'),
+('Demo.Web.Visualization/MapSampleBuilder.cs','private IEnumerable<int> BuildSteps','계측 ID와 화면 좌표 분리','중복 좌표에 있는 계측값을 집계하면서 각 원래 ID를 유지한다. 원본 WaferDataMaker에서 계측 데이터마다 Defect 표현 객체를 만드는 것과 구분한다.','좌표별 표시 개수는 측정 횟수나 불량률이 아니다. Weak point는 시연용 합성 구분이며 실제 판정 기준이 아니다.'),
+('Demo.Web.Visualization/DistributionIndex.cs','private IEnumerable<int> BuildSteps','차트 픽셀 집계와 원래 선택','픽셀에 겹친 모든 계측 ID를 연속 배열에 저장한다. 렌더링 비용은 화면 해상도에 제한하면서 원래 선택 대상을 보존한다.','원본 PivotChart의 SciChart 렌더링 시리즈와 별개인 웹 시연용 raster이다. 원본 전체 차트 기능의 재현은 아니다.'),
+('MmsWebLab/CommonDialogService.cs','public void Show<T>','공통 창의 호출 규약','업무 VM이 창 생성과 해제를 반복하지 않도록 공통 창 소유자와 확인 콜백을 결합한다.','원본 Windows Dialog/MessageBox의 API와 브라우저 ChildWindow의 표시·입력 방식은 동일하지 않다.'),
+('MmsWebLab/ReportSelectionRouter.cs','public bool Route','선택의 단일 적용 경로','Report GUID와 입력 의도를 확인하고 공통 분석 상태를 변경한다. 각 표시 모듈은 이후 자신에게 필요한 결과를 소비한다.','맵/차트/썸네일 간 무한 반복을 피하려면 발행·적용·렌더링 경계를 유지해야 한다.'),
+('Demo.Web.Search/StandardDataFinderViewModel.cs','private async Task SearchAsync','공통 검색과 최신 결과','검색 UI와 조회 규약을 분리하고 이전 조회 취소 및 최신 검색 결과 게시를 제어한다.','원본 서비스·DB의 호출은 합성 데이터로 대체되어 실제 서버 성능을 나타내지 않는다.'),
+('Demo.Web.Controls/PathRepeatButton.cs','public sealed class PathRepeatButton','공통 벡터 버튼','Geometry·색·투명도를 DP로 제공해 여러 탐색 컨트롤이 같은 버튼 구현을 사용한다.','원본 PathRpeatButton 및 이미지 창의 hover/press/반복 동작을 참조한 독립 구현이다.'),
+('Demo.Web.Controls/ImageListBox.cs','protected override void PrepareContainerForItemOverride','가상화 컨테이너의 수명','컨테이너 적용 및 해제 시 명령을 연결해 현재 표시 항목의 자원 수명을 관리한다.','항목 객체 수명과 재사용되는 View 컨테이너 수명은 구분해야 한다.'),
+('Demo.Web.Core/ResourceCleanup.cs','public static Task RunOnceAsync','실패가 있어도 정리 완료','비동기 정리를 시작하기 전 완료 Task를 등록하여 재진입과 중복 호출이 동일 작업을 기다리도록 한다.','독립 시연의 보강 구조이며 원본 당시 모든 예외 처리 경로를 입증하는 것은 아니다.')
+]
+for rel,anchor,title,decision,limit in extra_reviews:
+    lines=(root/'projects'/rel).read_text().splitlines()
+    hits=[i+1 for i,l in enumerate(lines) if anchor in l]
+    assert len(hits)==1,(rel,anchor,hits)
+    key='review-'+rel
+    description='설계 근거: '+decision+' 검토 경계: '+limit
+    review_data[rel]={'title':title,'description':description,'inspect':key,'decision':decision,'limit':limit}
+    architecture[key]={'title':title,'type':'구현 코드 리뷰','desc':description,'refs':[{'file':rel,'line':hits[0],'anchor':anchor}],'source':'web','graph':'assemblies'}
+files['mms/assets/code-reviews.json']=json.dumps(review_data,ensure_ascii=False).encode()
+files['mms/assets/architecture.json']=json.dumps(architecture,ensure_ascii=False,separators=(',',':')).encode()
+# Use 72-style dependency tiers. Exact names and dependency edges are derived from actual csproj.
+html=files['mms/index.html'].decode()
+start=html.index('<div class="table-scroll"><table>',html.index('id="assemblies"'))
+end=html.index('</table></div>',start)+len('</table></div>')
+table=html[start:end]
+rows=re.findall(r'<tr><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td></tr>',table,re.S)
+assert len(rows)==8
+cards_by_name={}
+for button,role,deps in rows:
+    name=re.sub(r'<[^>]+>','',button)
+    project=next(p for p in cards if p['name']==name)
+    dep_buttons=''.join('<button type="button" data-inspect="web90-assembly-'+htmlutil.escape(dep.replace('.','-'))+'">'+htmlutil.escape(dep)+'</button>' for dep in project['deps'])
+    cards_by_name[name]='<article class="assembly-card">'+button+'<p>'+role+'</p><div class="assembly-deps">직접 참조 → '+(dep_buttons or '없음')+'</div></article>'
+layers=[('브라우저 호스트',['MmsWebLab.Browser']),('업무 조립',['MmsWebLab']),('기능 라이브러리',['Demo.Web.Visualization','Demo.Web.Imaging','Demo.Web.Search']),('공통 기반',['Demo.Web.Controls','Demo.Web.Foundation','Demo.Web.Core'])]
+rendered=''.join('<h4 class="assembly-tier">'+label+'</h4><div class="assembly-layer">'+''.join(cards_by_name[n] for n in names)+'</div>' for label,names in layers)
+html=html[:start]+rendered+html[end:]
+html=html.replace('<div id="web-assembly-cards"></div>','')
+html=html.replace('<details id="web-source-list"><summary>실제 웹 시연 소스 탐색</summary><div id="web-code-files"></div></details>','<details id="web-source-list"><summary>실제 웹 시연 소스 및 코드 리뷰</summary><p class="small">프로젝트·폴더·파일별 실제 빌드 입력입니다. 리뷰 표시가 있는 파일은 설계 이유와 구현 위치를 확인할 수 있습니다.</p><div class="source-filter"><label for="source-filter">파일 찾기</label><input id="source-filter" type="search" placeholder="프로젝트 / 클래스 / 파일명"><label><input type="checkbox" id="source-review-only"> 리뷰 파일만</label><output id="source-count" aria-live="polite"></output></div><div id="web-code-files"></div></details>')
+# Preserve historical WPF explorer and make the runtime explanation available without duplicated banner on the lab page.
+html=html.replace('<p class="platform-note-inline">'+note+'</p>','')
+files['mms/index.html']=html.encode()
+js=files['mms/assets/portfolio.js'].decode()
+a=js.index("        const graph=byId('web-assembly-cards');");b=js.index('        webIndexLoaded=true;',a)
+js=js[:a]+'''        const filter=byId('source-filter'),reviewOnly=byId('source-review-only');
+        function applyFilter(){
+          const q=filter.value.trim().toLowerCase();let visible=0;
+          for(const file of byId('web-code-files').querySelectorAll('.code-file')){
+            const path=file.querySelector('.editor-host').dataset.source;
+            const match=path.toLowerCase().includes(q)&&(!reviewOnly.checked||!!file.querySelector('.source-review'));
+            if(!match&&file.open)file.open=false;
+            file.hidden=!match;if(match)visible++;
+          }
+          for(const folder of [...byId('web-code-files').querySelectorAll('.project-node,.folder-node')].reverse()){
+            folder.hidden=![...folder.querySelectorAll('.code-file')].some(file=>!file.hidden);
+            if((q||reviewOnly.checked)&&!folder.hidden)folder.open=true;
+          }
+          byId('source-count').textContent=visible+' / '+files.length+'개';
+        }
+        filter.addEventListener('input',applyFilter);reviewOnly.addEventListener('change',applyFilter);
+        applyFilter();
+'''+js[b:]
+js=js.replace("d.open=true;","d.open=parts.length===1&&path==='Demo.Web.Controls';")
+js=js.replace("s.textContent=parts.at(-1);","s.textContent=parts.at(-1);if(reviews[file]){const tag=document.createElement('span');tag.className='review-tag';tag.textContent='리뷰';s.append(tag);}")
+# Keep the return target visible after inspector close. Preserve the active source card and re-open its editor if required.
+js=js.replace("for(const card of document.querySelectorAll('.code-file[open]')) card.open=false;\n    releaseEditor();\n    byId('inspectType')", "for(const card of document.querySelectorAll('.code-file[open]')) if(!card.contains(element))card.open=false;\n    releaseEditor();\n    byId('inspectType')")
+js=js.replace("if (restoreFocus) focus?.focus();","if (restoreFocus) { const card=focus?.closest('.code-file'); if(card?.open){const target=card.querySelector('.editor-host');const pending=showCode(target,target.dataset.source,target.dataset.mode);activeCard=card;pending.then(()=>focus.focus());}else focus?.focus(); }")
+files['mms/assets/portfolio.js']=js.encode()
+files['mms/assets/portfolio.css']+=b'\n.assembly-tier{margin:18px 0 6px;font-size:12px;color:#465745;letter-spacing:.03em}.assembly-card .web-code-link{font:600 14px Consolas,monospace;border:0;background:transparent;color:#25455f;text-align:left;padding:0;overflow-wrap:anywhere}.source-filter{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 8px;background:#f1f3ef;position:sticky;top:0;z-index:2}.source-filter input[type=search]{flex:1;min-width:130px;padding:7px 9px;border:1px solid #bbc7bd;background:white}.source-filter output{font-size:12px;color:#536477}.review-tag{margin-left:auto;color:#52697b;font:11px system-ui,sans-serif}.tree-children .code-file{margin:3px 0;border-radius:3px}.tree-children .code-file>summary{padding:6px 10px;font:12px Consolas,monospace}.tree-children .code-file[open]>summary{background:#e2eaf1}.tree-children{padding:5px 8px 6px 14px}.project-node>summary{background:#e9edf0}.folder-node>summary{background:#f5f7f8}.source-review{margin:8px;padding:12px}.source-review p{line-height:1.7}\n'
+with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
+    for name,raw in files.items():z.writestr(name,raw)
+# Browser generic fallback is sans serif even on Linux where Segoe UI is absent.
+# Keep font selection in XAML first, CSS only corrects browser fallback.
+edit(P+'MmsWebLab.Browser/wwwroot/index.html','[data-mms-a11y="control"]:focus-visible', '#opensilver-root .opensilver-textblock, #opensilver-root .opensilver-inline {font-family:"Segoe UI",Arial,"Malgun Gothic",sans-serif!important}\n    [data-mms-a11y="control"]:focus-visible')
+# Align the chart grid with actual CD transform, and use meaningful axes rather than unlabeled graph.
+edit(P+'MmsWebLab/ChartPanelView.xaml','''        <Grid
+            x:Name="PlotSurface"''','''        <Grid Margin="0,4,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="230"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Canvas Grid.Column="0" Height="230">
+                <TextBlock Canvas.Top="0" Text="CD" FontSize="11" FontWeight="SemiBold"/>
+                <TextBlock Canvas.Top="18" Canvas.Right="4" Text="36" FontSize="11"/>
+                <TextBlock Canvas.Top="63" Canvas.Right="4" Text="34" FontSize="11"/>
+                <TextBlock Canvas.Top="108" Canvas.Right="4" Text="32" FontSize="11"/>
+                <TextBlock Canvas.Top="153" Canvas.Right="4" Text="30" FontSize="11"/>
+                <TextBlock Canvas.Top="198" Canvas.Right="4" Text="28" FontSize="11"/>
+            </Canvas>
+        <Grid Grid.Column="1"
+            x:Name="PlotSurface"''')
+edit(P+'MmsWebLab/ChartPanelView.xaml','''        <TextBlock Text="한 픽셀에 밀집된 계측값도 전체 ID를 보존합니다. 점 / 영역 / Ctrl 선택" FontSize="11"/>''','''            <TextBlock Grid.Row="1" Grid.Column="1" Text="계측 순서 →" HorizontalAlignment="Center" FontSize="11" Margin="0,4"/>
+        </Grid>
+        <TextBlock Text="한 픽셀에 밀집된 계측값도 전체 ID를 보존합니다. 점 / 영역 / Ctrl 선택" FontSize="11" TextWrapping="Wrap"/>''')
+# Scope regression on the actual code review and project explorer.
+p=integration/'browser.py';s=p.read_text()
+anchor="        assert page.locator('#wasm-host iframe').count()==0\n        assert page.request.get"
+assert s.count(anchor)==1
+s=s.replace(anchor,'''        assert page.locator('#web-code-files .project-node').count()==8
+        page.locator('#source-review-only').check()
+        assert page.locator('#web-code-files .code-file:visible').count()>=30
+        page.locator('#source-filter').fill('BaseItemViewModel.cs')
+        review=page.locator('#web-code-files .code-file:visible')
+        assert review.count()==1
+        review.locator('summary').click()
+        review.locator('.source-review button').click()
+        page.locator('#inspectEditor .CodeMirror').wait_for()
+        assert '소속 객체의 정체성' in page.locator('#inspectTitle').inner_text()
+        assert 'ParentGUID' in page.locator('#inspectDesc').inner_text()
+        page.screenshot(path=str(D/'source-review.png'))
+        page.locator('#inspectClose').click()
+        assert review.locator('summary').is_visible()
+        page.locator('#source-filter').fill('')
+        page.locator('#source-review-only').uncheck()
+        page.screenshot(path=str(D/'source-explorer.png'))
+        mark('actual project tree filter, grounded code review line, return focus')
+        assert page.locator('#wasm-host iframe').count()==0
+        assert page.request.get''')
+# At the late single-editor regression, only first Controls project needs to be expanded.
+p.write_text(s)
+for p in root.rglob('*.xaml'):ET.parse(p)
+
 # Exact modified input snapshots.
 for folder,dest in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:

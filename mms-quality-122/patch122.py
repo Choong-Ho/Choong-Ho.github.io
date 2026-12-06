@@ -751,6 +751,173 @@ s=s.replace(anchor,'''        assert page.locator('#web-code-files .project-node
 p.write_text(s)
 for p in root.rglob('*.xaml'):ET.parse(p)
 
+# 122 r6: close the two image acquisition paths and the measurement/weak point legend.
+# Render all public HTTP samples with the same actual C# pixel generator used by local previews.
+# They are explicitly a 32-ID repeating fixture, not unique original customer images.
+p=root/'verification/CoreTests/Program.cs';s=p.read_text()
+old='public static async Task Main()\n    {'
+assert s.count(old)==1
+s=s.replace(old,'''public static async Task Main(string[] args)
+    {
+        if (args.Length == 2 && args[0] == "--generate-http-textures")
+        {
+            Directory.CreateDirectory(args[1]);
+            for (int id = 0; id < 32; id++)
+            {
+                var row = new Measurement(id);
+                foreach (int size in new[] {100, 600})
+                {
+                    var pixels = new int[size * size];
+                    for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        int gray = SyntheticPixel.Sample(row, x, y, size);
+                        pixels[y * size + x] = RasterColor.FromRgb((uint)(gray * 0x010101));
+                    }
+                    using var stream = PngRasterEncoder.Encode(pixels, size, size);
+                    File.WriteAllBytes(Path.Combine(args[1], $"{id:D2}-{size}.png"), stream.ToArray());
+                }
+            }
+            Console.WriteLine("CORE122_HTTP_TEXTURES_GENERATED 64");
+            return;
+        }''')
+p.write_text(s)
+p=root/'verification/build_candidate.sh';s=p.read_text()
+old='dotnet run --project verification/CoreTests/CoreTests.csproj -c Release\n'
+assert s.count(old)==1
+s=s.replace(old,old+'dotnet run --project verification/CoreTests/CoreTests.csproj -c Release --no-build -- --generate-http-textures "$PWD/verification/http-textures"\n')
+p.write_text(s)
+p=integration/'stage.py';s=p.read_text()
+old="shutil.copytree(root/'published/wwwroot',site/'mms/wasm')"
+assert s.count(old)==1
+s=s.replace(old,old+'''
+# Replace old HTTP assets by actual C# generated texture images; JPEG transport is intentional.
+from PIL import Image
+texture_dir=root/'verification/http-textures'
+textures=sorted(texture_dir.glob('*.png'))
+assert len(textures)==64
+target_dir=site/'mms/images'
+target_dir.mkdir(exist_ok=True)
+for texture in textures:
+    with Image.open(texture) as im:
+        size=int(texture.stem.split('-')[1])
+        assert im.size==(size,size)
+        im.convert('RGB').save(target_dir/(texture.stem+'.jpg'),quality=92,optimize=True)
+assert len(list(target_dir.glob('*.jpg')))==64
+print('STAGED122_HTTP_TEXTURES',len(textures),flush=True)
+''')
+p.write_text(s)
+# Distinguish the actual number of aggregated measurement locations from the synthetic weak subset.
+edit(P+'Demo.Web.Visualization/WaferMapViewModel.cs','''        public IReadOnlyList<MapSample> Samples => _samples;''','''        public IReadOnlyList<MapSample> Samples => _samples;
+
+        public string LocationSummary => $"계측 위치 {_samples.Length:N0} · 합성 주의 {_samples.Count(sample => sample.First.IsWeakPoint):N0}";''')
+edit(P+'Demo.Web.Visualization/MapView.xaml','''        <TextBlock
+            x:Name="MapStatus"''','''        <TextBlock x:Name="LocationStatus" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{StaticResource LabInk}" Margin="0,4,0,0"/>
+        <TextBlock
+            x:Name="MapStatus"''')
+edit(P+'Demo.Web.Visualization/MapView.xaml.cs','''            MapStatus.Text = _attached?.Status;''','''            MapStatus.Text = _attached?.Status;
+            LocationStatus.Text = _attached?.LocationSummary;''')
+# Shared WPF start/end overlay template: all space is available to the images; endpoint
+# buttons are overlaid, appear only when scrolling is possible and the list is active.
+p=root/(P+'MmsWebLab/LabTheme.xaml');s=p.read_text()
+old='''                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="50"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="50"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"'''
+new='''                        <ScrollViewer x:Name="ScrollViewer" HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Disabled" Padding="0"><ItemsPresenter/></ScrollViewer>
+                        <StackPanel HorizontalAlignment="Left" Orientation="Horizontal" VerticalAlignment="Center"'''
+assert s.count(old)==1
+s=s.replace(old,new)
+old='''                        <ScrollViewer x:Name="ScrollViewer" Grid.Column="1" HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Disabled" Padding="0"><ItemsPresenter/></ScrollViewer>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"'''
+assert s.count(old)==1
+s=s.replace(old,'''                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center"''')
+a=s.index('x:Key="ThumbnailNavigationListStyle"');b=s.index('</Style>',a)
+part=s[a:b].replace('Style="{StaticResource NavigationStyle}"','Style="{StaticResource OriginalNavigationStyle}"').replace('Width="25" Height="44" PathMargin="7,12"','Width="28" Height="52" PathMargin="8,14"').replace('Background="#E1E8EF" PathColor="#34516A" PathBgOpacity="1"','Background="#FFFFFF" PathColor="#34516A" PathBgOpacity="0.72"')
+s=s[:a]+part+s[b:]
+p.write_text(s)
+edit(P+'Demo.Web.Imaging/ThumbnailListBox.cs','''        private ButtonBase _first, _previous, _next, _last;''','''        private ButtonBase _first, _previous, _next, _last;
+        private bool _pointerInside;
+        private bool _keyboardInside;
+        private bool _touchDevice;''')
+edit(P+'Demo.Web.Imaging/ThumbnailListBox.cs','''            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;''','''            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
+            MouseEnter += (sender, args) => { _pointerInside = true; UpdateNavigation(); };
+            MouseLeave += (sender, args) => { _pointerInside = false; UpdateNavigation(); };
+            GotFocus += (sender, args) => { _keyboardInside = true; UpdateNavigation(); };
+            LostFocus += (sender, args) => { _keyboardInside = false; UpdateNavigation(); };''')
+edit(P+'Demo.Web.Imaging/ThumbnailListBox.cs','''        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            AttachNavigation();''','''        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            _touchDevice = OpenSilver.Interop.ExecuteJavaScriptGetResult<bool>("window.matchMedia('(hover: none)').matches");
+            AttachNavigation();''')
+edit(P+'Demo.Web.Imaging/ThumbnailListBox.cs','''            DetachNavigation();
+            _pointer.Reset();
+        }''','''            DetachNavigation();
+            _pointer.Reset();
+            _pointerInside = false;
+            _keyboardInside = false;
+        }''')
+edit(P+'Demo.Web.Imaging/ThumbnailListBox.cs','''            var left = scroll != null && scroll.HorizontalOffset > 0.01 ? Visibility.Visible : Visibility.Collapsed;
+            var right = scroll != null && scroll.HorizontalOffset + 0.01 < scroll.ScrollableWidth ? Visibility.Visible : Visibility.Collapsed;''','''            bool show = _pointerInside || _keyboardInside || _touchDevice;
+            var left = show && scroll != null && scroll.HorizontalOffset > 0.01 ? Visibility.Visible : Visibility.Collapsed;
+            var right = show && scroll != null && scroll.HorizontalOffset + 0.01 < scroll.ScrollableWidth ? Visibility.Visible : Visibility.Collapsed;''')
+# Update actual review anchors after changes and explain the fixture boundary.
+with zipfile.ZipFile(ov) as z: files={n:z.read(n) for n in z.namelist()}
+architecture=json.loads(files['mms/assets/architecture.json'])
+for item in architecture.values():
+    if item.get('source')!='web':continue
+    for ref in item['refs']:
+        lines=(root/'projects'/ref['file']).read_text().splitlines()
+        old=ref['line']
+        if 0<old<=len(lines) and ref['anchor'] in lines[old-1]:continue
+        matches=[i+1 for i,l in enumerate(lines) if ref['anchor'] in l]
+        assert matches,(ref['file'],ref['anchor'])
+        ref['line']=min(matches,key=lambda i:abs(i-old))
+files['mms/assets/architecture.json']=json.dumps(architecture,ensure_ascii=False,separators=(',',':')).encode()
+html=files['mms/index.html'].decode()
+html=html.replace('공개 사이트는 미리 생성한 32종의 합성 JPEG를 재사용하고,','공개 HTTP 모드는 C# 합성 패턴 생성기로 만든 32개 대표 ID의 JPEG(100/600px)를 순환 재사용하며, 각 계측 ID의 고유 실물 이미지를 의미하지 않습니다. ')
+files['mms/index.html']=html.encode()
+with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
+    for name,raw in files.items():z.writestr(name,raw)
+# Browser proof of actual hover navigation and JPEG transport. Use generated assets, not a mock.
+p=integration/'browser.py';s=p.read_text()
+anchor="        mark('native chart modes change actual raster and retain selection')"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+'''
+        counts=frame.get_by_text(re.compile(r'^계측 위치 [0-9,]+ · 합성 주의 [0-9,]+$')).filter(visible=True)
+        assert counts.count()==4
+        for label in counts.all():
+            points,weak=map(lambda x:int(x.replace(',','')),re.findall(r'[0-9,]+',label.inner_text()))
+            assert 0<=weak<points
+        mark('actual map location count and synthetic weak subset shown separately')
+''')
+anchor="        click('썸네일 보기')\n"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+'''
+        group=frame.locator('[aria-label="Job 1 이미지 목록"]').filter(visible=True).first
+        group.wait_for()
+        group.hover()
+        next_nav=frame.locator('[aria-label="다음 썸네일"]').filter(visible=True).first
+        next_nav.wait_for()
+        # Native hover and endpoint behavior, without adding any persistent scroll polling.
+        last_nav=frame.locator('[aria-label="마지막 썸네일"]').filter(visible=True).first
+        last_nav.click()
+        first_nav=frame.locator('[aria-label="처음 썸네일"]').filter(visible=True).first
+        first_nav.wait_for();first_nav.click()
+        next_nav.wait_for()
+        page.screenshot(path=str(D/'thumbnail-overlay.png'))
+        mark('actual WPF-inspired overlay navigation endpoints')
+''')
+p.write_text(s)
+for p in root.rglob('*.xaml'):ET.parse(p)
+
 # Exact modified input snapshots.
 for folder,dest in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:

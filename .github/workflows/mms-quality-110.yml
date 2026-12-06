@@ -120,12 +120,12 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         trim: ['false','true']
-        suite: [regression,gesture,csv,http,preview,input,capacity,accessibility,popup]
+        suite: [regression,gesture,csv,http,preview,input,capacity,accessibility,popup,phase4,phase8]
     env:
       SUITE: ${{ matrix.suite }}
       TRIM: ${{ matrix.trim }}
@@ -170,6 +170,7 @@ jobs:
             input) python mms-quality-103/input.py ;;
             accessibility) python mms-quality-106/accessibility.py ;;
             popup) python mms-quality-109/popup.py ;;
+            phase4|phase8) python mms-quality-110/phase.py ;;
             capacity) python mms-quality-105/capacity.py ;;
             regression) python /tmp/integration110/browser.py ;;
             gesture) python /tmp/integration110/gesture.py ;;
@@ -208,6 +209,7 @@ jobs:
             /tmp/mms97-memory-isolation
             /tmp/mms106-accessibility
             /tmp/mms109-popup
+            /tmp/mms110-phase
             /tmp/mms99-capacity
             /tmp/mms103-input
             /tmp/mms100-preview

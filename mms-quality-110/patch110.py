@@ -109,7 +109,21 @@ for f in ['projects/MmsWebLab/App.xaml.cs','projects/MmsWebLab/AnalysisWorkspace
  edit(f,'public Task ShutdownAsync() => _shutdown ??= ShutdownCoreAsync();','public Task ShutdownAsync() => IndependentDemo.Core.ResourceCleanup.RunOnceAsync(ref _shutdown, ShutdownCoreAsync);')
 # Preserve synchronous release exceptions and avoid duplicate reports on direct
 # shutdown. Existing async task identity is unchanged for normal closes.
-edit('projects/MmsWebLab.Browser/wwwroot/index.html','109-r2-candidate','110-r1-candidate',3)
+# Upstream OpenSilver 3.3.3 ImageManager.ProcessLoadEvent/ProcessErrorEvent
+# and ResizeObserver.OnSizeChangedCallback return void. Use the already
+# verified synchronous void bridge for these three specific call sites.
+f='patch_input_bridge.py'
+edit(f,'''Other callbacks retain original return contract.''','''Image load/error and ResizeObserver listeners are also void in 3.3.3.
+Other callbacks retain original return contract.''')
+edit(f,'''    for before,after in changes:''','''    changes += [
+        ('loadCallback(id);', 'loadCallback.withoutReturnValue(id);'),
+        ('errorCallback(id);', 'errorCallback.withoutReturnValue(id);'),
+        ('onresizeCallback(id, entry.contentRect.width, entry.contentRect.height);',
+         'onresizeCallback.withoutReturnValue(id, entry.contentRect.width, entry.contentRect.height);')]
+    for before,after in changes:''')
+edit(f,"print('VOID_INPUT_BRIDGE_PATCH_APPLIED',flush=True)","print('VOID_INPUT_BRIDGE_PATCH_APPLIED',flush=True)\n    print('VOID_IMAGE_RESIZE_BRIDGE110_PASS',flush=True)")
+
+edit('projects/MmsWebLab.Browser/wwwroot/index.html','109-r2-candidate','110-r2-candidate',3)
 edit('verification/build_candidate.sh','CANDIDATE109_BUILD_PASS','CANDIDATE110_BUILD_PASS')
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z: data={n:z.read(n) for n in z.namelist()}
@@ -123,7 +137,7 @@ for v in a.values():
   assert len(matches)==1,ref
   ref['line']=matches[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'109-r2-candidate',b'110-r1-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'109-r2-candidate',b'110-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 for p in integration.glob('*.py'):

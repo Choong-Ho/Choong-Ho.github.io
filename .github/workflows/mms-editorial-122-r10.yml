@@ -1,0 +1,113 @@
+name: MMS editorial and theme review 122 r10
+on:
+  push:
+    branches: [mms-quality-candidate-122]
+    paths: ['.github/workflows/mms-editorial-122-r10.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 590ad20d459b2670dde0d8b0b619e6094a50e01d
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify editorial-only diff against exact published artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16007334470/zip >/tmp/base.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16008760901/zip >/tmp/previous-public.zip
+          echo '9fdb18877580bb5b83bd556887613533593d519be404b9bcbdd8950cb5b88139  /tmp/base.zip' | sha256sum -c
+          echo '1f8537987353c2f90a9cd7a2cf166ef4819a5dd9e4e5573fde850dc95873bc91  /tmp/previous-public.zip' | sha256sum -c
+          mkdir -p /tmp/site110 /tmp/previous /tmp/integration110/evidence /tmp/editorial
+          unzip -q /tmp/base.zip -d /tmp/site110
+          unzip -q /tmp/previous-public.zip -d /tmp/previous
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,json,shutil,subprocess
+          base=Path('/tmp/site110')
+          expected={'mms/index.html','mms/assets/portfolio.css','mms/assets/portfolio.js','mms/assets/architecture.json','mms/assets/code-reviews.json'}
+          paths=subprocess.check_output(['git','ls-files','--','mms','index.html','.nojekyll'],text=True).splitlines()
+          assert set(paths)=={p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_file()}
+          assert len(paths)==829
+          diffs={p for p in paths if Path(p).read_bytes()!=(base/p).read_bytes()}
+          assert diffs==expected,diffs
+          for p in diffs:shutil.copyfile(p,base/p)
+          manifest={p:hashlib.sha256((base/p).read_bytes()).hexdigest() for p in paths}
+          Path('/tmp/editorial/manifest.json').write_text(json.dumps(manifest,indent=2))
+          Path('/tmp/editorial/revision.json').write_text(json.dumps({'base':'ce5e53f14f324fbe1fbb1249fb46f5b0e978d7b5','candidate':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'changed':sorted(diffs),'file_count':len(paths)},indent=2))
+          shutil.copyfile(base/'mms/downloads/MMS_CSharp_XAML_WebLab.zip','/tmp/mms110.zip')
+          s=next(Path('/tmp/previous').rglob('browser.py')).read_text()
+          assert s.count('https://choong-ho.github.io')==5
+          s=s.replace('https://choong-ho.github.io','http://127.0.0.1:8766')
+          assert s.count("assert '현재 웹 실행' in page.locator('#inspectSourceLabel').inner_text()")==1
+          s=s.replace("assert '현재 웹 실행' in page.locator('#inspectSourceLabel').inner_text()","assert '웹 시연 · 실제 C# / XAML 코드' in page.locator('#inspectSourceLabel').inner_text()")
+          compile(s,'browser.py','exec')
+          Path('/tmp/integration110/browser.py').write_text(s)
+          print('EXACT EDITORIAL DIFF',sorted(diffs),flush=True)
+          PY
+          python -m pip install playwright Pillow beautifulsoup4
+          python -m playwright install --with-deps chromium
+      - name: Review all editorial sections and responsive layouts
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 >/tmp/editorial/server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          from bs4 import BeautifulSoup
+          import json,re
+          D=Path('/tmp/editorial')
+          h=BeautifulSoup(Path('/tmp/site110/mms/index.html').read_text(),'html.parser')
+          for n in h(['style','script','svg']):n.decompose()
+          assert not h.select('.platform-note,.platform-note-inline')
+          assert len(h.select('.portfolio-scope'))==1
+          assert '원본 개발 소스와 데이터는 사용하지 않았습니다' in h.select_one('.portfolio-scope').get_text()
+          assert '회사 원본' not in h.get_text() and '회사 소스' not in h.get_text()
+          for f in ('architecture.json','code-reviews.json'):
+              d=json.loads(Path('/tmp/site110/mms/assets/'+f).read_text())
+              assert '실제 회사 이미지' not in json.dumps(d,ensure_ascii=False)
+          ids=[n['id'] for n in h.select('section[data-page]')]
+          assert len(ids)==11,ids
+          result=[];errors=[]
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for width in (1440,1050,520):
+                  page=browser.new_page(viewport={'width':width,'height':1050})
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  for section in ids:
+                      page.goto('http://127.0.0.1:8766/mms/#'+section,wait_until='domcontentloaded')
+                      active=page.locator('section[data-page="'+section+'"]')
+                      active.wait_for(state='visible')
+                      assert page.locator('section[data-page]:visible').count()==1
+                      assert page.locator('.platform-note,.platform-note-inline').count()==0
+                      if section=='lab-page':
+                          page.locator('#wasm-host iframe').wait_for()
+                      geom=page.evaluate("()=>({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})")
+                      result.append({'section':section,'width':width,'geometry':geom})
+                      (D/'sections.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+                      page.screenshot(path=str(D/f'{section}-{width}.png'))
+                      assert geom['client']==geom['scroll'],(section,width,geom)
+                  page.close()
+              browser.close()
+          assert not errors,errors
+          print('EDITORIAL REVIEW 33 viewport/section checks',flush=True)
+          PY
+      - name: Full prior runtime regression without changing runtime
+        run: python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-122-r10-editorial-review
+          path: |
+            /tmp/editorial
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+          if-no-files-found: warn

@@ -1,0 +1,65 @@
+name: MMS 118 actual fault-probe assertion correction and close during async factory
+on:
+  push:
+    branches: [mms-quality-fault-118-r2]
+    paths: ['.github/workflows/mms-quality-fault-118-r2.yml','mms-quality-fault-118-r2/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fault-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [baseline,candidate]
+    env:
+      PROBE_MODE: ${{ matrix.mode }}
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 117 and generate diagnostic-only fault probe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15996613907/zip >/tmp/base111.zip
+          echo '6d703caa18ea0218e994e68f5ad0258ca15aa79ba89019fa2306d1b0885c2a55  /tmp/base111.zip' | sha256sum -c
+          unzip -p /tmp/base111.zip tmp/mms110.zip >/tmp/base-build.zip
+          unzip -p /tmp/base111.zip tmp/integration110.zip >/tmp/base-integration.zip
+          echo '87e4179b7aa11acbd0489587585abd3dfc0722e75bde1cacb1ab27620b17a834  /tmp/base-build.zip' | sha256sum -c
+          echo '4ac222e1c52b718f687ccf8b473a36bbeaa52d8fe05b09c24adef8785229b3bf  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms110 /tmp/integration110
+          unzip -q /tmp/base-build.zip -d /tmp/mms110
+          unzip -q /tmp/base-integration.zip -d /tmp/integration110
+          args=()
+          if [ "$PROBE_MODE" = baseline ]; then args+=(--baseline); fi
+          python mms-quality-fault-118-r2/patch118.py /tmp/mms110 /tmp/integration110 --probe "${args[@]}"
+      - name: Build actual OpenSilver and Core
+        working-directory: /tmp/mms110
+        run: |
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install brotli Pillow playwright
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms118-fault-build.log
+      - name: Exercise real partial construction and failed publication
+        run: |
+          python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 >/tmp/mms118-fault-server.log 2>&1 &
+          python mms-quality-fault-118-r2/fault.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-118-r2-fault-${{ matrix.mode }}
+          path: |
+            /tmp/mms118-fault
+            /tmp/mms118-fault-build.log
+            /tmp/mms118-fault-server.log
+          if-no-files-found: warn

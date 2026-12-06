@@ -1,0 +1,39 @@
+
+    /// <summary>
+    /// Owns one synchronous disposal and publishes its completion before
+    /// any user/resource callback. A reentrant asynchronous close can drain
+    /// the same operation without blocking its current call stack.
+    /// </summary>
+    public sealed class SynchronousDisposal
+    {
+        private TaskCompletionSource<bool> _completion;
+
+        public bool IsStarted => System.Threading.Volatile.Read(ref _completion) != null;
+
+        public void Run(Action action)
+        {
+            if (IsStarted) return;
+            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (System.Threading.Interlocked.CompareExchange(ref _completion, completion, null) != null) return;
+            try
+            {
+                action();
+                completion.TrySetResult(true);
+            }
+            catch (Exception error)
+            {
+                completion.TrySetException(error);
+                // Direct IDisposable callers receive the original exception.
+                // Observe the task even if no async close is ever requested.
+                _ = completion.Task.Exception;
+                throw;
+            }
+        }
+
+        public Task RunAsync(Action action)
+        {
+            try { Run(action); }
+            catch (Exception) { /* The shared completion contains this exact fault. */ }
+            return System.Threading.Volatile.Read(ref _completion).Task;
+        }
+    }

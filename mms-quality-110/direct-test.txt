@@ -1,0 +1,32 @@
+
+        // Direct synchronous stop may reenter close before cancellation and
+        // the remaining synchronous release operations have completed.
+        var directStarted110 = Gate();
+        var directRelease110 = Gate();
+        ReportRefreshOwner directOwner110 = null;
+        Task directNested110 = null;
+        var directFault110 = new InvalidOperationException("direct stop fault");
+        bool premature110 = false;
+        directOwner110 = new ReportRefreshOwner(async token =>
+        {
+            using var reg110 = token.Register(() =>
+            {
+                directNested110 = directOwner110.CloseAsync();
+                premature110 = directNested110.IsCompleted;
+                throw directFault110;
+            });
+            directStarted110.TrySetResult(true);
+            await directRelease110.Task;
+        }, () => { }, faults.Add);
+        directOwner110.Invalidate();
+        await directStarted110.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        bool directThrown110 = false;
+        try { directOwner110.Stop(); }
+        catch (AggregateException stop110) { directThrown110 = stop110.Flatten().InnerExceptions.Contains(directFault110); }
+        Assert(directThrown110 && directNested110 != null && !premature110, "Direct stop must preserve synchronous failure and drain");
+        directRelease110.TrySetResult(true);
+        try { await directNested110.WaitAsync(TimeSpan.FromSeconds(5)); } catch (Exception) { }
+        Assert(directNested110.IsFaulted && directNested110.Exception.Flatten().InnerExceptions.Contains(directFault110),
+            "CORE110_EXPECTED_DIRECT_STOP_FAILURE: async close reentered from direct Stop must preserve cancellation failure");
+        Assert(ReferenceEquals(directNested110, directOwner110.CloseAsync()), "Direct stop reentrant close retains identity");
+        Console.WriteLine("CORE110_DIRECT_STOP_DRAIN_PASS");

@@ -1,0 +1,36 @@
+
+        var disposal110 = new SynchronousDisposal();
+        var drain110 = Gate();
+        Task disposed110 = null, joined110 = null;
+        bool published110 = false, cleanupRan110 = false;
+        var faultA110 = new InvalidOperationException("synchronous dispose fault");
+        var faultB110 = new ArgumentException("asynchronous resource fault");
+        bool thrown110 = false;
+        try
+        {
+            disposal110.Run(() =>
+            {
+                disposed110 = disposal110.RunAsync(() => throw new Exception("duplicate dispose"));
+                joined110 = ResourceCleanup.CompleteAfterAsync(disposed110, async () =>
+                {
+                    cleanupRan110 = true;
+                    await drain110.Task;
+                    throw faultB110;
+                });
+                published110 = disposal110.IsStarted && !disposed110.IsCompleted && !joined110.IsCompleted && !cleanupRan110;
+                throw faultA110;
+            });
+        }
+        catch (InvalidOperationException error110) { thrown110 = ReferenceEquals(error110, faultA110); }
+        Assert(thrown110 && published110 && ReferenceEquals(disposed110, disposal110.RunAsync(() => throw new Exception("duplicate dispose"))),
+            "Synchronous disposal publishes completion and retains same fault on direct and async paths");
+        drain110.TrySetResult(true);
+        try { await joined110.WaitAsync(TimeSpan.FromSeconds(5)); } catch (Exception) { }
+        Assert(cleanupRan110 && joined110.IsFaulted && joined110.Exception.Flatten().InnerExceptions.Count == 2 &&
+            joined110.Exception.Flatten().InnerExceptions.Contains(faultA110) &&
+            joined110.Exception.Flatten().InnerExceptions.Contains(faultB110), "Close waits for synchronous release and retains independent faults");
+        var dedup110 = ResourceCleanup.RunAllAsync(() => Task.FromException(new AggregateException(faultA110)),
+            () => Task.FromException(new AggregateException(faultA110, faultB110)));
+        try { await dedup110; } catch (Exception) { }
+        Assert(dedup110.Exception.Flatten().InnerExceptions.Count == 2, "Same owned failure observed twice must be reported once");
+        Console.WriteLine("CORE110_DISPOSAL_GATE_PASS");

@@ -1242,6 +1242,122 @@ p.write_text(s)
 compile(s,str(p),'exec')
 for p in root.rglob('*.xaml'):ET.parse(p)
 
+# 122 r8: complete the original AnalysisView empty state and distinguish missing image metadata.
+p=root/(P+'MmsWebLab/AnalysisWorkspaceViewModel.cs');s=p.read_text()
+s=s.replace('using System.Windows.Input;','using System.Windows.Input;\nusing System.Windows;')
+assert s.count('OnPropertyChanged(nameof(ReportStatus))')==6
+s=s.replace('OnPropertyChanged(nameof(ReportStatus))','NotifyReportPresentation()')
+anchor='        public int[] Counts'
+assert s.count(anchor)==1
+s=s.replace(anchor,'''        // Empty-state UI is derived from the real workspace, not a second tab state store.
+        public Visibility ReportTabsVisibility => Workspace.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility ReportEmptyVisibility => Workspace.Selected == null ? Visibility.Visible : Visibility.Collapsed;
+        public string ReportEmptyTitle => Workspace.Items.Count == 0 ? "새 분석 Report를 시작하세요" : "등록된 Report 탭을 선택하세요";
+        public string ReportEmptyMessage => Workspace.Items.Count == 0
+            ? "CDU 검색 결과에서 Report를 열거나, 위에서 계측 데이터 개수를 선택해 Report를 추가하세요."
+            : "선택한 탭의 분석 데이터와 View를 처음 생성합니다. 이미 열린 Report는 기존 View와 상태를 재사용합니다.";
+
+'''+anchor)
+anchor='        private void OnSelectionChanged()'
+assert s.count(anchor)==1
+s=s.replace(anchor,'''        private void NotifyReportPresentation() => ResourceCleanup.RunAll(
+            () => OnPropertyChanged(nameof(ReportStatus)),
+            () => OnPropertyChanged(nameof(ReportTabsVisibility)),
+            () => OnPropertyChanged(nameof(ReportEmptyVisibility)),
+            () => OnPropertyChanged(nameof(ReportEmptyTitle)),
+            () => OnPropertyChanged(nameof(ReportEmptyMessage)));
+
+'''+anchor)
+p.write_text(s)
+p=root/(P+'MmsWebLab/MainPage.xaml');s=p.read_text()
+old='''                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>'''
+assert s.count(old)==1
+s=s.replace(old,old.replace('                    </Grid.RowDefinitions>','                        <RowDefinition Height="Auto"/>\n                    </Grid.RowDefinitions>'))
+old='''                        x:Name="ReportTabs"
+                        Style="{StaticResource ScrollableReportTabs}"'''
+assert s.count(old)==1
+s=s.replace(old,'''                        x:Name="ReportTabs"
+                        Visibility="{Binding ReportTabsVisibility, Mode=OneWay}"
+                        Style="{StaticResource ScrollableReportTabs}"''')
+old='''                    </local:CachedReportTabControl>
+                </Grid>'''
+assert s.count(old)==1
+s=s.replace(old,'''                    </local:CachedReportTabControl>
+                    <Border Grid.Row="3" Visibility="{Binding ReportEmptyVisibility, Mode=OneWay}"
+                            Background="#F7FAFC" BorderBrush="{StaticResource LabBorder}" BorderThickness="1"
+                            CornerRadius="5" Margin="0,5,0,0" Padding="22,30">
+                        <StackPanel MaxWidth="500" HorizontalAlignment="Center">
+                            <Border Background="#E6F0F8" CornerRadius="8" Width="46" Height="46" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                <Path Data="{StaticResource WorkspaceReportIcon}" Stroke="#27618A" StrokeThickness="1.5" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="{Binding ReportEmptyTitle, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
+                            <TextBlock Text="{Binding ReportEmptyMessage, Mode=OneWay}" Foreground="{StaticResource LabMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,7,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>''')
+p.write_text(s)
+edit(P+'Demo.Web.Imaging/MeasureDataInfo.cs','''        public string ImageCaption => $"{CDText} · {PatternName}";''','''        public string ImageCaption => NoImageInfo ? $"{CDText} · 이미지 없음" : $"{CDText} · {PatternName}";''')
+edit(P+'Demo.Web.Imaging/ThumbnailCell.xaml','''                <RowDefinition Height="90"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>''','''                <RowDefinition Height="90"/>
+                <RowDefinition Height="28"/>
+                <RowDefinition Height="Auto"/>''')
+edit(P+'Demo.Web.Imaging/ThumbnailCell.xaml','''Text="{Binding ImageCaption, Mode=OneWay}" FontSize="10" TextWrapping="Wrap"''','''Text="{Binding ImageCaption, Mode=OneWay}" FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center"''')
+edit(P+'MmsWebLab.Browser/wwwroot/index.html','122-r7-candidate','122-r8-candidate',3)
+# Fix the review wording: a collapsed button may still exist as a template element.
+with zipfile.ZipFile(ov) as z: files={n:z.read(n) for n in z.namelist()}
+architecture=json.loads(files['mms/assets/architecture.json']);review_data=json.loads(files['mms/assets/code-reviews.json'])
+for name in ['Demo.Web.Controls/CachedTabHeader.cs']:
+    review_data[name]['description']=review_data[name]['description'].replace('닫기 버튼을 생성하지 않는다','닫기 버튼을 표시하지 않는다')
+    architecture['review-'+name]['desc']=review_data[name]['description']
+extra={
+'MmsWebLab/AnalysisWorkspaceViewModel.cs':('빈 화면과 실제 상태 연결','public Visibility ReportEmptyVisibility','원본 AnalysisView는 Panels.Count가 0일 때 보고서 작성 배경을 보여준다. 웹에서는 동일한 목적을 실제 Workspace.Items 및 Selected에 연결한 Empty State로 표현한다. 헤더 등록과 View 실체화의 차이를 직접 안내하고 별도 화면 상태 저장소를 만들지 않는다.'),
+'Demo.Web.Imaging/MeasureDataInfo.cs':('이미지 정보와 실제 리소스 구분','public string ImageCaption','원본의 이미지 정보 없는 계측 항목과 표시용 이미지를 구분하는 계약을 참조한다. 시연의 합성 이미지가 없는 ID는 명시적으로 이미지 없음으로 표현하고 원본 버튼을 비활성화한다. 실제 회사 이미지가 아니라 합성 메타데이터 검증이다.')}
+for rel,(title,anchor,desc) in extra.items():
+    lines=(root/'projects'/rel).read_text().splitlines()
+    hits=[i+1 for i,l in enumerate(lines) if anchor in l]
+    assert len(hits)==1,(rel,anchor,hits)
+    key='review-'+rel
+    review_data[rel]={'title':title,'description':desc,'inspect':key}
+    architecture[key]={'title':title,'type':'구현 코드 리뷰','desc':desc,'refs':[{'file':rel,'line':hits[0],'anchor':anchor}],'source':'web','graph':'assemblies'}
+for item in architecture.values():
+    if item.get('source')!='web':continue
+    for ref in item['refs']:
+        lines=(root/'projects'/ref['file']).read_text().splitlines()
+        old=ref['line']
+        if 0<old<=len(lines) and ref['anchor'] in lines[old-1]:continue
+        matches=[i+1 for i,l in enumerate(lines) if ref['anchor'] in l]
+        assert matches,(ref['file'],ref['anchor'])
+        ref['line']=min(matches,key=lambda i:abs(i-old))
+files['mms/assets/code-reviews.json']=json.dumps(review_data,ensure_ascii=False).encode()
+files['mms/assets/architecture.json']=json.dumps(architecture,ensure_ascii=False,separators=(',',':')).encode()
+with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
+    for name,raw in files.items():z.writestr(name,raw)
+p=integration/'browser.py';s=p.read_text()
+anchor="        for _ in range(12): click('Report 추가')\n        wait(r'열린 Report 12 / 생성된 세션 0',True)"
+assert s.count(anchor)==1
+s=s.replace(anchor,'''        wait('새 분석 Report를 시작하세요')
+        loc('새 분석 Report를 시작하세요').scroll_into_view_if_needed()
+        page.screenshot(path=str(D/'workspace-empty.png'))
+        for _ in range(12): click('Report 추가')
+        wait(r'열린 Report 12 / 생성된 세션 0',True)
+        wait('등록된 Report 탭을 선택하세요')
+        loc('등록된 Report 탭을 선택하세요').scroll_into_view_if_needed()
+        page.screenshot(path=str(D/'workspace-lazy.png'))
+        mark('actual empty workspace and unselected lazy headers have distinct visible guidance')''')
+anchor="        mark('actual WPF-inspired overlay navigation endpoints')"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+'''
+        assert frame.get_by_text(re.compile(r'^[0-9.]+ · 이미지 없음$')).filter(visible=True).count()>0
+        mark('missing image metadata is distinguished from generated image pattern')
+''')
+p.write_text(s);compile(s,str(p),'exec')
+for p in root.rglob('*.xaml'):ET.parse(p)
+
 # Exact modified input snapshots.
 for folder,dest in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:

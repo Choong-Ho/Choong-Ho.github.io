@@ -30,10 +30,10 @@ namespace MmsWebLab
                 $"게시된 Report {reports} / 활성 Report 메시지 구독 {subscriptions}";
         }
 
-        internal static string DescribeObjects(AnalysisWorkspaceViewModel model, CachedReportTabControl views)
+        internal static string DescribeObjects(AnalysisWorkspaceViewModel model, CachedReportTabControl views, bool fullIdentifiers)
         {
             var text = new StringBuilder();
-            AppendNode(text, "Workspace", model);
+            AppendNode(text, "Workspace", model, fullIdentifiers);
             foreach (var entry in model.Workspace.Items)
             {
                 var session = entry.Session as DeferredReportSession;
@@ -45,7 +45,7 @@ namespace MmsWebLab
                     continue;
                 }
 
-                AppendNode(text, "      지연 세션", session);
+                AppendNode(text, "      지연 세션", session, fullIdentifiers);
                 var report = session.Report;
                 if (report == null)
                 {
@@ -53,7 +53,7 @@ namespace MmsWebLab
                     continue;
                 }
 
-                AppendNode(text, "      소유 Report", report);
+                AppendNode(text, "      소유 Report", report, fullIdentifiers);
                 if (!active)
                 {
                     continue;
@@ -61,18 +61,18 @@ namespace MmsWebLab
 
                 // ParentGUID는 소유 트리와 같은 개념이 아니다.
                 // Report와 지연 세션의 ParentGUID는 모두 Workspace다.
-                AppendNode(text, "        ├─ Wafer 모듈", report.WaferModule);
-                AppendNode(text, "        │   ├─ LOT A 맵 엔진", report.Map);
-                AppendNode(text, "        │   └─ LOT B 맵 엔진", report.MapB);
-                AppendNode(text, "        ├─ Die 모듈", report.DieModule);
-                AppendNode(text, "        │   ├─ LOT A 맵 엔진", report.DieMap);
-                AppendNode(text, "        │   └─ LOT B 맵 엔진", report.DieMapB);
-                AppendNode(text, "        ├─ Chart 모듈", report.ChartModule);
-                AppendNode(text, "        ├─ Detail 모듈", report.DetailModule);
-                AppendNode(text, "        └─ Thumbnail 모듈", report.ThumbnailModule);
+                AppendNode(text, "        ├─ Wafer 모듈", report.WaferModule, fullIdentifiers);
+                AppendNode(text, "        │   ├─ LOT A 맵 엔진", report.Map, fullIdentifiers);
+                AppendNode(text, "        │   └─ LOT B 맵 엔진", report.MapB, fullIdentifiers);
+                AppendNode(text, "        ├─ Die 모듈", report.DieModule, fullIdentifiers);
+                AppendNode(text, "        │   ├─ LOT A 맵 엔진", report.DieMap, fullIdentifiers);
+                AppendNode(text, "        │   └─ LOT B 맵 엔진", report.DieMapB, fullIdentifiers);
+                AppendNode(text, "        ├─ Chart 모듈", report.ChartModule, fullIdentifiers);
+                AppendNode(text, "        ├─ Detail 모듈", report.DetailModule, fullIdentifiers);
+                AppendNode(text, "        └─ Thumbnail 모듈", report.ThumbnailModule, fullIdentifiers);
                 foreach (var group in report.ThumbnailModule.OwnedGroups)
                 {
-                    AppendNode(text, $"            └─ Job {group.JobID}", group);
+                    AppendNode(text, $"            └─ Job {group.JobID}", group, fullIdentifiers);
                 }
 
                 text.AppendLine("        현재 Report 이미지 자원 | " + report.ImageStatus);
@@ -86,13 +86,13 @@ namespace MmsWebLab
             return text.ToString().TrimEnd();
         }
 
-        private static void AppendNode(StringBuilder text, string label, ICurrent model)
+        private static void AppendNode(StringBuilder text, string label, ICurrent model, bool fullIdentifiers)
         {
             text.Append(label).Append(" | ").Append(model.GetType().Name)
-                .Append(" | GUID=").Append(model.CurrentGUID);
+                .Append(" | GUID=").Append(FormatGuid(model.CurrentGUID, fullIdentifiers));
             if (model is IParent parent)
             {
-                text.Append(" | ParentGUID=").Append(parent.ParentGUID);
+                text.Append(" | ParentGUID=").Append(FormatGuid(parent.ParentGUID, fullIdentifiers));
             }
 
             if (model is LifetimeViewModel lifetime)
@@ -101,6 +101,10 @@ namespace MmsWebLab
             }
 
             text.AppendLine();
+        }
+        private static string FormatGuid(string value, bool fullIdentifiers)
+        {
+            return fullIdentifiers || value.Length <= 8 ? value : value.Substring(0, 8);
         }
         #endregion
     }

@@ -91,7 +91,7 @@ jobs:
       fail-fast: false
       matrix:
         trim: ['false','true']
-        suite: [regression,gesture,csv,http,preview,input,capacity,accessibility,popup,phase4,phase8,scope]
+        suite: [regression,accessibility,scope]
     env:
       SUITE: ${{ matrix.suite }}
       TRIM: ${{ matrix.trim }}

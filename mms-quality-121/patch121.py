@@ -107,7 +107,9 @@ edit(f,'''                    <local:CachedReportTabControl
                             <Button x:Name="InspectorToggle" Content="객체 관계 및 수명 보기"
                                     Click="OnInspectorToggle" Margin="0,0,6,0" />
                             <Button x:Name="InspectorRefresh" Content="현재 계수 갱신"
-                                    Click="OnInspectorRefresh" Visibility="Collapsed" />
+                                    Click="OnInspectorRefresh" Visibility="Collapsed" Margin="0,0,6,0" />
+                            <Button x:Name="InspectorIdentifiers" Content="전체 GUID 보기"
+                                    Click="OnInspectorIdentifiers" Visibility="Collapsed" />
                         </WrapPanel>
                         <Border x:Name="InspectorPanel" Visibility="Collapsed"
                                 Background="{StaticResource LabPanel}" BorderBrush="{StaticResource LabBorder}"
@@ -115,7 +117,7 @@ edit(f,'''                    <local:CachedReportTabControl
                             <StackPanel>
                                 <TextBlock Text="실행 중인 C# 객체 · 소유 관계와 메시지 범위"
                                            Style="{StaticResource SectionTitle}" />
-                                <TextBlock Text="누적 계수는 현재 Workspace 수명 내 실제 등록·캐시 연결·분리·종료 성공 횟수입니다. GC 수집 횟수가 아닙니다."
+                                <TextBlock Text="계수는 현재 Workspace 수명의 실제 등록·캐시 연결·분리·종료 성공 횟수입니다. GUID는 기본 8자리로 표시하며 전체 값을 확인할 수 있습니다. GC 수집 횟수가 아닙니다."
                                            Foreground="{StaticResource LabMuted}" TextWrapping="Wrap" Margin="0,0,0,6" />
                                 <TextBlock x:Name="InspectorMetrics" TextWrapping="Wrap" FontWeight="SemiBold"
                                            Margin="0,0,0,8" />
@@ -131,7 +133,8 @@ edit(f,'''                        Grid.Row="1"
 f='projects/MmsWebLab/MainPage.xaml.cs'
 edit(f,'        private FrameworkElement _diagnosticView;','''        private FrameworkElement _diagnosticView;
         private DeferredReportSession _inspectedSession;
-        private bool _inspectorRefreshQueued;''')
+        private bool _inspectorRefreshQueued;
+        private bool _showFullIdentifiers;''')
 edit(f,'            if (_workspace != null)\n            {\n                _workspace.PropertyChanged -= OnWorkspaceChanged;','''            ObserveInspectorSession(null);
             if (_workspace != null)
             {
@@ -158,6 +161,7 @@ edit(f,'''            if (args.PropertyName == nameof(AnalysisWorkspaceViewModel
             bool show = InspectorPanel.Visibility != Visibility.Visible;
             InspectorPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             InspectorRefresh.Visibility = InspectorPanel.Visibility;
+            InspectorIdentifiers.Visibility = InspectorPanel.Visibility;
             InspectorToggle.Content = show ? "객체 관계 및 수명 숨기기" : "객체 관계 및 수명 보기";
             if (show)
             {
@@ -166,12 +170,21 @@ edit(f,'''            if (args.PropertyName == nameof(AnalysisWorkspaceViewModel
             else
             {
                 ObserveInspectorSession(null);
+                _showFullIdentifiers = false;
+                InspectorIdentifiers.Content = "전체 GUID 보기";
                 InspectorMetrics.Text = string.Empty;
                 InspectorObjects.Text = string.Empty;
             }
         }
 
         private void OnInspectorRefresh(object sender, RoutedEventArgs args) => RefreshInspector();
+
+        private void OnInspectorIdentifiers(object sender, RoutedEventArgs args)
+        {
+            _showFullIdentifiers = !_showFullIdentifiers;
+            InspectorIdentifiers.Content = _showFullIdentifiers ? "짧은 GUID 보기" : "전체 GUID 보기";
+            RefreshInspector();
+        }
 
         private void ObserveInspectorSession(DeferredReportSession next)
         {
@@ -227,7 +240,7 @@ edit(f,'''            if (args.PropertyName == nameof(AnalysisWorkspaceViewModel
 
             ObserveInspectorSession(_workspace.Workspace.Selected?.Session as DeferredReportSession);
             InspectorMetrics.Text = WorkspaceInspector.DescribeMetrics(_workspace, ReportTabs);
-            InspectorObjects.Text = WorkspaceInspector.DescribeObjects(_workspace, ReportTabs);
+            InspectorObjects.Text = WorkspaceInspector.DescribeObjects(_workspace, ReportTabs, _showFullIdentifiers);
         }''')
 install('projects/MmsWebLab/WorkspaceInspector.cs','WorkspaceInspector.cs')
 edit('projects/MmsWebLab/MmsWebLab.csproj','    <Compile Include="MainPage.xaml.cs" />','    <Compile Include="MainPage.xaml.cs" />\n    <Compile Include="WorkspaceInspector.cs" />')
@@ -259,7 +272,7 @@ edit(f,'''                try { model.Dispose(); }
 
 '''.rstrip('\n')+'\n')
 edit(f,'            _owner.Dispose();\n        }','            _owner.Dispose();\n        }\n        #endregion')
-edit('projects/MmsWebLab.Browser/wwwroot/index.html','120-r2-candidate','121-r1-candidate',3)
+edit('projects/MmsWebLab.Browser/wwwroot/index.html','120-r2-candidate','121-r2-candidate',3)
 edit('verification/build_candidate.sh','CANDIDATE120_BUILD_PASS','CANDIDATE121_BUILD_PASS')
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z:data={n:z.read(n) for n in z.namelist()}
@@ -273,7 +286,7 @@ for v in a.values():
   assert len(found)==1,ref
   ref['line']=found[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
-for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'120-r2-candidate',b'121-r1-candidate')
+for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'120-r2-candidate',b'121-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 if not baseline:

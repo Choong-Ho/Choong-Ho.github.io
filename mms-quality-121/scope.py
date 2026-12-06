@@ -54,6 +54,7 @@ try:
   click('분석 Report')
   observe('BeginLifetimeObservation')
   click('객체 관계 및 수명 보기')
+  click('전체 GUID 보기')
   snap('empty',[0,0,0,0,0,0,0,0,0,0,0,0,0])
   click('Report 추가');click('Report 추가')
   snap('lazy',[2,2,0,0,0,0,0,0,0,0,0,0,0],'헤더만 등록됨')
@@ -85,10 +86,17 @@ try:
   click('재사용')
   snap('reuse',[2,2,0,2,2,2,0,0,2,2,0,2,subs*2])
   result['checks'].append('revisit/reopen keeps GUID, two sessions and two cached views')
+  page.screenshot(path=str(D/'scope1440-full.png'),full_page=True)
+  click('짧은 GUID 보기')
+  compact=snap('compact',[2,2,0,2,2,2,0,0,2,2,0,2,subs*2])
+  assert id1[:8] in compact and id1 not in compact
+  assert not re.search(guid,compact)
+  result['checks'].append('compact GUID prefix matches full actual identity')
   page.screenshot(path=str(D/'scope1440.png'),full_page=True)
   page.set_viewport_size({'width':1050,'height':1000})
   page.wait_for_timeout(500)
   page.screenshot(path=str(D/'scope1050.png'),full_page=True)
+  click('전체 GUID 보기')
   click('선택 탭 닫기')
   t4=snap('close1',[1,2,1,1,2,2,1,0,1,2,1,1,subs],'탭 Report-2')
   assert id1 not in t4
@@ -98,6 +106,7 @@ try:
   click('객체 관계 및 수명 숨기기')
   assert not f.get_by_text(re.compile(r'^탭 수명 \| 열린')).filter(visible=True).count()
   click('객체 관계 및 수명 보기')
+  click('전체 GUID 보기')
   snap('reopen-inspector',[0,2,2,0,2,2,2,0,0,2,2,0,0])
   # Independent existing weak-reference observation: no retained live report/session.
   page.wait_for_timeout(500)

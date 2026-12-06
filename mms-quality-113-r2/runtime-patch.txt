@@ -1,0 +1,73 @@
+
+// Second exact-version patch after the existing verified Image correction.
+// Source-equivalent change: cache the single Action<object,TEventArgs> used
+// when subscribing; pass that identical instance back to unsubscribe.
+// Do not change publishers, weak-target semantics or finalization.
+using var weakAssembly = AssemblyDefinition.ReadAssembly(path, new ReaderParameters { InMemory = true });
+var wm = weakAssembly.MainModule;
+var weakEvent = wm.GetType("OpenSilver.Internal.WeakEvent");
+Require(weakEvent != null, "Unexpected WeakEvent");
+var listener = weakEvent.NestedTypes.Single(x => x.Name.StartsWith("WeakEventListener`", StringComparison.Ordinal));
+var subscribe = weakEvent.Methods.Single(x => x.Name == "Subscribe");
+var dispose = listener.Methods.Single(x => x.Name == "Dispose");
+var onEvent = listener.Methods.Single(x => x.Name == "OnEvent");
+Instruction FindDelegate(MethodDefinition owner)
+{
+    var matches = owner.Body.Instructions.Where(x => x.OpCode == OpCodes.Ldftn
+        && x.Operand is MethodReference m && m.Name == "OnEvent" && m.DeclaringType.GetElementType().FullName == listener.FullName).ToArray();
+    Require(matches.Length == 1, "Unexpected OnEvent delegate construction: " + owner.FullName);
+    var fn = matches[0];
+    Require(fn.Next?.OpCode == OpCodes.Newobj && fn.Next.Operand is MethodReference ctor &&
+        ctor.DeclaringType.GetElementType().FullName == "System.Action`2", "Unexpected Action ctor: " + owner.FullName);
+    return fn;
+}
+var subFn = FindDelegate(subscribe);
+var disposeFn = FindDelegate(dispose);
+var actionCtor = (MethodReference)disposeFn.Next.Operand;
+var actionType = actionCtor.DeclaringType;
+var self = new GenericInstanceType(listener);
+foreach(var gp in listener.GenericParameters) self.GenericArguments.Add(gp);
+var handler = new FieldDefinition("_mmsCachedHandler113", FieldAttributes.Private, actionType);
+listener.Fields.Add(handler);
+var handlerRef = new FieldReference(handler.Name, handler.FieldType, self);
+var getter = new MethodDefinition("GetMmsCachedHandler113", MethodAttributes.Assembly | MethodAttributes.HideBySig, actionType);
+listener.Methods.Add(getter);
+var getterIL = getter.Body.GetILProcessor();
+var ret = Instruction.Create(OpCodes.Ret);
+getterIL.Emit(OpCodes.Ldarg_0);
+getterIL.Emit(OpCodes.Ldfld, handlerRef);
+getterIL.Emit(OpCodes.Dup);
+getterIL.Emit(OpCodes.Brtrue, ret);
+getterIL.Emit(OpCodes.Pop);
+getterIL.Emit(OpCodes.Ldarg_0);
+getterIL.Emit(OpCodes.Ldarg_0);
+getterIL.Emit(OpCodes.Ldftn, (MethodReference)disposeFn.Operand);
+getterIL.Emit(OpCodes.Newobj, actionCtor);
+getterIL.Emit(OpCodes.Stfld, handlerRef);
+getterIL.Emit(OpCodes.Ldarg_0);
+getterIL.Emit(OpCodes.Ldfld, handlerRef);
+getterIL.Append(ret);
+foreach(var fn in new[]{subFn,disposeFn})
+{
+    var original = (MethodReference)fn.Operand;
+    var next=fn.Next;
+    var getterRef = new MethodReference(getter.Name,getter.ReturnType,original.DeclaringType){HasThis=true};
+    fn.OpCode=OpCodes.Call;
+    fn.Operand=getterRef;
+    next.OpCode=OpCodes.Nop;
+    next.Operand=null;
+}
+string weakOutput=path+".candidate113";
+weakAssembly.Write(weakOutput);
+using(var verifiedWeak=AssemblyDefinition.ReadAssembly(weakOutput))
+{
+    var type=verifiedWeak.MainModule.GetType("OpenSilver.Internal.WeakEvent");
+    var actualListener=type.NestedTypes.Single(x=>x.Name==listener.Name);
+    Require(actualListener.Fields.Count(x=>x.Name==handler.Name)==1 &&
+      actualListener.Methods.Count(x=>x.Name==getter.Name)==1,"cached handler persistence");
+    foreach(var owner in new[]{type.Methods.Single(x=>x.Name=="Subscribe"),actualListener.Methods.Single(x=>x.Name=="Dispose")})
+      Require(owner.Body.Instructions.Count(x=>x.OpCode==OpCodes.Call && x.Operand is MethodReference m && m.Name==getter.Name)==1,"actual cached handler call");
+}
+Require(hash(weakOutput) == "aa48d8bca23ba18e947ef1468fb10236625834749295a769a32642e4be3b853f", "Unexpected transformed WeakEvent bytes");
+File.Move(weakOutput,path,true);
+Console.WriteLine($"RUNTIME113_WEAK_DELEGATE_PATCH output={hash(path)}");

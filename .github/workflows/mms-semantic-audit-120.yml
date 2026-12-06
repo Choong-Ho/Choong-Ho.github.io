@@ -1,0 +1,43 @@
+name: MMS 120 semantic source audit
+on:
+  push:
+    branches: [mms-quality-semantic-audit-120]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47678913557
+          name: mms-120-exact-input-trim-false
+          github-token: ${{ github.token }}
+          path: /tmp/input
+      - run: |
+          mkdir -p /tmp/source /tmp/audit
+          echo 'cedc5e56feb6750cdce0e735b6dd1ac0bb27004f3063cd861ed470693480f4cd  /tmp/input/tmp/mms110.zip' | sha256sum -c
+          unzip -q /tmp/input/tmp/mms110.zip -d /tmp/source
+          cd /tmp/source
+          dotnet workload install wasm-tools --skip-manifest-update
+          dotnet new sln -n Semantic --format sln
+          dotnet sln Semantic.sln add projects/*/*.csproj
+          dotnet restore Semantic.sln -p:NuGetAudit=true -p:NuGetAuditMode=all '-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904'
+          dotnet build Semantic.sln --no-restore -c Release > /tmp/audit/build.log 2>&1
+          set +e
+          dotnet format style Semantic.sln --no-restore --diagnostics IDE0005 --severity info --verify-no-changes --report /tmp/audit --verbosity diagnostic > /tmp/audit/roslyn.log 2>&1
+          code=$?
+          echo "$code" > /tmp/audit/exit-code
+          cat /tmp/audit/roslyn.log | tail -60
+          exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semantic-audit
+          path: /tmp/audit

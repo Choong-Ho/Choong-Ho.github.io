@@ -6,6 +6,9 @@ on:
 permissions:
   actions: read
   contents: read
+concurrency:
+  group: mms123-r2
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -40,11 +43,10 @@ jobs:
           python mms-quality-123/prepare_r2.py /tmp/r1/mms110.zip /tmp/mms110 /tmp/r1/site110 /tmp/integration110/overlay.zip
           python -m pip install brotli Pillow playwright
           python -m playwright install --with-deps chromium
-          dotnet workload install wasm-tools
       - name: Actual product build
         run: |
           cd /tmp/mms110
-          cat verification/build_candidate.sh
+          dotnet workload install wasm-tools
           MMS_PUBLISH_TRIMMED=${{ matrix.trim }} bash verification/build_candidate.sh
       - name: Stage exact source and WASM
         run: python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip

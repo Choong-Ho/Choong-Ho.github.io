@@ -75,7 +75,7 @@ jobs:
               d=json.loads(Path('/tmp/site110/mms/assets/'+f).read_text())
               assert '실제 회사 이미지' not in json.dumps(d,ensure_ascii=False)
           ids=[n['id'] for n in h.select('section[data-page]')]
-          assert len(ids)==11,ids
+          assert ids==['contribution','assemblies','design','window-case','tab-case','finder-case','data-case','image-case','preview-case','resources','breadth','lab-page'],ids
           result=[];errors=[]
           with sync_playwright() as p:
               browser=p.chromium.launch()
@@ -98,7 +98,7 @@ jobs:
                   page.close()
               browser.close()
           assert not errors,errors
-          print('EDITORIAL REVIEW 33 viewport/section checks',flush=True)
+          print('EDITORIAL REVIEW 36 viewport/section checks',flush=True)
           PY
       - name: Full prior runtime regression without changing runtime
         run: python /tmp/integration110/browser.py

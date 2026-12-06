@@ -133,13 +133,47 @@ edit(P+'Demo.Web.Controls/CachedTabControl.cs','''                        Header
                         Style = TabHeaderStyle,
                         Tag = entry.Key,''')
 edit(P+'MmsWebLab/LabTheme.xaml','''    <imaging:ThumbnailSelectionBrushConverter''','''    <!-- 원본 WPF의 선택/비선택 헤더와 닫기 계약을 독립 리소스로 재구성한다.
-         OpenSilver native TabItem의 선택 상태 DP를 사용하여 키보드와 선택 동기화를 유지한다. -->
+         OpenSilver 3.3.3의 TabItem native named parts를 사용한다. -->
     <Style x:Key="ReportTabItemStyle" TargetType="controls:CachedTabItem">
         <Setter Property="Background" Value="#EDF0F4"/>
         <Setter Property="Foreground" Value="#334155"/>
-        <Setter Property="SelectedBackground" Value="#FFFFFF"/>
-        <Setter Property="SelectedForeground" Value="#133E65"/>
-        <Setter Property="SelectedAccent" Value="#286E9E"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:CachedTabItem">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="HoverLine" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="UnselectedBorder" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0:0:0"/></Storyboard></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="SelectionStates"><VisualState x:Name="Selected"/><VisualState x:Name="Unselected"/></VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="FocusVisualElement" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="TemplateTopSelected" Visibility="Collapsed" Background="White">
+                            <Border BorderThickness="1,0,1,0" BorderBrush="#9DA7B8" Background="White" CornerRadius="3,3,0,0">
+                                <StackPanel>
+                                    <Border Height="3" Background="#0C74C5" CornerRadius="3,3,0,0"/>
+                                    <ContentControl x:Name="HeaderTopSelected" Margin="{TemplateBinding Padding}" Foreground="#133E65" IsTabStop="False" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Grid x:Name="TemplateTopUnselected" Visibility="Collapsed">
+                            <Border x:Name="UnselectedBorder" Background="#E9EBF0" BorderBrush="#BCC7D3" BorderThickness="1" CornerRadius="3,3,0,0">
+                                <StackPanel>
+                                    <Border x:Name="HoverLine" Height="2" Background="#428DC7" Opacity="0"/>
+                                    <ContentControl x:Name="HeaderTopUnselected" Margin="{TemplateBinding Padding}" Foreground="#475569" IsTabStop="False"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Border x:Name="FocusVisualElement" BorderBrush="#0C74C5" BorderThickness="1" Margin="2" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
         <Setter Property="BorderBrush" Value="#AEBBC9"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="12,5"/>
@@ -229,7 +263,13 @@ s=s[:start]+'''                    <Grid Background="#F1F4F7">
                                 Background="#E1E8EF" PathColor="#34516A" PathBgOpacity="1" a11y:BrowserAccessibility.Name="마지막 썸네일"/>
                         </StackPanel>
                     </Grid>'''+s[end:]
-# Preserve reserved navigation width to avoid visibility/layout oscillation; hidden rails are represented by opacity rather than layout.
+# Preserve reserved navigation width to avoid visibility/layout oscillation.
+# Adapt the shared WPF palette, not company XAML bytes.
+for old,new in [('#293229','#273341'),('#5C695E','#526477'),('#F8F7F2','#FFFFFF'),('#EFF0E8','#E9EBF0'),('#BCC3B6','#BBC7D3'),('#354739','#0C74C5')]:
+    s=s.replace(old,new)
+s=s.replace('SelectedBrush="{StaticResource LabPanel}"','SelectedBrush="#B1D6F0"')
+s=s.replace('Value="Arial"','Value="Segoe UI"')
+
 s=s.replace('<ColumnDefinition Width="Auto"/>\n                            <ColumnDefinition Width="*"/>\n                            <ColumnDefinition Width="Auto"/>\n                        </Grid.ColumnDefinitions>\n                        <StackPanel Grid.Column="0" Orientation="Horizontal"','<ColumnDefinition Width="50"/>\n                            <ColumnDefinition Width="*"/>\n                            <ColumnDefinition Width="50"/>\n                        </Grid.ColumnDefinitions>\n                        <StackPanel Grid.Column="0" Orientation="Horizontal"')
 p.write_text(s)
 edit(P+'Demo.Web.Imaging/ThumbnailView.xaml','Height="224"','Height="244"')

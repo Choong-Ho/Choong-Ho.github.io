@@ -1,0 +1,55 @@
+name: MMS 110 exact 109 callback error and long heap isolation
+on:
+  push:
+    branches: [mms-quality-callback-110]
+    paths: ['.github/workflows/mms-quality-callback-110.yml','mms-quality-callback-110/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [map,whole,idle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 109 normal site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15950613092/zip >/tmp/site109.zip
+          echo '64acad7975433262f1929b0879d34d4bceea2746713477095886ec0bac442334  /tmp/site109.zip' | sha256sum -c
+          mkdir /tmp/site109
+          unzip -q /tmp/site109.zip -d /tmp/site109
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15950268853/zip >/tmp/manifest109.zip
+          python - <<'PY'
+          import json,hashlib,zipfile
+          from pathlib import Path
+          z=zipfile.ZipFile('/tmp/manifest109.zip')
+          f=next(n for n in z.namelist() if n.endswith('/site-manifest.json'))
+          expected=json.loads(z.read(f))
+          root=Path('/tmp/site109')
+          assert expected=={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Observe exact build with browser-only error capture
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site109 >/tmp/callback-server.log 2>&1 &
+          python mms-quality-callback-110/observe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms110-callback-${{ matrix.mode }}
+          path: |
+            /tmp/mms110-callback
+            /tmp/callback-server.log
+          if-no-files-found: warn

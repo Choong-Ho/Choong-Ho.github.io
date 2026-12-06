@@ -1,0 +1,126 @@
+name: Verify MMS 122 r10 exact candidate
+on:
+  push:
+    branches: [mms-verify-122-r10]
+    paths: ['.github/workflows/mms-verify-122-r10.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b646ca88e105c8d531776013fa729bca97f81114
+      - name: Restore original accepted regression and exact site inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Choong-Ho/Choong-Ho.github.io/actions/artifacts/16008760901/zip > /tmp/r9-regression.zip
+          echo '1f8537987353c2f90a9cd7a2cf166ef4819a5dd9e4e5573fde850dc95873bc91  /tmp/r9-regression.zip' | sha256sum -c -
+          mkdir -p /tmp/integration110/evidence /tmp/editorial-evidence
+          unzip -p /tmp/r9-regression.zip integration110/browser.py > /tmp/original_browser.py
+          echo '66dd8e634f22e7d04b922bcf981a8491cbf47ec0c7e0808c1741f8942e0a8cca  /tmp/original_browser.py' | sha256sum -c -
+          ln -s "$GITHUB_WORKSPACE" /tmp/site110
+          cp mms/downloads/MMS_CSharp_XAML_WebLab.zip /tmp/mms110.zip
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess,json,hashlib
+          expected={'mms/index.html':'bcb11ce6e01c8f5995b131856ce7f86899ebbd4c','mms/assets/portfolio.css':'14c3f99e8b55d094a39cc28965cbc7c45afa245d','mms/assets/portfolio.js':'e6bb9d7c492e62aa2100b607a78448c43d9d6a8b','mms/assets/architecture.json':'1e4d4d90dd2b650f1c874f0d66f372df47f717d8','mms/assets/code-reviews.json':'d1ad34c7294a106a83fc83743c0e8d49b708d550'}
+          actual={k:subprocess.check_output(['git','hash-object',k],text=True).strip() for k in expected}
+          assert actual==expected,(actual,expected)
+          files=subprocess.check_output(['git','diff','--name-only','ce5e53f14f324fbe1fbb1249fb46f5b0e978d7b5','HEAD'],text=True).splitlines()
+          assert set(files)==set(expected),files
+          s=Path('/tmp/original_browser.py').read_text()
+          assert s.count('https://choong-ho.github.io')==5
+          s=s.replace('https://choong-ho.github.io','http://127.0.0.1:8765')
+          assert s.count("assert '현재 웹 실행' in page.locator('#inspectSourceLabel').inner_text()")==2
+          s=s.replace("assert '현재 웹 실행' in page.locator('#inspectSourceLabel').inner_text()","assert page.locator('#inspectSourceLabel').inner_text()=='웹 시연 · 실제 C# / XAML 코드'")
+          compile(s,'browser.py','exec')
+          Path('/tmp/integration110/browser.py').write_text(s)
+          Path('/tmp/editorial-evidence/exact-input.json').write_text(json.dumps({'commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'blobs':actual,'changed_files':files,'original_regression_sha256':hashlib.sha256(Path('/tmp/original_browser.py').read_bytes()).hexdigest(),'adaptations':['local HTTP origin','exact current inspector label']},indent=2))
+          PY
+      - name: Install browser
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/server.log 2>&1 &
+          for i in $(seq 1 20); do curl --fail --silent http://127.0.0.1:8765/mms/ >/dev/null && break; sleep 1; done
+      - name: Editorial layout and explorer regression
+        run: |
+          cat > /tmp/editorial.py <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import json
+          D=Path('/tmp/editorial-evidence'); url='http://127.0.0.1:8765/mms/'
+          passed=[]; errors=[]
+          with sync_playwright() as p:
+            b=p.chromium.launch()
+            try:
+              for width in [1440,1050,520]:
+                page=b.new_page(viewport={'width':width,'height':1000})
+                page.on('pageerror',lambda e:errors.append(str(e)))
+                page.goto(url)
+                sections=page.locator('[data-page]').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.page)')
+                assert len(sections)==12,sections
+                assert page.locator('.platform-note,.platform-note-inline,.project-scope-note').count()==0
+                scope=page.locator('#contribution .portfolio-scope')
+                assert scope.count()==1 and '프로젝트의 원본 개발 소스·데이터 자체가 아닌' in scope.inner_text()
+                assert page.locator('#contribution .lede').count()==1
+                for name in sections:
+                  page.evaluate('(name)=>location.hash=name',name)
+                  page.locator('[data-page="'+name+'"]').wait_for(state='visible')
+                  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'), (width,name)
+                  assert page.locator('[data-page]:visible').count()==1
+                  page.screenshot(path=str(D/f'{name}-{width}.png'))
+                  passed.append(f'{width}:{name}:layout')
+                page.goto(url+'#web-source-list')
+                page.wait_for_function("document.querySelectorAll('#web-code-files .code-file').length===155")
+                folder=page.locator('#web-code-files .project-node,#web-code-files .folder-node')
+                def snapshot():return folder.evaluate_all('(nodes)=>nodes.map(n=>[n.querySelector(":scope > summary").textContent,n.open,n.hidden])')
+                f=page.locator('#source-filter'); review=page.locator('#source-review-only')
+                initial=snapshot()
+                f.fill('BaseItemViewModel.cs')
+                assert page.locator('#source-count').inner_text()=='1 / 155개'
+                f.fill('')
+                assert snapshot()==initial
+                review.check();f.fill('BaseItemViewModel.cs')
+                card=page.locator('#web-code-files .code-file:visible')
+                assert card.count()==1
+                card.locator('summary').click();card.locator('.source-review button').click()
+                page.locator('#inspectEditor .CodeMirror').wait_for()
+                assert 'ParentGUID' in page.locator('#inspectDesc').inner_text()
+                page.locator('#inspectClose').click()
+                assert card.locator('summary').is_visible()
+                f.fill('');review.uncheck()
+                assert snapshot()==initial,(width,snapshot(),initial)
+                page.locator('#web-code-files .project-node > summary',has_text='Demo.Web.Controls').click()
+                page.locator('#web-code-files .project-node > summary',has_text='Demo.Web.Core').click()
+                custom=snapshot()
+                f.fill('does-not-exist');assert page.locator('#source-count').inner_text()=='0 / 155개'
+                f.fill('');assert snapshot()==custom
+                f.fill('BaseItemViewModel.cs');review.check();review.uncheck();f.fill('')
+                assert snapshot()==custom
+                f.fill('xaml');f.press('Control+a');f.press('Backspace');assert snapshot()==custom
+                passed.append(f'{width}:search/review/editor/folder-state')
+                page.screenshot(path=str(D/f'explorer-{width}.png'))
+                page.close()
+              assert not errors,errors
+            finally:
+              (D/'editorial-result.json').write_text(json.dumps({'passed':passed,'errors':errors},ensure_ascii=False,indent=2))
+              b.close()
+          PY
+          python /tmp/editorial.py
+      - name: Repeat all 32 accepted runtime regressions on local candidate
+        run: python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms-122-r10-verification
+          path: |
+            /tmp/editorial-evidence
+            /tmp/integration110
+            /tmp/server.log

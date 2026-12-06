@@ -1,0 +1,89 @@
+name: MMS 123 actual view regression replay
+on:
+  push:
+    branches: [mms-quality-candidate-123-replay]
+    paths: ['.github/workflows/mms-quality-123-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trim: 'true'
+            artifact: '16013702347'
+            sha: '4dc5636e8bd82aa77369fbf2526a1dc2b18d2b15fcdc7947bae506834ec493b6'
+          - trim: 'false'
+            artifact: '16012544498'
+            sha: '969e24a03d50b0c42096afa91c44afa7de05c2ac49e8e47c55af64207547b9dd'
+    steps:
+      - name: Restore exact built candidate, not a different product
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.artifact }}/zip > /tmp/candidate.zip
+          echo "${{ matrix.sha }}  /tmp/candidate.zip" | sha256sum -c -
+          unzip -q /tmp/candidate.zip -d /tmp
+          mv /tmp/integration110/evidence /tmp/first-evidence
+          python - <<'PY'
+          from pathlib import Path
+          import json,hashlib
+          root=Path('/tmp/site110')
+          expected=json.loads(Path('/tmp/mms110/site-manifest.json').read_text())
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==expected,(len(actual),len(expected),set(actual)^set(expected))
+          assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==Path('/tmp/mms110.zip').read_bytes()
+          p=Path('/tmp/integration110/browser.py')
+          s=p.read_text()
+          old="panel=loc(r'^정렬: ',True).locator('xpath=../..')"
+          assert s.count(old)==1
+          s=s.replace(old,"panel=frame.locator('[aria-label=\"계측 상세 목록\"]').filter(visible=True).first")
+          old=".map(x=>Number(x.textContent.slice(2)))"
+          # Recycling may reorder DOM nodes while preserving actual screen order.
+          assert s.count(old)>=1
+          s=s.replace(old,".map(x=>({id:Number(x.textContent.slice(2)),y:x.getBoundingClientRect().top})).sort((a,b)=>a.y-b.y).map(x=>x.id)",1)
+          # Explicitly scope duplicate IDs to the detail list and check there is no redundant row checkbox.
+          import re
+          s,n=re.subn(r"loc\(('M-(?:0|1|2|3|4|99999|99996)')\)\.click\(",r"frame.locator('[aria-label=\"계측 상세 목록\"]').filter(visible=True).first.get_by_text(\1,exact=True).click(",s)
+          assert n>=6,n
+          marker="wait('정렬: Image ID ↑');wait_detail(lambda ids:ids[0]==0)"
+          assert marker in s
+          s=s.replace(marker,marker+"\n        assert frame.locator('[aria-label=\"계측 상세 목록\"]').filter(visible=True).first.locator('[role=checkbox],input[type=checkbox]').count()==0\n        page.screenshot(path=str(D/'detail-no-checkbox.png'))\n        mark('detail rows have one selection surface, no redundant checkbox')",1)
+          # Do not mistake a hard-coded true for visual proof. Actual line bounds remain mandatory.
+          s=s.replace("wrapped=True # no forced wrapping when the text fits in one line","wrapped=geometry['wrap'] != 'nowrap'\n                actual_line_count=len({round(q['top']) for q in lines})")
+          s=s.replace("'wrapped':wrapped,'geometry':geometry","'wrap_enabled':wrapped,'actual_line_count':actual_line_count,'geometry':geometry")
+          # Inspect actual selected glyphs versus native arrow geometry, not just width constants.
+          marker="mark('native chart modes change actual raster and retain selection')"
+          assert s.count(marker)==1
+          s=s.replace(marker,marker+'''
+          combo_checks=frame.locator('[role=combobox]').filter(visible=True).evaluate_all(r"""nodes=>nodes.map(e=>{const outer=e.getBoundingClientRect();const arrow=[...e.querySelectorAll('svg')].map(x=>x.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0&&b.left>=outer.left&&b.right<=outer.right&&b.top>=outer.top&&b.bottom<=outer.bottom).sort((a,b)=>b.right-a.right)[0];const chars=[];for(const x of e.querySelectorAll('span.opensilver-inline')){if(!x.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(x);for(const b of r.getClientRects())if(b.width>0&&b.height>0&&b.top>=outer.top-1&&b.bottom<=outer.bottom+1)chars.push({left:b.left,right:b.right});}return {text:e.textContent.trim(),arrow:arrow?arrow.left:null,outer:outer.right,chars};})""")
+          (D/'combo-layout.json').write_text(json.dumps(combo_checks,ensure_ascii=False,indent=2))
+          visible_values=[x for x in combo_checks if x['chars']]
+          assert visible_values and all(x['arrow'] is not None and max(c['right'] for c in x['chars'])<=x['arrow']+1 for x in visible_values),visible_values
+          mark('actual combobox text and arrow do not overlap')
+          ''')
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          print('Exact site',len(actual),'scoped row clicks',n,flush=True)
+          PY
+      - name: Install browser
+        run: |
+          python -m pip install playwright Pillow
+          python -m playwright install --with-deps chromium
+      - name: Actual candidate browser regression
+        run: |
+          python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/replay-http.log 2>&1 &
+          python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-replay-trim-${{ matrix.trim }}
+          path: |
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+            /tmp/replay-http.log

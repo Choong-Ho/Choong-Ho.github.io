@@ -24,6 +24,7 @@ jobs:
           python-version: '3.12'
       - name: Restore exact sites and validate every entry
         run: |
+          python -m py_compile mms-quality-capacity-114/compare.py
           mkdir -p /tmp/site111 /tmp/site113
           gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15990884359/zip >/tmp/site111.zip
           gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15993637664/zip >/tmp/site113.zip

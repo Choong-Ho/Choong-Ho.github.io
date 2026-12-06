@@ -39,7 +39,7 @@ if not baseline:
   ('Filter(int? lot, int? die)','lot, die')]:
   name=signature.split('(')[0]
   edit(f,'        public void '+signature+'\n        {','        public void '+signature+' => ExecuteChange(() => '+name+'Core('+call+'));\n\n        private void '+signature.replace(name+'(',name+'Core(',1)+'\n        {')
- edit(f,'Changed?.Invoke(delta);','NotifyChange(delta);',5)
+ edit(f,'Changed?.Invoke(delta);','NotifyChange(delta);',6)
  edit(f,'        private void Publish(SelectionDelta delta)','''        // UI context only. A nested request received during publication must
         // not mutate the authoritative state before the preceding delta has
         // reached all observers. The outer sender scope unwinds before drain.
@@ -179,6 +179,7 @@ if not baseline:
                     () => OnPropertyChanged(nameof(CanSelect)),
                     () => OnPropertyChanged(nameof(DetailOpacity)));''')
  f='projects/Demo.Web.Core/SparseWeakIndex.cs'
+ edit(f,'using System;','using System;\nusing System.Collections.Generic;')
  edit(f,'        public void VisitLive(Action<T> action)\n        {\n            foreach','''        public void VisitLive(Action<T> action)
         {
             List<Exception> errors = null;

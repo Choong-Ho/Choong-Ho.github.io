@@ -19,6 +19,9 @@ try:
    r['checks'].append(name)
   fields=f.locator('[data-mms-a11y="input"]')
   assert fields.count()==8,fields.count()
+  names=fields.evaluate_all("es=>es.map(e=>e.getAttribute('aria-label'))")
+  assert len(set(names))==8 and all(names),names
+  r['input_names']=names
   r['checks'].append('6 named search inputs plus two range inputs')
   minimum=f.get_by_role('textbox',name='CDU 색상 범위 최소',exact=True)
   assert minimum.input_value()
@@ -27,6 +30,14 @@ try:
   assert minimum.input_value()=='25'
   r['checks'].append('native value and keyboard editing')
   page.screenshot(path=str(D/'preview1440.png'),full_page=True)
+  for _ in range(12):
+   f.get_by_text('Report 추가',exact=True).click()
+  f.get_by_text('Report 추가',exact=True).click()
+  f.get_by_text(re.compile(r'열린 Report 12 .*Report는 최대 12개까지')).wait_for()
+  assert not r['errors'],r
+  r['checks'].append('13th tab admission is normal status, not exception')
+  f.get_by_text('전체 닫기',exact=True).click()
+  f.get_by_text(re.compile(r'열린 Report 0 / 생성된 세션 0')).wait_for()
   f.get_by_text('Report 열기 / 재사용',exact=True).first.click()
   f.get_by_text('분석 갱신 완료',exact=True).wait_for(timeout=90000)
   f.get_by_text('공통 Dialog로 표시 옵션 변경',exact=True).click()

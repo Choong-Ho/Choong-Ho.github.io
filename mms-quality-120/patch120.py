@@ -248,6 +248,99 @@ edit('projects/MmsWebLab.Browser/wwwroot/index.html','119-r1-candidate','120-r1-
 edit('verification/build_candidate.sh','CANDIDATE119_BUILD_PASS','CANDIDATE120_BUILD_PASS')
 install('verification/CoreTests/Closure120Tests.cs','Closure120Tests.cs')
 edit('verification/CoreTests/Program.cs','        await Workspace119Tests.RunAsync();','        await Workspace119Tests.RunAsync();\n        await Closure120Tests.RunAsync();')
+# TextBoxView is created after the parent's Loaded event in OpenSilver 3.3.3.
+# Wait only inside this owned DOM root. Disconnect after the native view appears,
+# on name changes, or after the bounded timeout. No global DOM scan or registry.
+f='projects/Demo.Web.Foundation/BrowserAccessibility.cs'
+edit(f,'''                    const node = role === 'img' ? root.querySelector('img') :
+                        role === 'native-input' ? (root.matches('input,textarea') ? root : root.querySelector('input,textarea')) : root;''','''                    if (role === 'native-input') {
+                        root.__mmsInputNameCleanup?.();
+                        const applyName = () => {
+                            const input = root.matches('textarea.opensilver-textboxview')
+                                ? root : root.querySelector('textarea.opensilver-textboxview');
+                            if (!input) return false;
+                            if (name.trim()) {
+                                input.setAttribute('aria-label',name);
+                                input.setAttribute('data-mms-a11y','input');
+                            } else if (input.getAttribute('data-mms-a11y') === 'input') {
+                                input.removeAttribute('aria-label');
+                                input.removeAttribute('data-mms-a11y');
+                            }
+                            return true;
+                        };
+                        if (applyName() || !name.trim()) return;
+                        const observer = new MutationObserver(() => {
+                            if (!root.isConnected || applyName()) cleanup();
+                        });
+                        const timer = setTimeout(() => cleanup(), 2000);
+                        const cleanup = () => {
+                            observer.disconnect();
+                            clearTimeout(timer);
+                            delete root.__mmsInputNameCleanup;
+                        };
+                        root.__mmsInputNameCleanup = cleanup;
+                        observer.observe(root, {childList:true, subtree:true});
+                        return;
+                    }
+                    const node = role === 'img' ? root.querySelector('img') : root;''')
+edit(f,"                        else if (role === 'native-input') node.removeAttribute('aria-label');\n",'')
+edit(f,'''                    if (role === 'native-input') {
+                        node.setAttribute('aria-label',name);
+                        node.setAttribute('data-mms-a11y','input');
+                        return;
+                    }
+''','')
+edit(f,'        public static readonly DependencyProperty NameProperty =','        #region Properties\n        public static readonly DependencyProperty NameProperty =')
+edit(f,'        private sealed class PopupState','        #endregion\n\n        private sealed class PopupState')
+edit(f,'        private static void OnValueChanged','        #region Methods\n        private static void OnValueChanged')
+edit(f,'        private static readonly DependencyProperty LayoutHandlerProperty =\n            DependencyProperty.RegisterAttached("LayoutHandler", typeof(EventHandler), typeof(BrowserAccessibility),\n                new PropertyMetadata(null));\n\n','')
+edit(f,'        private static readonly DependencyProperty PopupStateProperty =','        private static readonly DependencyProperty LayoutHandlerProperty =\n            DependencyProperty.RegisterAttached("LayoutHandler", typeof(EventHandler), typeof(BrowserAccessibility),\n                new PropertyMetadata(null));\n\n        private static readonly DependencyProperty PopupStateProperty =')
+p=root/f;s=p.read_text();p.write_text(s.rsplit('    }\n}',1)[0]+'        #endregion\n    }\n}\n')
+# Remaining previously identified ungrouped substantive classes.
+f='projects/Demo.Web.Core/ReportRefreshOwner.cs'
+edit(f,'        private readonly Func<CancellationToken, Task> _prepare;','        #region Fields\n        private readonly Func<CancellationToken, Task> _prepare;')
+edit(f,'        public ReportRefreshOwner(','        #endregion\n\n        #region Constructors\n        public ReportRefreshOwner(')
+edit(f,'        public bool IsClosed { get; private set; }','        #endregion\n\n        #region Properties\n        public bool IsClosed\n        {\n            get;\n            private set;\n        }')
+for prop,typ in [('IsDirty','bool'),('HasFailed','bool'),('LastError','Exception')]:
+ edit(f,f'        public {typ} {prop} {{ get; private set; }}',f'        public {typ} {prop}\n        {{\n            get;\n            private set;\n        }}')
+edit(f,'        public void Invalidate()','        #endregion\n\n        #region Methods\n        public void Invalidate()')
+p=root/f;s=p.read_text();p.write_text(s.rsplit('    }\n}',1)[0]+'        #endregion\n    }\n}\n')
+f='projects/MmsWebLab/ReportSelectionRouter.cs'
+edit(f,'        private readonly AnalysisState _state;','        #region Fields\n        private readonly AnalysisState _state;')
+edit(f,'        public ReportSelectionRouter(','        #endregion\n\n        #region Constructors\n        public ReportSelectionRouter(')
+edit(f,'        public string CurrentSender { get; private set; }','        #endregion\n\n        #region Properties\n        public string CurrentSender\n        {\n            get;\n            private set;\n        }\n        #endregion')
+edit(f,'        public bool Route(SelectionRequest message)','        #region Methods\n        public bool Route(SelectionRequest message)')
+p=root/f;s=p.read_text();p.write_text(s.rsplit('    }\n}',1)[0]+'        #endregion\n    }\n}\n')
+f='projects/Demo.Web.Core/ThumbnailProjectionState.cs'
+edit(f,'        private bool _selectedOnly;','        #region Fields\n        private bool _selectedOnly;')
+edit(f,'        public bool LastExternalSelection { get; private set; }','        #endregion\n\n        #region Properties\n        public bool LastExternalSelection\n        {\n            get;\n            private set;\n        }\n        #endregion')
+edit(f,'        public void Invalidate()','        #region Methods\n        public void Invalidate()')
+edit(f,'        public sealed class Plan','        #endregion\n\n        public sealed class Plan')
+f='projects/Demo.Web.Core/TabWorkspace.cs'
+p=root/f;s=p.read_text();a=s.index('        // 사용자 입력의 정상적인 거절');b=s.index('        #endregion',a);block=s[a:b];s=s[:a]+s[b:];a=s.index('        // 단순 추가는 선택');s=s[:a]+block+s[a:];p.write_text(s)
+f='projects/Demo.Web.Controls/CachedTabControl.cs'
+edit(f,'''        public static readonly DependencyProperty WorkspaceProperty = DependencyProperty.Register(nameof(Workspace), typeof(TabWorkspace<ITabSession>), typeof(CachedTabControl), new PropertyMetadata(null, (source, args) => ((CachedTabControl)source).Attach((TabWorkspace<ITabSession>)args.NewValue)));''','''        public static readonly DependencyProperty WorkspaceProperty = DependencyProperty.Register(
+            nameof(Workspace), typeof(TabWorkspace<ITabSession>), typeof(CachedTabControl),
+            new PropertyMetadata(null, (source, args) =>
+                ((CachedTabControl)source).Attach((TabWorkspace<ITabSession>)args.NewValue)));''')
+f='projects/MmsWebLab/LotVariablePreviewModel.cs'
+edit(f,'''            if (!double.TryParse(MinimumText, NumberStyles.Float, CultureInfo.InvariantCulture, out double min) || !double.TryParse(MaximumText, NumberStyles.Float, CultureInfo.InvariantCulture, out double max) || !double.IsFinite(min) || !double.IsFinite(max) || min >= max)''','''            if (!double.TryParse(MinimumText, NumberStyles.Float, CultureInfo.InvariantCulture, out double min) ||
+                !double.TryParse(MaximumText, NumberStyles.Float, CultureInfo.InvariantCulture, out double max) ||
+                !double.IsFinite(min) || !double.IsFinite(max) || min >= max)''')
+f='projects/MmsWebLab/MapOptionsDialogViewModel.cs'
+edit(f,'using System;\n','using System;\nusing System.ComponentModel;\n')
+edit(f,'''            return Observable.FromEventPattern<System.ComponentModel.PropertyChangedEventHandler, System.ComponentModel.PropertyChangedEventArgs>(handler => PropertyChanged += handler, handler => PropertyChanged -= handler).Select(_ => IsValidRange()).StartWith(IsValidRange()).DistinctUntilChanged();''','''            return Observable.FromEventPattern<PropertyChangedEventHandler, PropertyChangedEventArgs>(
+                    handler => PropertyChanged += handler,
+                    handler => PropertyChanged -= handler)
+                .Select(_ => IsValidRange())
+                .StartWith(IsValidRange())
+                .DistinctUntilChanged();''')
+edit(f,'''            return double.TryParse(MinimumText, NumberStyles.Float, CultureInfo.InvariantCulture, out var min) && double.TryParse(MaximumText, NumberStyles.Float, CultureInfo.InvariantCulture, out var max) && !double.IsInfinity(min) && !double.IsInfinity(max) && min < max;''','''            return double.TryParse(MinimumText, NumberStyles.Float, CultureInfo.InvariantCulture, out var min) &&
+                double.TryParse(MaximumText, NumberStyles.Float, CultureInfo.InvariantCulture, out var max) &&
+                double.IsFinite(min) && double.IsFinite(max) && min < max;''')
+# Label bound to native control; no change to the framework's actual focus/input ownership.
+edit('projects/MmsWebLab.Browser/wwwroot/index.html','120-r1-candidate','120-r2-candidate',3)
+
 overlay=integration/'overlay.zip'
 with zipfile.ZipFile(overlay) as z:data={n:z.read(n) for n in z.namelist()}
 a=json.loads(data['mms/assets/architecture.json'])
@@ -261,7 +354,7 @@ for v in a.values():
   ref['line']=found[0]
 data['mms/assets/architecture.json']=json.dumps(a,ensure_ascii=False,separators=(',',':')).encode()
 if not baseline:
- for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'119-r1-candidate',b'120-r1-candidate')
+ for n in ['mms/index.html','mms/assets/portfolio.js']:data[n]=data[n].replace(b'119-r1-candidate',b'120-r2-candidate')
 with zipfile.ZipFile(overlay,'w',zipfile.ZIP_DEFLATED) as z:
  for n,b in data.items():z.writestr(n,b)
 if not baseline:

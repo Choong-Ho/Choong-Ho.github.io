@@ -17,11 +17,14 @@ jobs:
           name: mms-120-site-trim-true
           github-token: ${{ github.token }}
           path: /tmp/site
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: |
           pip install playwright
           python -m playwright install --with-deps chromium
           python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site &
-          python mms-quality-120/inspect.py
+          python -P mms-quality-120/inspect.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -36,7 +36,7 @@ jobs:
           actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
           assert actual==manifest and len(actual)==827
           assert set(p for p in actual if not p.startswith('mms/'))=={'.nojekyll','index.html'}
-          assert '121-r3-candidate' in (root/'mms/index.html').read_text()
+          assert '121-r3-candidate' in (root/'mms/wasm/index.html').read_text()
           assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').is_file()
           print('APPROVED_EXACT_SITE',len(actual),flush=True)
           PY

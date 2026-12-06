@@ -1,0 +1,29 @@
+name: MMS 120 actual input inspection
+on:
+  push:
+    branches: [mms-quality-input-inspect-120]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47677862002
+          name: mms-120-site-trim-true
+          github-token: ${{ github.token }}
+          path: /tmp/site
+      - run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site &
+          python mms-quality-120/inspect.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: input-inspection
+          path: /tmp/inspect120

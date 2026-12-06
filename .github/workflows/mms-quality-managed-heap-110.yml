@@ -1,0 +1,112 @@
+name: MMS 110 diagnostic managed Mono log-profiler heapshot
+on:
+  push:
+    branches: [mms-quality-managed-heap-110]
+    paths: ['.github/workflows/mms-quality-managed-heap-110.yml','mms-quality-managed-heap-110/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 109 and diagnostic-only native profiler
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15951346058/zip >/tmp/base109.zip
+          echo '93c78960552dd8f36e4aaca7b9c2da47d948308c7eea7a2e6318335f9417a831  /tmp/base109.zip' | sha256sum -c
+          unzip -p /tmp/base109.zip tmp/mms109.zip >/tmp/base-build.zip
+          unzip -p /tmp/base109.zip tmp/integration109.zip >/tmp/base-integration.zip
+          echo 'c35f69a193aa1a238f9e2f5a0db5da27796be26d86a83ff1c7d1076456c47920  /tmp/base-build.zip' | sha256sum -c
+          echo '1e1fa19949323f346c64f757f8520bd9c6f602a935a5c23b0d2f89095cc66bf8  /tmp/base-integration.zip' | sha256sum -c
+          mkdir /tmp/mms109 /tmp/integration109
+          unzip -q /tmp/base-build.zip -d /tmp/mms109
+          unzip -q /tmp/base-integration.zip -d /tmp/integration109
+          python mms-quality-managed-heap-110/patch.py /tmp/mms109 /tmp/integration109
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms110-managed-profiler-source
+          path: |
+            /tmp/mms109-profiler.zip
+            mms-quality-managed-heap-110
+      - name: Build diagnostic-only runtime
+        working-directory: /tmp/mms109
+        run: |
+          test "$(dotnet --version)" = 10.0.404
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install Pillow brotli
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/mms110-profiler-build.log
+      - name: Stage profiler runtime
+        run: python /tmp/integration109/stage.py "$GITHUB_WORKSPACE" /tmp/mms109 /tmp/site109 /tmp/mms109-profiler.zip /tmp/integration109/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms110-managed-profiler-site
+          path: /tmp/site109
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms110-managed-profiler-build
+          path: |
+            /tmp/mms110-profiler-build.log
+            /tmp/mms109/site-manifest.json
+          if-no-files-found: warn
+  profile:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [idle,map,whole]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms110-managed-profiler-site
+          path: /tmp/site109
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms110-managed-profiler-build
+          path: /tmp/profiler-build
+      - name: Verify diagnostic runtime and install browser
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('/tmp/site109')
+          expected=json.loads(next(Path('/tmp/profiler-build').rglob('site-manifest.json')).read_text())
+          assert expected=={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y mono-utils || echo 'mprof-report installation unavailable; preserve raw log'
+      - name: Managed heap snapshots before and after actual phase
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site109 >/tmp/profiler-server.log 2>&1 &
+          python mms-quality-managed-heap-110/profile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms110-managed-profiler-${{ matrix.mode }}
+          path: |
+            /tmp/mms110-profiler
+            /tmp/profiler-server.log
+          if-no-files-found: warn

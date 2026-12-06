@@ -50,6 +50,7 @@ jobs:
           unzip -q /tmp/input.zip -d /tmp/input110
           unzip -q /tmp/build.zip -d /tmp/build-evidence110
           unzip -q /tmp/input110/tmp/integration110.zip -d /tmp/integration110
+          cp /tmp/input110/tmp/mms110.zip /tmp/mms110.zip
           python - <<'PY'
           import hashlib,json
           from pathlib import Path

@@ -1,0 +1,102 @@
+name: MMS 113 exact publisher weak-target census and diagnostic seal comparison
+on:
+  push:
+    branches: [mms-quality-brush-diagnostic-113]
+    paths: ['.github/workflows/mms-quality-brush-113.yml','mms-quality-brush-113/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MMS_PUBLISH_TRIMMED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact 112
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15992461843/zip >/tmp/base111.zip
+          echo 'fb02f9f0e3a710048be007b8f0cb87be1e099881adce5871d48d38ad8c4c2349  /tmp/base111.zip' | sha256sum -c
+          unzip -p /tmp/base111.zip tmp/mms110.zip >/tmp/base-build.zip
+          unzip -p /tmp/base111.zip tmp/integration110.zip >/tmp/base-integration.zip
+          echo '40b261708199e96bf2f8560c8aad900dd99088082ed20dbe01fb53fa24c22051  /tmp/base-build.zip' | sha256sum -c
+          echo '968dcb6f3f1f74fbfd83b6e5ab6cb896fa79006190ab8c7af22a975ee8f23e24  /tmp/base-integration.zip' | sha256sum -c
+          mkdir -p /tmp/mms110 /tmp/integration110
+          unzip -q /tmp/base-build.zip -d /tmp/mms110
+          unzip -q /tmp/base-integration.zip -d /tmp/integration110
+          python mms-quality-brush-113/patch.py /tmp/mms110 /tmp/integration110
+      - name: Actual diagnostic build
+        working-directory: /tmp/mms110
+        run: |
+          dotnet workload install wasm-tools --skip-manifest-update
+          python -m pip install Pillow brotli
+          set -o pipefail
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/brush113-build.log
+      - name: Stage verified runtime
+        run: python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms113-brush-site
+          path: /tmp/site110
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms113-brush-build
+          path: |
+            /tmp/mms110.zip
+            /tmp/integration110.zip
+            /tmp/mms110/site-manifest.json
+            /tmp/brush113-build.log
+  profile:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [plain,seal]
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms113-brush-site
+          path: /tmp/site110
+      - uses: actions/download-artifact@v4
+        with:
+          name: mms113-brush-build
+          path: /tmp/build113
+      - name: Verify exact runtime and test
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('/tmp/site110')
+          manifest=next(Path('/tmp/build113').rglob('site-manifest.json'))
+          assert json.loads(manifest.read_text())=={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site110 >/tmp/brush113-server.log 2>&1 &
+          python mms-quality-brush-113/profile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms113-brush-${{ matrix.mode }}
+          path: |
+            /tmp/mms113-brush
+            /tmp/brush113-server.log

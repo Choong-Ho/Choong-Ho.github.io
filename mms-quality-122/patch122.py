@@ -1358,6 +1358,58 @@ s=s.replace(anchor,anchor+'''
 p.write_text(s);compile(s,str(p),'exec')
 for p in root.rglob('*.xaml'):ET.parse(p)
 
+# 122 r9: distinguish measurement weakness (orange center) from user selection (purple ring).
+# No change to measurement/selection identity or reference coverage. Leave PNG packing probe independent.
+edit(P+'Demo.Web.Visualization/MapSelectionRaster.cs','0xf2aa35u','0x7c3aedu')
+edit(P+'Demo.Web.Visualization/DistributionPlot.cs','0xd9a83cu','0x7c3aedu')
+edit(P+'MmsWebLab/ReportView.xaml','''                <TextBlock Text="○ 일반 계측 위치   ● 주황색: 합성 주의 위치 (Weak point)"
+                           Foreground="{StaticResource LabMuted}" TextWrapping="Wrap" Margin="4"/>''','''                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                    <Ellipse Width="7" Height="7" Stroke="#536879" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock Text="일반 계측 위치" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                    <Ellipse Width="9" Height="9" Fill="#F7B75C" Stroke="#963C23" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock Text="합성 주의 위치 (Weak point)" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                    <Ellipse Width="10" Height="10" Stroke="#7C3AED" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock Text="보라색 테두리: 선택" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                </StackPanel>''')
+edit(P+'MmsWebLab/ChartPanelView.xaml','''<TextBlock Text="한 픽셀에 밀집된 계측값도 전체 ID를 보존합니다. 점 / 영역 / Ctrl 선택"''','''<TextBlock Text="한 픽셀에 밀집된 계측값도 전체 ID를 보존합니다. 점 / 영역 / Ctrl 선택 · 보라색: 선택"''')
+edit(P+'MmsWebLab/AnalysisWorkspaceViewModel.cs',''' / 생성된 세션 {Workspace.Items.Count(entry => entry.IsRealized)} / {_error}";''',''' / 생성된 세션 {Workspace.Items.Count(entry => entry.IsRealized)}" +
+            (string.IsNullOrEmpty(_error) ? string.Empty : $" / {_error}");''')
+edit(P+'MmsWebLab.Browser/wwwroot/index.html','122-r8-candidate','122-r9-candidate',3)
+edit('verification/CoreTests/Program.cs','selected ? unchecked((int)0xff35aaf2u) : 0','selected ? unchecked((int)0xffed3a7cu) : 0')
+# Verify actual decoded layers in browser, including the weak-point color that exists independently of selection.
+for name in ('browser.py','gesture.py'):
+    p=integration/name;s=p.read_text()
+    for old in ('p[n]===242&&p[n+1]===170&&p[n+2]===53','p[n]===217&&p[n+1]===168&&p[n+2]===60'):
+        assert s.count(old)==1,(name,old)
+        s=s.replace(old,'p[n]===124&&p[n+1]===58&&p[n+2]===237')
+    if name=='browser.py':
+        s=s.replace('let map=false,chart=false;','let map=false,chart=false,weak=false;')
+        s=s.replace('if(w===256&&p[n]===124','if(w===256&&p[n]===247&&p[n+1]===183&&p[n+2]===92&&p[n+3]===255)weak=true;if(w===256&&p[n]===124')
+        s=s.replace('return {map,chart}}','return {map,chart,weak}}')
+        s=s.replace("if colors['map'] and colors['chart']:break","if colors['map'] and colors['chart'] and colors['weak']:break")
+        s=s.replace("mark('actual decoded map and chart correct RGBA selection colors')","mark('actual decoded map and chart purple selection; independent orange weak location')")
+    p.write_text(s);compile(s,str(p),'exec')
+# Keep review/source references exact after legend and status line changes.
+with zipfile.ZipFile(ov) as z: files={n:z.read(n) for n in z.namelist()}
+architecture=json.loads(files['mms/assets/architecture.json'])
+for item in architecture.values():
+    if item.get('source')!='web':continue
+    for ref in item['refs']:
+        lines=(root/'projects'/ref['file']).read_text().splitlines()
+        old=ref['line']
+        if 0<old<=len(lines) and ref['anchor'] in lines[old-1]:continue
+        matches=[i+1 for i,l in enumerate(lines) if ref['anchor'] in l]
+        assert matches,(ref['file'],ref['anchor'])
+        ref['line']=min(matches,key=lambda i:abs(i-old))
+files['mms/assets/architecture.json']=json.dumps(architecture,ensure_ascii=False,separators=(',',':')).encode()
+with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
+    for name,raw in files.items():z.writestr(name,raw)
+for p in root.rglob('*.xaml'):ET.parse(p)
+
 # Exact modified input snapshots.
 for folder,dest in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:

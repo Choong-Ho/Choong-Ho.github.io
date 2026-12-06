@@ -45,7 +45,7 @@ jobs:
         run: |
           cd /tmp/mms110
           cat verification/build_candidate.sh
-          bash verification/build_candidate.sh ${{ matrix.trim }}
+          MMS_PUBLISH_TRIMMED=${{ matrix.trim }} bash verification/build_candidate.sh
       - name: Stage exact source and WASM
         run: python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
       - name: Real browser regression

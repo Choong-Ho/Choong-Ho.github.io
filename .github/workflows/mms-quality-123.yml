@@ -1,0 +1,70 @@
+name: MMS 123 source-based view candidate
+on:
+  push:
+    branches: [mms-quality-candidate-123]
+    paths: ['mms-quality-123/**', '.github/workflows/mms-quality-123.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        trimmed: ['false', 'true']
+    env:
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trimmed }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - name: Restore exact previous independent source
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16006289785/zip > /tmp/base.zip
+          echo 'e5f56b95680f29ed3de03de3b3e4fae1f85f4693ffd48eda6266dc043e810ae9  /tmp/base.zip' | sha256sum -c
+          unzip -p /tmp/base.zip tmp/mms110.zip > /tmp/base-source.zip
+          echo 'a25610cddff5c09efc5d0b60d64041a7c1624e293a0f7b877d3977d18e118d92  /tmp/base-source.zip' | sha256sum -c
+          unzip -p /tmp/base.zip tmp/integration110.zip > /tmp/base-integration.zip
+          mkdir -p /tmp/mms110 /tmp/integration110
+          unzip -q /tmp/base-source.zip -d /tmp/mms110
+          unzip -q /tmp/base-integration.zip -d /tmp/integration110
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16012351975/zip > /tmp/r10.zip
+          echo '3e1da46e56e6654849a520724b994d59660af893839c5e67238f94ded08e27dc  /tmp/r10.zip' | sha256sum -c
+          unzip -p /tmp/r10.zip integration110/browser.py > /tmp/integration110/browser.py
+          base64 -d mms-quality-123/candidate.patch.gz.b64 | gzip -d > /tmp/candidate.patch
+          echo '0a1f8092e47b0e82c8d30184d6839a920691f04c0ec835ee22d1e74e5a15c701  /tmp/candidate.patch' | sha256sum -c
+          cd /tmp/mms110
+          git apply --check /tmp/candidate.patch
+          git apply /tmp/candidate.patch
+          cd "$GITHUB_WORKSPACE"
+          python mms-quality-123/prepare.py
+      - name: Build actual CSharp and XAML application
+        run: |
+          cd /tmp/mms110
+          dotnet workload install wasm-tools
+          python -m pip install pillow brotli playwright
+          bash verification/build_candidate.sh
+      - name: Stage exact candidate and inspect source anchors
+        run: |
+          python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
+      - name: Exercise actual WASM browser and resource lifecycle
+        run: |
+          python -m playwright install --with-deps chromium
+          python -m http.server 8765 --directory /tmp/site110 >/tmp/mms-http.log 2>&1 &
+          python /tmp/integration110/browser.py
+      - name: Preserve candidate and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mms123-trim-${{ matrix.trimmed }}
+          path: |
+            /tmp/mms110.zip
+            /tmp/mms110/site-manifest.json
+            /tmp/integration110/browser.py
+            /tmp/integration110/evidence/
+            /tmp/mms-http.log
+            /tmp/site110/

@@ -4,7 +4,7 @@ root=Path('/tmp/site110')
 with zipfile.ZipFile('/tmp/mms110.zip') as z:
  expected=sorted(n.removeprefix('projects/') for n in z.namelist() if n.startswith('projects/') and (Path(n).suffix in ('.cs','.xaml','.csproj') or n=='projects/MmsWebLab.Browser/wwwroot/index.html'))
  actual=json.loads((root/'mms/assets/web-sources.json').read_text())
- assert actual==expected and len(expected)==153
+ assert actual==sorted(expected,key=Path) and len(expected)==153, (len(actual),len(expected),set(actual)^set(expected))
  for p in expected:
   assert (root/'mms/assets/code/web71'/p).read_bytes()==z.read('projects/'+p),p
 assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==Path('/tmp/mms110.zip').read_bytes()

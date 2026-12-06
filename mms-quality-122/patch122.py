@@ -420,6 +420,18 @@ s=s.replace(anchor,anchor+'''
         Assert(patternHashes == 4, "Four distinct actual pixel arrays");
         Console.WriteLine("CORE122_SITE_AND_TEXTURE_PASS");
 ''')
+# Existing compact-metadata oracle assumed every die populated every coordinate.
+# Retain exact independent expectations for all metadata, while validating the deliberate new spatial contract.
+old='''                Assert(row.Lot==lot && row.Die==die && row.X==shot%4 && row.Y==shot/4 &&
+                    row.JobID==1+lot*6+id/640%6 && row.CD==cd,"Derived metadata preserves synthetic data contract");'''
+new='''                int expectedSiteCount=1+(die+lot*3)%6;
+                int expectedSite=(id/40)%expectedSiteCount;
+                int grid=(expectedSite*5+die*3+lot)%16;
+                Assert(row.Lot==lot && row.Die==die && row.SiteCount==expectedSiteCount &&
+                    row.SiteIndex==expectedSite && row.X==grid%4 && row.Y==grid/4 &&
+                    row.JobID==1+lot*6+id/640%6 && row.CD==cd,"Derived metadata preserves ID and CD and variable site contract");'''
+assert s.count(old)==1
+s=s.replace(old,new)
 p.write_text(s)
 p=root/'verification/CoreTests/CoreTests.csproj';s=p.read_text()
 if 'SyntheticPixel.cs' not in s and 'Demo.Web.Core.csproj' not in s:

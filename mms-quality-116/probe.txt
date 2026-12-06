@@ -1,0 +1,91 @@
+        private static bool Has116(Exception error, Exception expected)
+        {
+            if (ReferenceEquals(error, expected))
+            {
+                return true;
+            }
+
+            return error is AggregateException aggregate &&
+                System.Linq.Enumerable.Contains(aggregate.Flatten().InnerExceptions, expected);
+        }
+
+        public static async Task<string> Probe116()
+        {
+            var results = new List<string>();
+            {
+                var state = new AnalysisState(640);
+                var report = App.CreateReport("probe116", "bus", state);
+                await report.InitializeAsync(CancellationToken.None);
+                var one = new InvalidOperationException("bus-one");
+                var two = new InvalidOperationException("bus-two");
+                int second = 0, detail = 0;
+                Action fail = () => throw one;
+                report.ChartModule.Changed += fail;
+                report.ChartModule.Changed += () => { second++; throw two; };
+                report.DetailModule.Changed += () => detail++;
+                bool a = false, b = false;
+                try { report.DetailModule.Select(new[] { 0 }, false); }
+                catch (Exception error) { a = Has116(error, one); b = Has116(error, two); }
+                results.Add($"{a}|{b}|{second}|{detail}|{report.ThumbnailModule.VisibleCount}|{state.SelectionCount}");
+                await report.CloseAsync();
+            }
+            {
+                var state = new AnalysisState(640);
+                var report = App.CreateReport("probe116", "projection", state);
+                await report.InitializeAsync(CancellationToken.None);
+                var module = report.ThumbnailModule;
+                var first = module.Thumbnails[0];
+                var next = module.Thumbnails[1];
+                var rows = new[] { first.DefaultRows[0], next.DefaultRows[0] };
+                int countNotices = 0, nextNotices = 0;
+                var one = new InvalidOperationException("rows-one");
+                var two = new InvalidOperationException("listen-two");
+                System.ComponentModel.PropertyChangedEventHandler failRows = (_, e) =>
+                {
+                    if (e.PropertyName == "MeasureDataInfos") throw one;
+                };
+                first.PropertyChanged += failRows;
+                first.PropertyChanged += (_, e) => { if (e.PropertyName == "Count") countNotices++; };
+                next.PropertyChanged += (_, e) => { if (e.PropertyName == "Count") nextNotices++; };
+                bool a = false;
+                try { report.DetailModule.Select(new[] {rows[0].Id, rows[1].Id}, false); }
+                catch (Exception error) { a = Has116(error, one); }
+                bool consistent = first.MeasureDataInfos.Count == first.Count && first.Count == 1 &&
+                    first.Average == rows[0].CD && first.Min == rows[0].CD && first.Max == rows[0].CD;
+                results.Add($"{a}|{consistent}|{next.Count}|{countNotices}|{nextNotices}|{module.VisibleCount}|{module.IsListen}");
+                first.PropertyChanged -= failRows;
+                // Separate presentation update avoids relying on a baseline Rx subscriber surviving failure.
+                System.ComponentModel.PropertyChangedEventHandler failListen = (_, e) =>
+                {
+                    if (e.PropertyName == "IsListen" && module.IsListen) throw two;
+                };
+                module.PropertyChanged += failListen;
+                bool b = false;
+                try { module.ShowSelectedOnly = false; }
+                catch (Exception error) { b = Has116(error, two); }
+                results.Add($"{b}|{module.VisibleCount}|{module.IsListen}|{module.ShowSelectedOnly}");
+                module.PropertyChanged -= failListen;
+                await report.CloseAsync();
+            }
+            {
+                var state = new AnalysisState(640);
+                var report = App.CreateReport("probe116", "presentation", state);
+                await report.InitializeAsync(CancellationToken.None);
+                var module = report.ThumbnailModule;
+                report.DetailModule.Select(new[] {0}, false);
+                bool nested = false;
+                module.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == "ShowSelectedOnly" && !module.ShowSelectedOnly && !nested)
+                    {
+                        nested = true;
+                        module.ShowSelectedOnly = true;
+                        state.Clear();
+                    }
+                };
+                module.ShowSelectedOnly = false;
+                results.Add($"{nested}|{module.ShowSelectedOnly}|{module.VisibleCount}|{state.SelectionCount}|{module.IsListen}");
+                await report.CloseAsync();
+            }
+            return string.Join(";", results);
+        }

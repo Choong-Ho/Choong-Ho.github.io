@@ -1,0 +1,64 @@
+name: MMS 111 validate Mono managed heap snapshot capture
+on:
+  push:
+    branches: [mms-quality-managed-heap-111]
+    paths: ['.github/workflows/mms-quality-managed-heap-111.yml','mms-quality-managed-heap-111/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [idle,map,whole]
+    env:
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore exact prior profiler build and correct only its startup capture mode
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15968960334/zip >/tmp/profile110-site.zip
+          echo '5cbf009b89c16424e67e8007939d85a3ca1ed9529cc46c2ae88d244e7e7e19d9  /tmp/profile110-site.zip' | sha256sum -c
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15968248250/zip >/tmp/profile110-build.zip
+          echo '5780200f78eb6f1d212f919ca19875b66a8f78c3314a4f316e983684588ba926  /tmp/profile110-build.zip' | sha256sum -c
+          mkdir /tmp/site109 /tmp/profile110-build
+          unzip -q /tmp/profile110-site.zip -d /tmp/site109
+          unzip -q /tmp/profile110-build.zip -d /tmp/profile110-build
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,json
+          root=Path('/tmp/site109')
+          expected=json.loads(next(Path('/tmp/profile110-build').rglob('site-manifest.json')).read_text())
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert expected==actual, (len(expected),len(actual))
+          p=root/'mms/wasm/index.html'
+          s=p.read_text()
+          old='log:nodefaults,heapshot=ondemand,output=output.mlpd'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'log:nodefaults,heapshot,output=output.mlpd'))
+          print('EXACT_PREVIOUS_PROFILE_SITE_VERIFIED',len(actual),'ONLY_DIAGNOSTIC_STARTUP_MODE_CHANGED',flush=True)
+          PY
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y mono-utils
+      - name: Require real newly decoded managed heapshots
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/site109 >/tmp/profiler111-server.log 2>&1 &
+          python mms-quality-managed-heap-111/profile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms111-managed-major-heap-${{ matrix.mode }}
+          path: |
+            /tmp/mms111-managed
+            /tmp/profiler111-server.log
+            mms-quality-managed-heap-111/profile.py
+          if-no-files-found: warn

@@ -72,6 +72,9 @@ jobs:
           assert visible_values and all(x['arrow'] is not None and max(c['right'] for c in x['chars'])<=x['arrow']+1 for x in visible_values),visible_values
           mark('actual combobox text and arrow do not overlap')
           ''','        '))
+          old="original.locator('[aria-label=\"원본 이미지 창 닫기\"]').click()"
+          assert s.count(old)==1
+          s=s.replace(old,"original.locator('xpath=ancestor::div[contains(concat(\' \',normalize-space(@class),\' \'),\' opensilver-popup \')][1]').locator('[aria-label=\"원본 이미지 창 닫기\"]').click()")
           compile(s,str(p),'exec')
           p.write_text(s)
           print('Exact site',len(actual),'scoped row clicks',n,flush=True)

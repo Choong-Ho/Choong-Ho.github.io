@@ -918,6 +918,330 @@ s=s.replace(anchor,anchor+'''
 p.write_text(s)
 for p in root.rglob('*.xaml'):ET.parse(p)
 
+# 122 r7: use the actual MMS CTabControl roles, not a generic single tab skin.
+# Original: AnalysisWorkSpaceView -> CTabControlReportStyle (fixed 44px report-type navigation);
+# AnalysisView -> RemoveTabStyle (closable cached documents);
+# MeasureReportView -> ResultTabStyle (result panels). Do not invent result tabs where the lab uses simultaneous maps.
+theme=root/(P+'MmsWebLab/LabTheme.xaml')
+s=theme.read_text()
+a=s.index('    <Style TargetType="TabItem">');b=s.index('    <PathGeometry x:Key="TabCloseGeometry">',a)
+s=s[:a]+'''    <!-- Separate navigation, closable analysis documents and content layout.
+         OpenSilver named native parts preserve selected state, keyboard and header content. -->
+    <PathGeometry x:Key="WorkspaceSearchIcon">
+        <PathFigure StartPoint="1,1" IsClosed="True"><LineSegment Point="12,1"/><LineSegment Point="12,12"/><LineSegment Point="1,12"/></PathFigure>
+        <PathFigure StartPoint="4,4"><LineSegment Point="9,4"/></PathFigure>
+        <PathFigure StartPoint="4,7"><LineSegment Point="9,7"/></PathFigure>
+        <PathFigure StartPoint="4,10"><LineSegment Point="7,10"/></PathFigure>
+        <PathFigure StartPoint="11,11"><LineSegment Point="16,16"/></PathFigure>
+    </PathGeometry>
+    <PathGeometry x:Key="WorkspaceReportIcon">
+        <PathFigure StartPoint="1,1" IsClosed="True"><LineSegment Point="15,1"/><LineSegment Point="15,15"/><LineSegment Point="1,15"/></PathFigure>
+        <PathFigure StartPoint="4,12"><LineSegment Point="4,8"/></PathFigure>
+        <PathFigure StartPoint="8,12"><LineSegment Point="8,4"/></PathFigure>
+        <PathFigure StartPoint="12,12"><LineSegment Point="12,6"/></PathFigure>
+    </PathGeometry>
+    <Style x:Key="WorkspacePageTabStyle" TargetType="TabItem">
+        <Setter Property="Height" Value="44"/>
+        <Setter Property="Padding" Value="14,8"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="PageHover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="TemplateTopUnselected" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0"/></Storyboard></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="SelectionStates"><VisualState x:Name="Selected"/><VisualState x:Name="Unselected"/></VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="FocusVisualElement" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="TemplateTopSelected" Visibility="Collapsed">
+                            <Border Background="#EAF3FA" CornerRadius="4,4,0,0"/>
+                            <Border Height="3" VerticalAlignment="Bottom" Background="{StaticResource LabAccent}"/>
+                            <ContentControl x:Name="HeaderTopSelected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" FontWeight="Bold"/>
+                        </Grid>
+                        <Grid x:Name="TemplateTopUnselected" Visibility="Collapsed">
+                            <Border Background="White"/>
+                            <Border x:Name="PageHover" Background="#F0F4F8" CornerRadius="4" Opacity="0"/>
+                            <ContentControl x:Name="HeaderTopUnselected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" Opacity="0.78"/>
+                        </Grid>
+                        <Border x:Name="FocusVisualElement" BorderBrush="{StaticResource LabAccent}" BorderThickness="1" Margin="2" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <DataTemplate x:Key="SearchWorkspaceHeader">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Data="{StaticResource WorkspaceSearchIcon}" Stroke="#27618A" StrokeThickness="1.5" Width="17" Height="17" Stretch="Uniform" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="AnalysisWorkspaceHeader">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Data="{StaticResource WorkspaceReportIcon}" Stroke="#27618A" StrokeThickness="1.5" Width="17" Height="17" Stretch="Uniform" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+    </DataTemplate>
+    <!-- AnalysisView / RemoveTabStyle: a quiet inactive document, a distinct active
+         document joined to the content surface, plus a reusable close template. -->
+    <Style x:Key="ReportTabItemStyle" TargetType="controls:CachedTabItem">
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="Background" Value="#E9EEF3"/>
+        <Setter Property="Foreground" Value="#334155"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:CachedTabItem">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="DocumentHover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="UnselectedBorder" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0"/></Storyboard></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="SelectionStates"><VisualState x:Name="Selected"/><VisualState x:Name="Unselected"/></VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="FocusVisualElement" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="TemplateTopSelected" Visibility="Collapsed" Background="White">
+                            <Border BorderThickness="1,1,1,0" BorderBrush="#91A9BF" Background="White" CornerRadius="5,5,0,0"/>
+                            <Border Height="3" VerticalAlignment="Top" Background="{StaticResource LabAccent}" CornerRadius="4,4,0,0"/>
+                            <ContentControl x:Name="HeaderTopSelected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" FontWeight="SemiBold" IsTabStop="False"/>
+                        </Grid>
+                        <Grid x:Name="TemplateTopUnselected" Visibility="Collapsed">
+                            <Border x:Name="UnselectedBorder" Background="#E9EEF3" BorderBrush="#D2DCE5" BorderThickness="1" CornerRadius="5,5,0,0"/>
+                            <Border x:Name="DocumentHover" Background="#D9E7F2" Opacity="0" CornerRadius="5,5,0,0"/>
+                            <ContentControl x:Name="HeaderTopUnselected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" Opacity="0.84"/>
+                        </Grid>
+                        <Border x:Name="FocusVisualElement" BorderBrush="{StaticResource LabAccent}" BorderThickness="1" Margin="2" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Padding" Value="10,3"/>
+        <Setter Property="Margin" Value="0,0,3,0"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+    </Style>
+'''+s[b:]
+a=s.index('    <Style x:Key="ScrollableReportTabs"');b=s.index('    <!-- ScrollViewer',a)
+s=s[:a]+'''    <Style x:Key="TabRailButton" TargetType="controls:PathRepeatButton" BasedOn="{StaticResource NavigationStyle}">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Background" Value="#F2F6FA"/>
+        <Setter Property="PathColor" Value="#39556D"/>
+        <Setter Property="MouseOverColor" Value="#DCEAF4"/>
+        <Setter Property="MousePressColor" Value="#C2D8E9"/>
+        <Setter Property="PathBgOpacity" Value="1"/>
+        <Setter Property="PathMargin" Value="8,9"/>
+    </Style>
+    <Style x:Key="ScrollableReportTabs" TargetType="controls:CachedTabControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:CachedTabControl">
+                    <Grid x:Name="TemplateTop">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Border Background="#F2F6FA" BorderBrush="#B8C9D8" BorderThickness="0,0,0,1" Padding="3,5,3,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel x:Name="HeaderLeftRail" Visibility="Collapsed" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,3,0">
+                                    <controls:PathRepeatButton x:Name="PART_HeaderFirst" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigateFirst}" a11y:BrowserAccessibility.Name="처음 탭"/>
+                                    <controls:PathRepeatButton x:Name="PART_HeaderPrevious" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigatePrevious}" a11y:BrowserAccessibility.Name="이전 탭"/>
+                                </StackPanel>
+                                <ScrollViewer x:Name="HeaderScrollViewer" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Padding="0">
+                                    <TabPanel x:Name="TabPanelTop"/>
+                                </ScrollViewer>
+                                <StackPanel x:Name="HeaderRightRail" Grid.Column="2" Visibility="Collapsed" Orientation="Horizontal" VerticalAlignment="Center" Margin="3,0,0,0">
+                                    <controls:PathRepeatButton x:Name="PART_HeaderNext" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigateNext}" a11y:BrowserAccessibility.Name="다음 탭"/>
+                                    <controls:PathRepeatButton x:Name="PART_HeaderLast" Style="{StaticResource TabRailButton}" Data="{StaticResource NavigateLast}" a11y:BrowserAccessibility.Name="마지막 탭"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="1" BorderBrush="#B8C9D8" BorderThickness="1,0,1,1" Background="{StaticResource LabSurface}">
+                            <ContentPresenter x:Name="ContentTop"/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+'''+s[b:]
+# All panels and buttons share the same visual vocabulary. Preserve actual controls and bindings.
+s=s.replace('<SolidColorBrush x:Key="LabPanel" Color="#E9EBF0" />','<SolidColorBrush x:Key="LabPanel" Color="#F1F5F9" />')
+s=s.replace('<SolidColorBrush x:Key="LabBorder" Color="#BBC7D3" />','<SolidColorBrush x:Key="LabBorder" Color="#CDD8E2" />')
+s=s.replace('<Setter Property="Padding" Value="10" />','<Setter Property="Padding" Value="12" />\n        <Setter Property="CornerRadius" Value="5" />',1)
+a=s.index('    <Style TargetType="Button">');b=s.index('    <Style TargetType="ComboBox">',a)
+part=s[a:b]
+part=part.replace('<Border\n                        x:Name="BackgroundBorder"','<Grid x:Name="ButtonRoot">\n                    <Border\n                        x:Name="BackgroundBorder"')
+part=part.replace('BorderThickness="{TemplateBinding BorderThickness}">','BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>')
+part=part.replace('                        <VisualStateManager.VisualStateGroups>','                        <VisualStateManager.VisualStateGroups>',1)
+part=part.replace('Storyboard.TargetName="BackgroundBorder"','Storyboard.TargetName="ButtonHover"',1).replace('To="0.8"','To="0.08"',1)
+i=part.index('<VisualState x:Name="Pressed">')
+part=part[:i]+part[i:].replace('Storyboard.TargetName="BackgroundBorder"','Storyboard.TargetName="ButtonHover"',1).replace('To="0.65"','To="0.16"',1)
+i=part.index('<VisualState x:Name="Disabled">')
+part=part[:i]+part[i:].replace('Storyboard.TargetName="BackgroundBorder"','Storyboard.TargetName="ButtonRoot"',1)
+part=part.replace('                        </VisualStateManager.VisualStateGroups>','''                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="ButtonFocus" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="ButtonHover" Background="#164E78" Opacity="0" CornerRadius="4" IsHitTestVisible="False"/>''')
+part=part.replace('                    </Border>\n                </ControlTemplate>','                        <Border x:Name="ButtonFocus" BorderBrush="#0C74C5" BorderThickness="1" Margin="2" CornerRadius="3" Opacity="0" IsHitTestVisible="False"/>\n                    </Grid>\n                </ControlTemplate>')
+s=s[:a]+part+s[b:]
+theme.write_text(s)
+# Only show overflow navigation when the intrinsic header strip exceeds the available width.
+# The state is calculated from the native scroll extent, not the number of tabs or an artificial maximum.
+edit(P+'Demo.Web.Controls/CachedTabControl.cs','''        private FrameworkElement _headerPanel;''','''        private FrameworkElement _headerPanel;
+        private FrameworkElement _headerLeftRail, _headerRightRail;''')
+edit(P+'Demo.Web.Controls/CachedTabControl.cs','''            _headerPanel = GetTemplateChild("TabPanelTop") as FrameworkElement;
+            _revealSelected = true;''','''            _headerPanel = GetTemplateChild("TabPanelTop") as FrameworkElement;
+            _headerLeftRail = GetTemplateChild("HeaderLeftRail") as FrameworkElement;
+            _headerRightRail = GetTemplateChild("HeaderRightRail") as FrameworkElement;
+            _revealSelected = true;''')
+edit(P+'Demo.Web.Controls/CachedTabControl.cs','''        private void OnLayoutUpdated(object sender, EventArgs e)
+        {
+            if (_headerScroll == null''','''        private void OnLayoutUpdated(object sender, EventArgs e)
+        {
+            UpdateHeaderNavigation();
+            if (_headerScroll == null''')
+edit(P+'Demo.Web.Controls/CachedTabControl.cs','''        private void Attach(TabWorkspace<ITabSession> workspace)''','''        private void UpdateHeaderNavigation()
+        {
+            if (_headerScroll == null || _headerLeftRail == null || _headerRightRail == null ||
+                _headerScroll.ViewportWidth <= 0 || ActualWidth <= 0) return;
+            // The comparison uses the entire available strip, excluding permanent outer padding.
+            // It cannot become stuck in an overflow layout merely because the buttons consume space.
+            double available = Math.Max(0, ActualWidth - 6);
+            var visibility = _headerScroll.ExtentWidth > available + 1
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (_headerLeftRail.Visibility != visibility) _headerLeftRail.Visibility = visibility;
+            if (_headerRightRail.Visibility != visibility) _headerRightRail.Visibility = visibility;
+        }
+
+        private void Attach(TabWorkspace<ITabSession> workspace)''')
+# Fixed workspace-level navigation and separate closable documents.
+edit(P+'MmsWebLab/MainPage.xaml','''            <TabItem Header="CDU 검색 및 미리보기">''','''            <TabItem Header="CDU 검색 및 미리보기" Style="{StaticResource WorkspacePageTabStyle}" HeaderTemplate="{StaticResource SearchWorkspaceHeader}">''')
+edit(P+'MmsWebLab/MainPage.xaml','''            <TabItem Header="분석 Report">''','''            <TabItem Header="분석 Report" Style="{StaticResource WorkspacePageTabStyle}" HeaderTemplate="{StaticResource AnalysisWorkspaceHeader}">''')
+p=root/(P+'MmsWebLab/MainPage.xaml');s=p.read_text()
+a=s.index('                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">');b=s.index('                    <StackPanel Grid.Row="1"',a)
+s=s[:a]+'''                    <Border Background="#F5F8FB" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="REPORT WORKSPACE" Foreground="{StaticResource LabMuted}" FontSize="11" FontWeight="Bold" Margin="2,0,0,4"/>
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Margin="0,2,10,4">
+                                    <ComboBox Width="88" a11y:BrowserAccessibility.Name="Report 계측 데이터 개수"
+                                        ItemsSource="{Binding Counts, Mode=OneTime}" SelectedItem="{Binding DataCount, Mode=TwoWay}"/>
+                                    <Button Content="Report 추가" Command="{Binding AddCommand, Mode=OneWay}" Margin="4,0"
+                                        Background="{StaticResource LabAccent}" Foreground="{StaticResource LabAccentText}"/>
+                                    <Button Content="재사용" Command="{Binding ReopenCommand, Mode=OneWay}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,10,4">
+                                    <TextBlock Text="순서" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="{StaticResource LabMuted}"/>
+                                    <Button Content="←" Width="30" a11y:BrowserAccessibility.Name="선택 탭 왼쪽 이동" Command="{Binding MoveLeftCommand, Mode=OneWay}"/>
+                                    <Button Content="→" Width="30" Margin="3,0" a11y:BrowserAccessibility.Name="선택 탭 오른쪽 이동" Command="{Binding MoveRightCommand, Mode=OneWay}"/>
+                                    <TextBlock Text="탭 이동" Margin="7,0,4,0" VerticalAlignment="Center" Foreground="{StaticResource LabMuted}"/>
+                                    <ComboBox Width="140" MaxDropDownHeight="180" a11y:BrowserAccessibility.Name="Report 탭 이동" ItemsSource="{Binding Workspace.Items, Mode=OneTime}"
+                                        DisplayMemberPath="Title" a11y:BrowserAccessibility.Value="{Binding SelectedEntry.Title, Mode=OneWay}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+                                    <Button Content="선택 탭 닫기" Command="{Binding CloseCommand, Mode=OneWay}"/>
+                                    <Button Content="다른 탭 닫기" Command="{Binding CloseOthersCommand, Mode=OneWay}" Margin="4,0"/>
+                                    <Button Content="전체 닫기" Command="{Binding CloseAllCommand, Mode=OneWay}"/>
+                                </StackPanel>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+'''+s[b:]
+s=s.replace('                        <local:CachedReportTabControl.TabHeaderTemplate>\n                            <DataTemplate>\n                                <ContentControl Content="{Binding Mode=OneWay}" ContentTemplate="{StaticResource ReportTabHeaderTemplate}"/>\n                            </DataTemplate>\n                        </local:CachedReportTabControl.TabHeaderTemplate>','                        <local:CachedReportTabControl.TabHeaderTemplate>\n                            <DataTemplate>\n                                <ContentControl Content="{Binding Mode=OneWay}" ContentTemplate="{StaticResource ReportTabHeaderTemplate}"/>\n                            </DataTemplate>\n                        </local:CachedReportTabControl.TabHeaderTemplate>')
+p.write_text(s)
+# Consistent map toolbars: the zoom readout has a dedicated row rather than wrapping unpredictably.
+edit(P+'Demo.Web.Visualization/MapView.xaml','''            <TextBlock x:Name="ZoomPercent" Text="100%" VerticalAlignment="Center" Margin="4,0"/>
+        </WrapPanel>''','''        </WrapPanel>
+        <TextBlock x:Name="ZoomPercent" Text="100%" FontSize="11" Foreground="{StaticResource LabMuted}" HorizontalAlignment="Right" Margin="0,3,4,0"/>''')
+# Group filter actions and map settings using shared panel chrome without changing their binding contracts.
+p=root/(P+'MmsWebLab/ReportView.xaml');s=p.read_text()
+s=s.replace('        <StackPanel Margin="0,0,0,8">\n            <WrapPanel','        <StackPanel Margin="0,0,0,8">\n            <Border Background="#F5F8FB" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,6">\n            <StackPanel>\n            <TextBlock Text="계측 데이터 · 필터와 선택" FontWeight="SemiBold" Foreground="{StaticResource LabMuted}" FontSize="12" Margin="0,0,0,5"/>\n            <WrapPanel',1)
+needle='''            <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="맵 모드"'''
+assert s.count(needle)==1
+s=s.replace(needle,'''            <Border Height="1" Background="#DCE5ED" Margin="0,3,0,6"/>
+            <TextBlock Text="맵 표시 · 시각화 옵션" FontWeight="SemiBold" Foreground="{StaticResource LabMuted}" FontSize="12" Margin="0,0,0,5"/>
+            <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="맵 모드"''')
+needle='''            <Border
+                Background="{StaticResource LabPanel}"
+                BorderBrush="{StaticResource LabBorder}"'''
+assert s.count(needle)>=1
+s=s.replace(needle,'''            </StackPanel>
+            </Border>
+            <Border
+                CornerRadius="4"
+                Background="#EAF3FA"
+                BorderBrush="#BCD3E5"''',1)
+p.write_text(s)
+edit(P+'MmsWebLab.Browser/wwwroot/index.html','122-candidate','122-r7-candidate',3)
+# Code review: record actual original roles and implementation decisions, not a styling equivalence claim.
+with zipfile.ZipFile(ov) as z: files={n:z.read(n) for n in z.namelist()}
+architecture=json.loads(files['mms/assets/architecture.json'])
+review_data=json.loads(files['mms/assets/code-reviews.json'])
+reviews7={
+'Demo.Web.Controls/CachedTabControl.cs':('탭 역할과 수명 경계','private void UpdateHeaderNavigation()','원본 AnalysisView의 RemoveTabStyle과 CTabControl/TabHorizontalScrollViewer: 헤더 탐색과 선택·View 캐시를 분리한다. 웹에서는 native scroll extent로 overflow를 판단하고 버튼을 필요한 경우에만 보여준다. 원본 ViewType 생성 및 SafetySelectedIndex의 의도를 Workspace와 실제 선택/캐시 계약으로 보존하며, 원본의 Dispatcher·RoutedEvent 구현을 그대로 복사한 것은 아니다.'),
+'Demo.Web.Controls/CachedTabHeader.cs':('헤더 표시 데이터와 닫기 권한','public CachedTabHeader(','원본 CTabItem의 IsButtonVisible, ButtonTemplate 및 Header 표현을 참고한다. 웹 헤더는 Title/Key/CloseVisibility/Command로 표시와 업무를 분리하고 고정 탭은 닫기 버튼을 생성하지 않는다.'),
+'MmsWebLab/LabTheme.xaml':('탭 유형별 ControlTemplate','x:Key="WorkspacePageTabStyle"','원본 TabStyle.xaml은 44px의 CTabControlReportStyle(Report 유형·홈), RemoveTabStyle(닫을 수 있는 작업 탭), ResultTabStyle(결과 탭), 텍스트·비삭제 변형을 구분한다. 웹의 상위 CDU/Report 이동은 아이콘과 선택 표시가 있는 고정 내비게이션, 내부 Report는 닫기 가능한 문서 탭, 분석 패널은 동시 표시 구성이다. OpenSilver native template parts 및 VSM을 사용하며 WPF Trigger와 실제 결과 탭 전체를 재현했다고 주장하지 않는다.'),
+'MmsWebLab/MainPage.xaml':('상위 화면과 분석 문서 구분','x:Name="WorkspacePages"','AnalysisWorkSpaceView의 상위 기능 탭과 AnalysisView의 다중 Report를 분리하는 원본 구조를 참고한다. 웹에서는 고정 CDU/Report 이동과 실제 지연 실체화되는 문서 탭을 구분하고 생성/재사용, 순서/이동, 닫기 명령을 그룹화한다.'),
+'MmsWebLab/ReportView.xaml':('분석 도구와 결과 화면의 구성','Text="계측 데이터 · 필터와 선택"','MeasureReportView의 결과 컨트롤과 공통 스타일의 역할을 참고한다. 현재 웹 시연은 WaferMap·DieMap·차트·상세·썸네일의 관계를 함께 보여주므로 가짜 탭을 추가하지 않는다. 필터·선택과 표시 옵션을 구분하고 동일 데이터와 선택 계약을 유지한다.')}
+for rel,(title,anchor,desc) in reviews7.items():
+    lines=(root/'projects'/rel).read_text().splitlines()
+    hits=[i+1 for i,l in enumerate(lines) if anchor in l]
+    assert len(hits)==1,(rel,anchor,hits)
+    key='review-'+rel
+    review_data[rel]={'title':title,'description':desc,'inspect':key}
+    architecture[key]={'title':title,'type':'구현 코드 리뷰','desc':desc,'refs':[{'file':rel,'line':hits[0],'anchor':anchor}],'source':'web','graph':'assemblies'}
+for item in architecture.values():
+    if item.get('source')!='web':continue
+    for ref in item['refs']:
+        lines=(root/'projects'/ref['file']).read_text().splitlines()
+        old=ref['line']
+        if 0<old<=len(lines) and ref['anchor'] in lines[old-1]:continue
+        matches=[i+1 for i,l in enumerate(lines) if ref['anchor'] in l]
+        assert matches,(ref['file'],ref['anchor'])
+        ref['line']=min(matches,key=lambda i:abs(i-old))
+files['mms/assets/code-reviews.json']=json.dumps(review_data,ensure_ascii=False).encode()
+files['mms/assets/architecture.json']=json.dumps(architecture,ensure_ascii=False,separators=(',',':')).encode()
+# Keep the editorial portfolio intact, but the embedded technical client receives a dedicated product surface.
+files['mms/assets/portfolio.css']+=b'\n#lab-page .wasm-shell{border:1px solid #cbd7e2;border-radius:8px!important;background:white;box-shadow:0 6px 20px #1836500d}#lab-page .wasm-toolbar{background:#f2f6fa;border-bottom:1px solid #d4e0ea;padding:12px 16px;color:#23384b;border-radius:8px 8px 0 0}#lab-page .wasm-toolbar button{border-radius:4px!important;border-color:#c4d2df;background:white;color:#28445c}#lab-page .wasm-toolbar button:hover{background:#e5eff7}#lab-page .wasm-host{background:white;border-radius:0 0 8px 8px}#lab-page .wasm-host iframe{border:0}\n'
+with zipfile.ZipFile(ov,'w',zipfile.ZIP_DEFLATED) as z:
+    for name,raw in files.items():z.writestr(name,raw)
+# Actual visual regression: test real vector rail geometry, fixed navigation vs document header,
+# no overflow rail for one report, all header titles accessible after scrolling, and preserve selection.
+p=integration/'browser.py';s=p.read_text()
+old="first=loc('Report-6');last=loc('Report-17');end=loc('›|');begin=loc('|‹')"
+assert s.count(old)==1
+s=s.replace(old,"first=loc('Report-6');last=loc('Report-17');end=frame.locator('[aria-label=\"마지막 탭\"]').filter(visible=True);begin=frame.locator('[aria-label=\"처음 탭\"]').filter(visible=True)")
+needle="        click('Report 열기 / 재사용');wait(r'전체 640 / 선택 0 / 제외 0',True)"
+assert s.count(needle)==1
+s=s.replace(needle,needle+'''
+        for _ in range(30):
+            if not frame.locator('[aria-label="마지막 탭"]').filter(visible=True).count():break
+            page.wait_for_timeout(100)
+        else:raise AssertionError('overflow navigation visible for one report')
+        assert loc('CDU 검색 및 미리보기').is_visible() and loc('분석 Report').is_visible()
+        assert frame.locator('[aria-label="탭 닫기"]').filter(visible=True).count()==1
+        loc('분석 Report').scroll_into_view_if_needed()
+        page.screenshot(path=str(D/'workspace-document-header.png'))
+        mark('fixed workspace header and distinct closable document; no unnecessary overflow rail')
+''')
+p.write_text(s)
+compile(s,str(p),'exec')
+for p in root.rglob('*.xaml'):ET.parse(p)
+
 # Exact modified input snapshots.
 for folder,dest in [(root,Path('/tmp/mms110.zip')),(integration,Path('/tmp/integration110.zip'))]:
     with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:

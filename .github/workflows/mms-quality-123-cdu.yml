@@ -1,0 +1,99 @@
+name: MMS 123 CDU selection and interaction check
+on:
+  push:
+    branches: [mms-quality-candidate-123-replay]
+    paths: ['.github/workflows/mms-quality-123-cdu.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  cdu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Restore exact Trim candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16013702347/zip > /tmp/candidate.zip
+          echo '4dc5636e8bd82aa77369fbf2526a1dc2b18d2b15fcdc7947bae506834ec493b6  /tmp/candidate.zip' | sha256sum -c -
+          unzip -q /tmp/candidate.zip -d /tmp
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual CDU input and page navigation
+        run: |
+          python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/cdu-http.log 2>&1 &
+          mkdir -p /tmp/cdu-check
+          cat > /tmp/cdu-check/cdu.py <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import re,json
+          D=Path('/tmp/cdu-check'); passed=[];errors=[]
+          def mark(s): passed.append(s);print('PASS',s,flush=True)
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1100})
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
+              try:
+                  page.goto('http://127.0.0.1:8765/mms/#lab-page',wait_until='domcontentloaded')
+                  frame=page.frame_locator('#wasm-host iframe')
+                  def loc(t):return frame.get_by_text(t,exact=True).filter(visible=True).first
+                  def count(n):
+                      frame.get_by_text(re.compile('^검색 '+f'{n:,}'+' / 생성')).filter(visible=True).first.wait_for(timeout=90000)
+                  count(720)
+                  page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+                  loc('계측 데이터 검색 조건').scroll_into_view_if_needed()
+                  page.screenshot(path=str(D/'cdu-initial.png'))
+                  # Only the six meaningful bulk selection checkboxes remain; no item checkbox.
+                  checks=frame.locator('[role=checkbox],input[type=checkbox]').filter(visible=True)
+                  assert checks.count()==6,checks.count()
+                  mark('six finder bulk checkboxes, no redundant row checkbox')
+                  loc('LOT-1').click();loc('검색').click();count(660)
+                  loc('LOT-1').click();loc('검색').click();count(720)
+                  mark('single row click toggles filter without checkbox')
+                  loc('전체 선택').click();loc('검색').click();count(0)
+                  loc('전체 선택').click();loc('검색').click();count(720)
+                  mark('XAML CallMethodAction bulk toggle restores all 720 previews')
+                  def visible_titles():
+                      return frame.get_by_text(re.compile(r'^LOT-\d+ / CD-\d+ / CDU-\d+$')).filter(visible=True).evaluate_all(r"""nodes=>nodes.map(x=>({text:x.textContent,box:x.getBoundingClientRect(),clip:(()=>{let p=x.parentElement;while(p&&!p.style.clip&&!p.style.clipPath)p=p.parentElement;return p?.getBoundingClientRect()})()})).filter(x=>x.clip&&x.box.height>0&&x.box.top>=x.clip.top-1&&x.box.bottom<=x.clip.bottom+1).sort((a,b)=>a.box.top-b.box.top||a.box.left-b.box.left).map(x=>x.text)""")
+                  loc('CDU 미리보기').scroll_into_view_if_needed()
+                  before=visible_titles();assert before,before
+                  loc('다음 페이지').click()
+                  for _ in range(60):
+                      after=visible_titles()
+                      if after and after[0]!=before[0]:break
+                      page.wait_for_timeout(100)
+                  else:raise AssertionError(('page movement',before,after))
+                  loc('이전 페이지').click()
+                  for _ in range(60):
+                      restored=visible_titles()
+                      if restored and restored[0]==before[0]:break
+                      page.wait_for_timeout(100)
+                  else:raise AssertionError(('page restore',before,restored))
+                  (D/'pages.json').write_text(json.dumps({'before':before,'after':after,'restored':restored},ensure_ascii=False,indent=2))
+                  mark('actual XAML page action changes and restores preview IDs')
+                  preview=frame.locator('img[alt="LOT-1 / CD-1 / CDU-1"]').filter(visible=True).first
+                  preview.wait_for(timeout=30000)
+                  preview.dblclick()
+                  frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=90000)
+                  assert loc('CDU-1').is_visible()
+                  mark('actual preview double click opens real report')
+                  loc('전체 닫기').click()
+                  frame.get_by_text(re.compile('열린 Report 0 / 생성된 세션 0')).filter(visible=True).first.wait_for(timeout=30000)
+                  mark('report closes after preview double click')
+                  assert not errors,errors
+              finally:
+                  (D/'result.json').write_text(json.dumps({'passed':passed,'errors':errors},ensure_ascii=False,indent=2))
+                  page.screenshot(path=str(D/'last.png'))
+                  f=page.frame_locator('#wasm-host iframe').locator('html')
+                  if f.count():(D/'dom.html').write_text(f.inner_html(),encoding='utf-8')
+                  b.close()
+          PY
+          python /tmp/cdu-check/cdu.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-cdu-check
+          path: /tmp/cdu-check

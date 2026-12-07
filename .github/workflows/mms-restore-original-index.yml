@@ -1,0 +1,32 @@
+name: Restore original main index before MMS demo links
+on:
+  push:
+    branches: [mms-quality-candidate-123-r21]
+    paths: ['.github/workflows/mms-restore-original-index.yml']
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Restore exact original index blob from Git history
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4e0b7d9c8177ca6168698e34ee182cb66907c5aa
+          test "$(git rev-parse 5519a38e7b6dd6f272b865c696b562ad3c58326b:index.html)" = 1250c26cf688e3dbed94c1f3fc8c0af064865f8e
+          test "$(git rev-parse 1f3b7f6e7a9e31cf53c32a13ca9d609052b3c470:index.html)" = 1250c26cf688e3dbed94c1f3fc8c0af064865f8e
+          git restore --source=5519a38e7b6dd6f272b865c696b562ad3c58326b --staged --worktree -- index.html
+          test "$(git hash-object index.html)" = 1250c26cf688e3dbed94c1f3fc8c0af064865f8e
+          test "$(git diff --cached --name-only)" = index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Restore original index.html from before independent MMS demo links"
+          test "$(git rev-parse HEAD:index.html)" = 1250c26cf688e3dbed94c1f3fc8c0af064865f8e
+          git push origin HEAD:refs/heads/main
+          echo "RESTORED_COMMIT $(git rev-parse HEAD)"
+          echo "RESTORED_BLOB $(git rev-parse HEAD:index.html)"

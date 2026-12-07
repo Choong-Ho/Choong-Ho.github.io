@@ -1,0 +1,136 @@
+name: MMS r21 repair stale browser runtime cache and stage deployment
+on:
+  push:
+    branches: [mms-quality-candidate-123-r21]
+    paths: ['.github/workflows/mms-public-cache-repair-r21.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact previous and current public runtime bytes
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16100360989/zip >/tmp/current.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16007334470/zip >/tmp/old.zip
+          echo '35659b0132b986dc1300b636aa6ea1877a268d19bd99a36cc014713ad58f935a  /tmp/current.zip' | sha256sum -c -
+          echo '9fdb18877580bb5b83bd556887613533593d519be404b9bcbdd8950cb5b88139  /tmp/old.zip' | sha256sum -c -
+          unzip -q /tmp/current.zip -d /tmp/current
+          unzip -q /tmp/old.zip -d /tmp/old
+          python -m pip install playwright brotli
+          python -m playwright install chromium
+          mkdir -p /tmp/cache-repair
+          cp -a /tmp/current/site110 /tmp/baseline
+          python mms-quality-123/publish_cache_isolation.py /tmp/current/site110 /tmp/current/mms110/site-manifest.json
+          node --check /tmp/current/site110/mms/assets/portfolio-r21-35659b0132b9.js
+      - name: Reproduce mixed-version requests and prove cache-isolated runtime and old address compatibility
+        run: |
+          set -euo pipefail
+          python -m http.server 8765 --bind 127.0.0.1 --directory /tmp/baseline >/tmp/baseline.log 2>&1 &
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/current/site110 >/tmp/corrected.log 2>&1 &
+          python - <<'PY'
+          import json,re,time
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright,expect
+          d=Path('/tmp/cache-repair')
+          stale=Path('/tmp/old/mms/wasm/_framework/dotnet.js').read_bytes()
+          actual=Path('/tmp/baseline/mms/wasm/_framework/dotnet.js').read_bytes()
+          assert stale!=actual
+          result={}
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              def run(port,patched,legacy=False):
+                  page=browser.new_page(viewport={'width':1440,'height':1100})
+                  errors=[];failed=[];stale_hits=[];requests=[]
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
+                  page.on('response',lambda r:failed.append({'url':r.url,'status':r.status}) if r.status>=400 else None)
+                  page.on('requestfailed',lambda r:failed.append({'url':r.url,'failure':r.failure}))
+                  page.on('request',lambda r:requests.append(r.url))
+                  def inject(route):
+                      stale_hits.append(route.request.url)
+                      route.fulfill(status=200,content_type='application/javascript',body=stale)
+                  page.route('**/mms/wasm/_framework/dotnet.js*',inject)
+                  if legacy:
+                      page.goto(f'http://127.0.0.1:{port}/mms/wasm/',wait_until='domcontentloaded')
+                      expect(page.locator('#opensilver-root')).to_be_visible(timeout=90000)
+                      page.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.wait_for(timeout=90000)
+                      assert '/wasm-r21-35659b0132b9/' in page.url
+                  else:
+                      page.goto(f'http://127.0.0.1:{port}/mms/#lab-page',wait_until='domcontentloaded')
+                      if patched:
+                          page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+                          frame=page.frame_locator('#wasm-host iframe')
+                          frame.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.click()
+                          frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=90000)
+                          frame.get_by_text('분석 갱신 완료',exact=True).filter(visible=True).first.wait_for(timeout=90000)
+                          frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+                          frame.get_by_text(re.compile('전체 640 / 선택 640 / 제외 0')).filter(visible=True).first.wait_for()
+                          frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+                          frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for()
+                          page.locator('#wasm-stop').click()
+                          expect(page.locator('#wasm-state')).to_have_text('세션 종료 · 작업 정리 완료',timeout=20000)
+                          page.locator('#wasm-restart').click()
+                          page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+                      else:
+                          for _ in range(60):
+                              if stale_hits and failed:break
+                              page.wait_for_timeout(250)
+                          assert stale_hits and failed,(stale_hits,failed,errors)
+                          assert page.get_by_text('실행 중 · 분석 준비 완료',exact=True).count()==0
+                  label='legacy' if legacy else 'corrected' if patched else 'baseline'
+                  if patched:
+                      assert not stale_hits and not failed and not errors,(stale_hits,failed,errors)
+                      assert any('/wasm-r21-35659b0132b9/_framework/dotnet.js' in u for u in requests)
+                  result[label]={'stale_hits':stale_hits,'failed':failed,'errors':errors,'requests':len(requests)}
+                  page.screenshot(path=str(d/(label+'.png')))
+                  page.close()
+                  (d/'result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+              run(8765,False)
+              run(8766,True)
+              run(8766,True,True)
+              browser.close()
+          print('CACHE_REPAIR_PASS',json.dumps(result,ensure_ascii=False))
+          PY
+      - name: Stage only exact corrected MMS subtree after test success
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = cadf7c345e784aac74d9c72cf9ddb6b07c80dd42
+          git checkout --detach origin/main
+          git rm -r mms
+          cp -a /tmp/current/site110/mms ./mms
+          git add -- mms
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Fix MMS r21 stale runtime cache through release-isolated boot paths"
+          python - <<'PY'
+          import hashlib,json,pathlib,subprocess
+          git=lambda *a:subprocess.check_output(['git',*a])
+          expected=json.loads(pathlib.Path('/tmp/current/mms110/site-manifest.json').read_text())
+          paths=git('ls-tree','-r','--name-only','HEAD','--','mms','.nojekyll','index.html').decode().splitlines()
+          assert set(paths)==set(expected)
+          for p,h in expected.items():assert hashlib.sha256(git('show','HEAD:'+p)).hexdigest()==h,p
+          changed=git('diff','--name-only','HEAD^','HEAD').decode().splitlines()
+          assert changed and all(p.startswith('mms/') for p in changed)
+          out={'commit':git('rev-parse','HEAD').decode().strip(),'parent':git('rev-parse','HEAD^').decode().strip(),'files':len(paths),'changed':len(changed),'exact':True}
+          pathlib.Path('/tmp/cache-repair/receipt.json').write_text(json.dumps(out,indent=2))
+          print('REPAIR_RECEIPT',json.dumps(out))
+          PY
+          git push origin HEAD:refs/heads/mms-public-release-123-r21-cache-repair
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r21-cache-repair
+          path: |
+            /tmp/cache-repair
+            /tmp/current/mms110/site-manifest.json
+            /tmp/current/site110
+            /tmp/baseline.log
+            /tmp/corrected.log

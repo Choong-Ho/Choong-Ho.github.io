@@ -1,0 +1,68 @@
+name: Publish approved MMS 123 r21 exact Trim staging tree
+on:
+  push:
+    branches: [mms-quality-candidate-123-r21]
+    paths: ['.github/workflows/mms-public-release-123-r21.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ce5e53f14f324fbe1fbb1249fb46f5b0e978d7b5
+          fetch-depth: 1
+      - name: Restore and verify exact approved final Trim site
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ce5e53f14f324fbe1fbb1249fb46f5b0e978d7b5
+          for i in 1 2 3 4; do
+            if gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16100360989/zip > /tmp/build.zip; then break; fi
+            sleep $((i*3))
+          done
+          echo '35659b0132b986dc1300b636aa6ea1877a268d19bd99a36cc014713ad58f935a  /tmp/build.zip' | sha256sum -c -
+          unzip -tq /tmp/build.zip
+          unzip -q /tmp/build.zip -d /tmp/build
+          python - <<'PY'
+          import hashlib,json,pathlib,subprocess
+          root=pathlib.Path('/tmp/build/site110')
+          expected=json.loads(pathlib.Path('/tmp/build/mms110/site-manifest.json').read_text())
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          assert actual==expected and len(actual)==849
+          assert all(p.startswith('mms/') or p in ('.nojekyll','index.html') for p in actual)
+          for p in ('.nojekyll','index.html'):
+              assert subprocess.check_output(['git','show','HEAD:'+p])==(root/p).read_bytes(),f'Unrelated root file differs: {p}'
+          print('Exact approved 849 files; unrelated root files identical')
+          PY
+      - name: Prepare atomic release commit without changing main
+        run: |
+          set -euo pipefail
+          git rm -r --ignore-unmatch mms
+          cp -a /tmp/build/site110/mms ./mms
+          git add -- mms
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish approved MMS 123 r21 verified Trim portfolio"
+          python - <<'PY'
+          import hashlib,json,pathlib,subprocess
+          git=lambda *a:subprocess.check_output(['git',*a])
+          expected=json.loads(pathlib.Path('/tmp/build/mms110/site-manifest.json').read_text())
+          paths=git('ls-tree','-r','--name-only','HEAD','--','mms','.nojekyll','index.html').decode().splitlines()
+          assert set(paths)==set(expected)
+          for p,h in expected.items():assert hashlib.sha256(git('show','HEAD:'+p)).hexdigest()==h,p
+          changed=git('diff','--name-only','HEAD^','HEAD').decode().splitlines()
+          assert changed and all(p.startswith('mms/') for p in changed)
+          out={'commit':git('rev-parse','HEAD').decode().strip(),'parent':git('rev-parse','HEAD^').decode().strip(),'files':len(paths),'changed':len(changed),'exact':True,'input_artifact':16100360989}
+          pathlib.Path('/tmp/release-receipt.json').write_text(json.dumps(out,indent=2))
+          print('RELEASE_RECEIPT',json.dumps(out))
+          PY
+          git push origin HEAD:refs/heads/mms-public-release-123-r21
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mms123-r21-release-receipt
+          path: /tmp/release-receipt.json

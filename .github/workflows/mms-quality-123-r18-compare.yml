@@ -1,4 +1,4 @@
-name: MMS 123 r18 full clear correctness and performance
+name: MMS 123 r18 full clear correctness and performance replay
 on:
   push:
     branches: [mms-quality-candidate-123-r18]

@@ -1,4 +1,4 @@
-name: MMS 123 r13 focused series and raw polynomial trends
+name: MMS 123 r13 focused series and raw polynomial trends (scope correction)
 on:
   push:
     branches: [mms-quality-candidate-123-r13]

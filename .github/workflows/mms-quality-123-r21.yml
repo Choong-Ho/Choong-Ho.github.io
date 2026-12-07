@@ -1,4 +1,4 @@
-name: MMS 123 r21 chart readability and semantic quality
+name: MMS 123 r21 chart readability and semantic audit retry
 on:
   push:
     branches: [mms-quality-candidate-123-r21]
@@ -79,7 +79,7 @@ jobs:
           curl --silent --fail http://127.0.0.1:8765/mms/ >/dev/null || (python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &)
           python /tmp/integration110/browser.py
       - name: Current source semantic unused using analysis
-        if: matrix.trim == 'false'
+        if: ${{ matrix.trim == 'false' }}
         run: |
           set -uo pipefail
           cd /tmp/mms110/projects
@@ -88,8 +88,11 @@ jobs:
           result=0
           for project in */*.csproj; do
             name=$(basename "$project" .csproj)
-            dotnet format style "$project" --diagnostics IDE0005 --severity info --verify-no-changes --report "/tmp/roslyn/$name" --verbosity diagnostic > "/tmp/roslyn/$name.log" 2>&1
-            status=$?
+            if dotnet format style "$project" --diagnostics IDE0005 --severity info --verify-no-changes --report "/tmp/roslyn/$name" --verbosity diagnostic > "/tmp/roslyn/$name.log" 2>&1; then
+              status=0
+            else
+              status=$?
+            fi
             printf '%s %s\n' "$name" "$status" | tee -a /tmp/roslyn/status.txt
             if test "$status" != 0; then result=1; fi
           done

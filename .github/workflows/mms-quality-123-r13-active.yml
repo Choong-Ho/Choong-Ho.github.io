@@ -1,0 +1,35 @@
+name: MMS 123 r13 exact r12 versus r13 active cost
+on:
+  push:
+    branches: [mms-quality-candidate-123-r13]
+    paths: ['.github/workflows/mms-quality-123-r13-active.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact verified Trim versions
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16053037838/zip > /tmp/r12.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16056906099/zip > /tmp/r13.zip
+          echo 'f3a25430a5d3356e585c782e90872dc9fdf90643b02adc691b3c9029498f7e9b  /tmp/r12.zip' | sha256sum -c -
+          echo 'c66417c59467f1c37119a8b226f71ff1a737112feb07c656a703dacce614511a  /tmp/r13.zip' | sha256sum -c -
+          unzip -q /tmp/r12.zip -d /tmp/r12
+          unzip -q /tmp/r13.zip -d /tmp/r13
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Same runner active Report resource comparison
+        run: |
+          python mms-quality-123/compare_r13_active.py /tmp/active-compare /tmp/r12/site110 /tmp/r13/site110
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r13-active-compare
+          path: /tmp/active-compare

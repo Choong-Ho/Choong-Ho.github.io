@@ -1,0 +1,41 @@
+name: Unlink MMS demo from main portfolio at owner request
+on:
+  push:
+    branches: [mms-quality-candidate-123-r21]
+    paths: ['.github/workflows/mms-unlink-main.yml']
+permissions:
+  contents: write
+jobs:
+  unlink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Remove only two links to independent MMS demo
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 580fc8c8ac85d5001bdf1d4f685aef9b19bdeaec
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('index.html')
+          old=p.read_bytes()
+          pattern=rb'<a\b[^>]*\bhref="\./mms/"[^>]*>[\s\S]*?</a>'
+          hits=re.findall(pattern,old)
+          assert len(hits)==2,hits
+          new=re.sub(pattern,b'',old)
+          assert b'href="./mms/"' not in new
+          assert new.count(b'href="#design-mms-flow"')==old.count(b'href="#design-mms-flow"')
+          p.write_bytes(new)
+          print('Removed exactly two independent MMS demo anchors; retained other content')
+          PY
+          git add -- index.html
+          test "$(git diff --cached --name-only)" = index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Remove MMS demo links from main portfolio until owner approval"
+          git push origin HEAD:refs/heads/main
+          echo "UNLINK_COMMIT $(git rev-parse HEAD)"

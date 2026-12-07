@@ -1,0 +1,73 @@
+name: MMS 123 r18 full clear correctness and performance
+on:
+  push:
+    branches: [mms-quality-candidate-123-r18]
+    paths: ['.github/workflows/mms-quality-123-r18-compare.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '47887922407'
+      BUILD_SHA: 'e5d654632b103c62e0b5c5e1a49177d7587d5d47'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require both exact r18 build jobs to succeed
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/full-clear-compare
+          for i in $(seq 1 120); do
+            if gh api repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN > /tmp/build.json; then
+              test "$(jq -r .head_sha /tmp/build.json)" = "$BUILD_SHA"
+              if test "$(jq -r .status /tmp/build.json)" = completed; then
+                cp /tmp/build.json /tmp/full-clear-compare/build-run.json
+                test "$(jq -r .conclusion /tmp/build.json)" = success
+                break
+              fi
+            fi
+            sleep 10
+          done
+          test "$(jq -r .status /tmp/build.json)" = completed
+          test "$(jq -r .conclusion /tmp/build.json)" = success
+      - name: Restore three exact verified Trim inputs
+        run: |
+          set -euo pipefail
+          download() {
+            for attempt in 1 2 3 4; do
+              if gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip > "$2.tmp"; then
+                mv "$2.tmp" "$2"; return 0
+              fi
+              sleep $((attempt*5))
+            done
+            return 1
+          }
+          download 16071772996 /tmp/r16fast.zip
+          download 16089802846 /tmp/r17.zip
+          echo 'd2d6dac25d520dfec64c48a3146d4e56509d8c5a092d73a8a7bd89260b267178  /tmp/r16fast.zip' | sha256sum -c -
+          echo '3ab9d39c22de60f07b8997faa8f9745498733205972824fbe86baf5fc4dcfd85  /tmp/r17.zip' | sha256sum -c -
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts > /tmp/full-clear-compare/candidate-artifacts.json
+          jq -e '[.artifacts[] | select(.name=="mms123-r18-trim-true" and .expired==false)] | length == 1' /tmp/full-clear-compare/candidate-artifacts.json
+          id=$(jq -r '.artifacts[] | select(.name=="mms123-r18-trim-true" and .expired==false) | .id' /tmp/full-clear-compare/candidate-artifacts.json)
+          digest=$(jq -r '.artifacts[] | select(.name=="mms123-r18-trim-true" and .expired==false) | .digest' /tmp/full-clear-compare/candidate-artifacts.json)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          download "$id" /tmp/r18.zip
+          echo "${digest#sha256:}  /tmp/r18.zip" | sha256sum -c -
+          for v in r16fast r17 r18; do
+            unzip -tq /tmp/$v.zip
+            unzip -q /tmp/$v.zip -d /tmp/$v
+            sha256sum /tmp/$v.zip /tmp/$v/mms110.zip
+          done | tee /tmp/full-clear-compare/input-sha256.txt
+          python -m py_compile mms-quality-123/compare_r18_clear.py
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Same runner ABCCBA native full clear and actual all-map all-chart raster comparison
+        run: python mms-quality-123/compare_r18_clear.py /tmp/full-clear-compare /tmp/r16fast/site110 /tmp/r17/site110 /tmp/r18/site110
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r18-full-clear-compare
+          path: /tmp/full-clear-compare

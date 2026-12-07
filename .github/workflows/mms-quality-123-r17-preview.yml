@@ -1,0 +1,142 @@
+name: MMS 123 r17 completed preview comparison
+on:
+  push:
+    branches: [mms-quality-candidate-123-r17]
+    paths: ['.github/workflows/mms-quality-123-r17-preview.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download and verify existing exact Trim artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/preview-compare
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16071772996/zip > /tmp/r16fast.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16073947783/zip > /tmp/r17.zip
+          echo 'd2d6dac25d520dfec64c48a3146d4e56509d8c5a092d73a8a7bd89260b267178  /tmp/r16fast.zip' | sha256sum -c -
+          echo 'f4727c55a208f48485f58a1744e875e7c1e7d446f401fe511b53e32fdf7e692d  /tmp/r17.zip' | sha256sum -c -
+          for v in r16fast r17; do
+            unzip -tq /tmp/$v.zip
+            unzip -q /tmp/$v.zip -d /tmp/$v
+          done
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Compare completed previews on exact runtime inputs
+        run: |
+          cat > /tmp/preview_compare.py <<'PY'
+          import functools,http.server,json,re,sys,threading,time,hashlib
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          
+          out=Path('/tmp/preview-compare');out.mkdir(exist_ok=True)
+          class Quiet(http.server.SimpleHTTPRequestHandler):
+              def log_message(self,*args):pass
+          pattern=r'표시 ([\d,]+) / 완료 ([\d,]+) / 계산 ([\d,]+) / 실패 ([\d,]+)'
+          records=[]
+          def run(p,version,block):
+              site='/tmp/'+version+'/site110'
+              server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=site))
+              threading.Thread(target=server.serve_forever,daemon=True).start()
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':1440,'height':1100})
+              page.set_default_timeout(30000)
+              errors=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+              result={'version':version,'block':block,'chromium':browser.version,'errors':errors}
+              target=out/f'{version}-{block}.json'
+              try:
+                  page.goto(f'http://127.0.0.1:{server.server_port}/mms/',wait_until='domcontentloaded')
+                  nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
+                  if not nav.count():
+                      page.locator('.side-nav details[data-group="lab"] > summary').click()
+                      nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
+                  start=time.perf_counter()
+                  nav.first.click()
+                  frame=page.frame_locator('#wasm-host iframe')
+                  status=frame.get_by_text(re.compile(r'^검색 720 / 생성')).filter(visible=True).first
+                  status.wait_for(timeout=90000)
+                  def read():
+                      raw=status.inner_text()
+                      match=re.search(pattern,raw)
+                      assert match,raw
+                      return tuple(int(n.replace(',','')) for n in match.groups()),raw
+                  def wait_done(start):
+                      first=None;done=None;last=None;stable=0
+                      deadline=time.perf_counter()+120
+                      while time.perf_counter()<deadline:
+                          counts,raw=read()
+                          visible,ready,pending,failed=counts
+                          elapsed=(time.perf_counter()-start)*1000
+                          if ready>0 and first is None:first=elapsed
+                          assert not failed,raw
+                          if visible>0 and ready==visible and pending==0:
+                              if counts==last:stable+=1
+                              else:stable=1;done=elapsed
+                              if stable>=3:
+                                  return {'first_ms':first,'all_ms':done,'counts':counts,'status':raw}
+                          else:stable=0;done=None
+                          last=counts
+                          page.wait_for_timeout(100)
+                      raise AssertionError(('preview completion timeout',raw))
+                  def raster():
+                      imgs=frame.locator('body').evaluate("""async e=>{
+                        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                        const out={};
+                        for(const node of e.querySelectorAll('[aria-label]')){
+                          const name=node.getAttribute('aria-label');
+                          if(!/^LOT-\\d+\\s*\\/\\s*CD-\\d+\\s*\\/\\s*CDU-\\d+$/.test(name))continue;
+                          const img=node.matches('img')?node:node.querySelector('img');
+                          if(!img||!img.getBoundingClientRect().width||!img.src)continue;
+                          await img.decode();
+                          if(!img.naturalWidth||!img.naturalHeight)continue;
+                          const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+                          c.getContext('2d').drawImage(img,0,0);
+                          if(out[name]&&out[name]!==c.toDataURL())throw Error('duplicate different image '+name);
+                          out[name]=c.toDataURL();
+                        }return out;
+                      }""")
+                      assert imgs,'no completed named preview images'
+                      return {k:hashlib.sha256(v.encode()).hexdigest() for k,v in imgs.items()}
+                  result['initial']=wait_done(start)
+                  result['initial']['rasters']=raster()
+                  page.screenshot(path=str(out/f'{version}-{block}-initial.png'))
+                  # Change range through the actual UI; do not interpret a stale complete count as success.
+                  def named(label):return frame.locator('[aria-label="'+label+'"]').filter(visible=True).first
+                  named('CDU 색상 범위 최소').locator('input').fill('28') if named('CDU 색상 범위 최소').locator('input').count() else named('CDU 색상 범위 최소').fill('28')
+                  named('CDU 색상 범위 최대').locator('input').fill('34') if named('CDU 색상 범위 최대').locator('input').count() else named('CDU 색상 범위 최대').fill('34')
+                  start=time.perf_counter()
+                  named('CDU 색상 적용').click()
+                  named('CDU 적용 최소').get_by_text('28',exact=True).wait_for(timeout=10000) if named('CDU 적용 최소').get_by_text('28',exact=True).count() else frame.get_by_text('28',exact=True).filter(visible=True).first.wait_for(timeout=10000)
+                  result['range']=wait_done(start)
+                  result['range']['rasters']=raster()
+                  assert result['initial']['rasters']!=result['range']['rasters'],'range did not change rasters'
+                  page.screenshot(path=str(out/f'{version}-{block}-range.png'))
+                  assert not errors,errors
+                  records.append(result)
+              finally:
+                  target.write_text(json.dumps(result,ensure_ascii=False,indent=2))
+                  browser.close();server.shutdown()
+          with sync_playwright() as p:
+              for v,b in [('r16fast',0),('r17',0),('r17',1),('r16fast',1)]:run(p,v,b)
+          for b in [0,1]:
+              a=next(x for x in records if x['version']=='r16fast' and x['block']==b)
+              z=next(x for x in records if x['version']=='r17' and x['block']==b)
+              for stage in ['initial','range']:
+                  assert a[stage]['counts']==z[stage]['counts'],(b,stage,'count mismatch')
+                  assert a[stage]['rasters']==z[stage]['rasters'],(b,stage,'completed raster mismatch')
+          print('EXACT_COMPLETED_PREVIEW_COMPARE_PASS',flush=True)
+          PY
+          python -m py_compile /tmp/preview_compare.py
+          python /tmp/preview_compare.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r17-preview-compare
+          path: /tmp/preview-compare

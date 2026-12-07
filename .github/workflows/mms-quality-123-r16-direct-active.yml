@@ -1,0 +1,63 @@
+name: MMS 123 r16 direct versus lean and r15 balanced comparison
+on:
+  push:
+    branches: [mms-quality-candidate-123-r16-direct]
+    paths: ['.github/workflows/mms-quality-123-r16-direct-active.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '47842276128'
+      BUILD_SHA: '252f165850082d9433338c005a2e1063c83cc008'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require successful exact candidate normal and Trim regression
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/active-compare
+          for i in $(seq 1 180); do
+            gh api repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN > /tmp/build.json
+            test "$(jq -r .head_sha /tmp/build.json)" = "$BUILD_SHA"
+            if test "$(jq -r .status /tmp/build.json)" = completed; then
+              cp /tmp/build.json /tmp/active-compare/build-run.json
+              test "$(jq -r .conclusion /tmp/build.json)" = success
+              break
+            fi
+            sleep 10
+          done
+          test "$(jq -r .status /tmp/build.json)" = completed
+          test "$(jq -r .conclusion /tmp/build.json)" = success
+      - name: Restore three exact Trim runtime inputs and verify artifact digests
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16062290104/zip > /tmp/r15.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16063942196/zip > /tmp/r16lean.zip
+          echo 'f8f16d0d7f0cd924655e40782c12e94678573c25a2f6fa3c36e03e9ee6047df2  /tmp/r15.zip' | sha256sum -c -
+          echo '9c5f0877d0f1cc60f411b3e9ae38669cbb99b75124561723343c06b5a68e2feb  /tmp/r16lean.zip' | sha256sum -c -
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts > /tmp/active-compare/candidate-artifacts.json
+          jq -e '[.artifacts[] | select(.name=="mms123-r16-direct-trim-true" and .expired==false)] | length == 1' /tmp/active-compare/candidate-artifacts.json
+          id=$(jq -r '.artifacts[] | select(.name=="mms123-r16-direct-trim-true" and .expired==false) | .id' /tmp/active-compare/candidate-artifacts.json)
+          digest=$(jq -r '.artifacts[] | select(.name=="mms123-r16-direct-trim-true" and .expired==false) | .digest' /tmp/active-compare/candidate-artifacts.json)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip > /tmp/r16direct.zip
+          echo "${digest#sha256:}  /tmp/r16direct.zip" | sha256sum -c -
+          for v in r15 r16lean r16direct; do
+            unzip -tq /tmp/$v.zip
+            unzip -q /tmp/$v.zip -d /tmp/$v
+            sha256sum /tmp/$v.zip /tmp/$v/mms110.zip
+          done | tee /tmp/active-compare/input-sha256.txt
+          python -m py_compile mms-quality-123/compare_r16_direct_active.py
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Same runner ABCCBA active Report resource comparison
+        run: python mms-quality-123/compare_r16_direct_active.py /tmp/active-compare /tmp/r15/site110 /tmp/r16lean/site110 /tmp/r16direct/site110
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r16-direct-active-compare
+          path: /tmp/active-compare

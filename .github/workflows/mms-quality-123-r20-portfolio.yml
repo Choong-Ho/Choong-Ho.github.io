@@ -1,0 +1,137 @@
+name: MMS 123 r20 actual implementation review links
+on:
+  push:
+    branches: [mms-quality-candidate-123-r20]
+    paths: ['.github/workflows/mms-quality-123-r20-portfolio.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['true']
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact staged artifacts with passed existing regression
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/input
+          if test '${{ matrix.trim }}' = true; then
+            id=16093253161
+            digest=2344aabe8cbd7520e53ba52965575b8e22c451c6842e82556289045f459835f9
+          else
+            id=16093654119
+            digest=213ef9ce38bcb28fc4d2388f8a791aca40ca7af44e68c42ff492d1a4979f1538
+          fi
+          for i in 1 2 3 4; do
+            if gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip > /tmp/input.zip; then break; fi
+            sleep $((i*5))
+          done
+          echo "$digest  /tmp/input.zip" | sha256sum -c -
+          unzip -tq /tmp/input.zip
+          unzip -q /tmp/input.zip -d /tmp/input
+          echo 'f140c73fd0a0a771f60a572cd2fc6d0b4856b7dcbc0cd0216b9bf9540cb60d52  mms-quality-123/portfolio_r20_review.py' | sha256sum -c -
+          python mms-quality-123/portfolio_r20_review.py /tmp/input
+          mv /tmp/input/review-r20-audit.json /tmp/review-r20-audit.json
+          mv /tmp/input/site110 /tmp/site110
+          mv /tmp/input/mms110.zip /tmp/mms110.zip
+          mv /tmp/input/mms110 /tmp/mms110
+          mv /tmp/input/integration110 /tmp/integration110
+          python -c "import hashlib,json,pathlib; root=pathlib.Path('/tmp/site110'); actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}; assert actual==json.loads(pathlib.Path('/tmp/mms110/site-manifest.json').read_text())"
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual new code review and runtime route tests at three viewport widths
+        run: |
+          python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &
+          cat > /tmp/portfolio_test.py <<'PY'
+          import json,hashlib,re
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright,expect
+          D=Path('/tmp/portfolio-evidence');D.mkdir(exist_ok=True)
+          A=json.loads(Path('/tmp/site110/mms/assets/architecture.json').read_text())
+          R=json.loads(Path('/tmp/site110/mms/assets/code-reviews.json').read_text())
+          errors=[];passed=[]
+          def mark(text):passed.append(text);print('PASS',text,flush=True)
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1100})
+              page.set_default_timeout(30000)
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
+              def inspect(key,trigger):
+                  trigger.click()
+                  expect(page.locator('#inspectTitle')).to_have_text(A[key]['title'])
+                  expect(page.locator('#inspectSourceLabel')).to_have_text('웹 시연 · 실제 C# / XAML 코드')
+                  buttons=page.locator('#inspectRefs button')
+                  expect(buttons).to_have_count(len(A[key]['refs']))
+                  # Test every actual line link, not just the first code loaded.
+                  for i,ref in enumerate(A[key]['refs']):
+                      buttons.nth(i).click()
+                      expect(page.locator('#inspectLocation')).to_have_text(ref['file']+' · L'+str(ref['line']))
+                      page.wait_for_function("""ref=>{const el=document.querySelector('#inspectEditor .CodeMirror');return !!el?.CodeMirror&&el.CodeMirror.getLine(ref.line-1)?.includes(ref.anchor)}""",arg=ref)
+                  page.locator('#inspectClose').click()
+                  expect(page.locator('#architectureInspector')).not_to_be_visible()
+              try:
+                  page.goto('http://127.0.0.1:8765/mms/#web-source-list',wait_until='domcontentloaded')
+                  files=page.locator('#web-code-files .code-file');files.first.wait_for()
+                  assert files.count()==len(json.loads(Path('/tmp/site110/mms/assets/web-sources.json').read_text()))
+                  assert len(R)==73 and page.locator('#web-code-files .source-review').count()==73
+                  page.locator('#source-review-only').check()
+                  for f in json.loads(Path('/tmp/review-r20-audit.json').read_text())['new_reviews']:
+                      page.locator('#source-filter').fill(f)
+                      review=page.locator('#web-code-files .code-file:visible').filter(has=page.locator('.editor-host[data-source="./assets/code/web71/'+f+'"]'))
+                      expect(review).to_have_count(1)
+                      review.locator('summary').click()
+                      inspect(R[f]['inspect'],review.locator('.source-review button'))
+                      mark('source review and actual line links '+f)
+                  page.locator('#source-filter').fill('')
+                  page.locator('#source-review-only').uncheck()
+                  page.goto('http://127.0.0.1:8765/mms/#lab-page',wait_until='domcontentloaded')
+                  page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+                  frame=page.frame_locator('#wasm-host iframe')
+                  frame.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.click()
+                  frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=90000)
+                  frame.get_by_text('분석 갱신 완료',exact=True).filter(visible=True).first.wait_for()
+                  frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+                  status=frame.get_by_text(re.compile('전체 640 / 선택 640 / 제외 0')).filter(visible=True).first
+                  status.wait_for()
+                  for width in (1440,1050,520):
+                      page.set_viewport_size({'width':width,'height':1100})
+                      cards=page.locator('.web-runtime-flow article')
+                      expect(cards).to_have_count(8)
+                      for key in ('web78-selection',):
+                          trigger=page.locator('.web-runtime-flow [data-inspect="'+key+'"]')
+                          trigger.scroll_into_view_if_needed()
+                          box=trigger.bounding_box();assert box and box['x']>=-1 and box['x']+box['width']<=width+1,(width,key,box)
+                          inspect(key,trigger)
+                          expect(status).to_have_count(1)
+                          mark('runtime route, actual code links, retained selected IDs '+str(width)+' '+key)
+                      page.locator('.web-runtime-contracts h3').scroll_into_view_if_needed()
+                      page.screenshot(path=str(D/f'web-routes-{width}.png'))
+                  frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+                  frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for()
+                  mark('actual Report selection clear after reviewing implementation')
+                  assert not errors,errors
+              finally:
+                  (D/'result.json').write_text(json.dumps({'passed':passed,'errors':errors},ensure_ascii=False,indent=2))
+                  page.screenshot(path=str(D/'last.png'));b.close()
+          PY
+          python /tmp/portfolio_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r20-portfolio-trim-${{ matrix.trim }}
+          include-hidden-files: true
+          path: |
+            /tmp/mms110.zip
+            /tmp/mms110/site-manifest.json
+            /tmp/site110
+            /tmp/portfolio-evidence
+            /tmp/review-r20-audit.json
+            /tmp/integration110/evidence

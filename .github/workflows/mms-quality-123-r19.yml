@@ -1,0 +1,96 @@
+name: MMS 123 r19 source formatting contract
+on:
+  push:
+    branches: [mms-quality-candidate-123-r19]
+    paths: ['.github/workflows/mms-quality-123-r19.yml']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: mms123-r19
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['true','false']
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MMS_PUBLISH_TRIMMED: ${{ matrix.trim }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - name: Restore exact verified r18 source and portfolio shell
+        run: |
+          set -euo pipefail
+          download() {
+            for attempt in 1 2 3 4; do
+              if gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip > "$2.tmp"; then
+                mv "$2.tmp" "$2"; return 0
+              fi
+              sleep $((attempt*5))
+            done
+            return 1
+          }
+          download 16090142913 /tmp/r2.zip
+          echo 'ddf9fd29fdb762b22ee5df9abb4941a48c304f4bfcc0d4ed5caa4ece8ce9bdc6  /tmp/r2.zip' | sha256sum -c -
+          unzip -tq /tmp/r2.zip
+          unzip -q /tmp/r2.zip -d /tmp/r2
+          echo '2647712840b547bdfbca3780673d4ad5a7c84f27b66e520255044ddb27b1ee92  /tmp/r2/mms110.zip' | sha256sum -c -
+          download 16006289785 /tmp/r9.zip
+          echo 'e5f56b95680f29ed3de03de3b3e4fae1f85f4693ffd48eda6266dc043e810ae9  /tmp/r9.zip' | sha256sum -c -
+          unzip -p /tmp/r9.zip tmp/integration110.zip > /tmp/integration.zip
+          mkdir -p /tmp/integration110
+          unzip -q /tmp/integration.zip -d /tmp/integration110
+          if test -f /tmp/integration110/integration110/stage.py; then cp /tmp/integration110/integration110/*py /tmp/integration110/; fi
+          cp /tmp/r2.zip /tmp/browser-source.zip
+          echo 'ddf9fd29fdb762b22ee5df9abb4941a48c304f4bfcc0d4ed5caa4ece8ce9bdc6  /tmp/browser-source.zip' | sha256sum -c -
+          unzip -p /tmp/browser-source.zip integration110/browser.py > /tmp/integration110/browser.py
+          python -m py_compile /tmp/integration110/browser.py mms-quality-123/prepare_r19.py
+          python mms-quality-123/prepare_r19.py /tmp/r2/mms110.zip /tmp/mms110 /tmp/r2/site110 /tmp/integration110/overlay.zip
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual CSharp XAML WASM build
+        run: |
+          cd /tmp/mms110
+          dotnet workload install wasm-tools
+          bash verification/build_candidate.sh
+      - name: Stage exact source and runtime
+        run: python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
+      - name: Actual action availability and CDU controls
+        run: |
+          python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &
+          python mms-quality-123/cdu_r3.py
+      - name: Real color scales and map camera
+        if: success() || failure()
+        run: |
+          test -f /tmp/site110/mms/index.html
+          curl --silent --fail http://127.0.0.1:8765/mms/ >/dev/null || (python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &)
+          python mms-quality-123/map_r5.py
+      - name: Existing runtime regression and lifetime
+        if: success() || failure()
+        run: |
+          test -f /tmp/site110/mms/index.html
+          curl --silent --fail http://127.0.0.1:8765/mms/ >/dev/null || (python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &)
+          python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r19-trim-${{ matrix.trim }}
+          include-hidden-files: true
+          path: |
+            /tmp/mms110.zip
+            /tmp/style-audit.json
+            /tmp/mms110/site-manifest.json
+            /tmp/site110
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+            /tmp/cdu-r2-final
+            /tmp/map-r4
+            /tmp/mms-http.log
+

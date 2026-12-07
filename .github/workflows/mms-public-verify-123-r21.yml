@@ -1,0 +1,83 @@
+name: Verify published MMS 123 r21 live site
+on:
+  push:
+    branches: [mms-quality-candidate-123-r21]
+    paths: ['.github/workflows/mms-public-verify-123-r21.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify live deployed assets match the accepted site
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16100360989/zip >/tmp/build.zip
+          echo '35659b0132b986dc1300b636aa6ea1877a268d19bd99a36cc014713ad58f935a  /tmp/build.zip' | sha256sum -c -
+          unzip -q /tmp/build.zip -d /tmp/build
+          mkdir -p /tmp/live
+          python - <<'PY'
+          import hashlib,json,pathlib,time,urllib.request,urllib.parse
+          root=pathlib.Path('/tmp/build/site110')
+          manifest=json.loads(pathlib.Path('/tmp/build/mms110/site-manifest.json').read_text())
+          base='https://choong-ho.github.io/'
+          revision='cadf7c345e784aac74d9c72cf9ddb6b07c80dd42'
+          def get(p):
+              req=urllib.request.Request(base+urllib.parse.quote(p,safe='/')+'?release='+revision,headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  return r.status,hashlib.sha256(r.read()).hexdigest()
+          for i in range(24):
+              try:
+                  status,digest=get('mms/index.html')
+                  if status==200 and digest==manifest['mms/index.html']:break
+              except Exception as e:print(str(e))
+              time.sleep(10)
+          else:raise RuntimeError('Exact public release not yet visible')
+          paths=['index.html','mms/index.html','mms/assets/portfolio.js','mms/assets/architecture.json','mms/assets/code-reviews.json','mms/assets/code/web71/Demo.Web.Visualization/DistributionPlot.cs','mms/assets/code/web71/Demo.Web.Core/SelectionDelta.cs','mms/wasm/index.html']
+          paths += [p for p in manifest if p.startswith('mms/wasm/_framework/') and p.endswith('.wasm') and any(x in p for x in ('MmsWebLab.','Demo.Web.Visualization.','Demo.Web.Core.','dotnet.native.'))]
+          results=[]
+          for p in paths:
+              status,digest=get(p)
+              assert status==200 and digest==manifest[p],(p,status,digest,manifest[p])
+              results.append({'path':p,'status':status,'sha256':digest})
+          pathlib.Path('/tmp/live/http.json').write_text(json.dumps(results,indent=2))
+          print('LIVE_HTTP_MATCH',len(results),flush=True)
+          PY
+      - name: Open public WASM and verify live Report selection
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import re,json
+          from pathlib import Path
+          errors=[]
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1100})
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
+              page.goto('https://choong-ho.github.io/mms/?release=cadf7c345e784aac74d9c72cf9ddb6b07c80dd42#lab-page',wait_until='domcontentloaded',timeout=90000)
+              page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+              frame=page.frame_locator('#wasm-host iframe')
+              frame.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.click()
+              frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=90000)
+              frame.get_by_text('분석 갱신 완료',exact=True).filter(visible=True).first.wait_for(timeout=90000)
+              frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+              frame.get_by_text(re.compile('전체 640 / 선택 640 / 제외 0')).filter(visible=True).first.wait_for()
+              frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+              frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for()
+              page.screenshot(path='/tmp/live/live.png')
+              Path('/tmp/live/browser.json').write_text(json.dumps({'ready':True,'report':640,'select_clear':True,'errors':errors},ensure_ascii=False))
+              assert not errors,errors
+              b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r21-live-verification
+          path: /tmp/live

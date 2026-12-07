@@ -89,10 +89,10 @@ jobs:
                       imgs=frame.locator('body').evaluate("""async e=>{
                         await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                         const out={};
-                        for(const node of e.querySelectorAll('[aria-label]')){
-                          const name=node.getAttribute('aria-label');
+                        for(const node of e.querySelectorAll('img[data-mms-a11y="image"][alt]')){
+                          const name=node.getAttribute('alt');
                           if(!/^LOT-\\d+\\s*\\/\\s*CD-\\d+\\s*\\/\\s*CDU-\\d+$/.test(name))continue;
-                          const img=node.matches('img')?node:node.querySelector('img');
+                          const img=node;
                           if(!img||!img.getBoundingClientRect().width||!img.src)continue;
                           await img.decode();
                           if(!img.naturalWidth||!img.naturalHeight)continue;

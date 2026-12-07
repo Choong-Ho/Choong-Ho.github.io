@@ -42,6 +42,10 @@ def run(p,version,site):
         wait(r'검색 720 / 생성',True)
         page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
         wait(r'보간 [1-9][0-9,]* / 색상 [1-9][0-9,]*',True)
+        # The initial tab is the preview; activate the same analysis workspace as the regression.
+        click('Report 열기 / 재사용');wait(r'전체 640 / 선택 0 / 제외 0',True)
+        wait('분석 갱신 완료');wait(r'^n=640 · μ',True)
+        click('전체 닫기');wait(r'열린 Report 0 / 생성된 세션 0',True)
         choose('10000','100000');wait('새 분석 Report를 시작하세요')
         for cycle in range(5):
             before=managed();start=time.perf_counter()

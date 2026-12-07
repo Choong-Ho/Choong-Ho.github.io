@@ -204,7 +204,7 @@ edit('verification/CoreTests/Program.cs',[
             Assert(Math.Abs(chart.ColumnMean(g.Key) - g.Average(v => v.CD)) < 1e-9, "Raw column mean before quantization");
         var chartCenter = (rows.Length - 1) / 2d;
         var slopeRef = raw.Select((v,i) => (i-chartCenter)*(v-stats.Mean)).Sum() /
-            raw.Select((v,i) => Math.Pow(i-cx,2)).Sum();
+            raw.Select((v,i) => Math.Pow(i-chartCenter,2)).Sum();
         Assert(Math.Abs(stats.TrendSlope - slopeRef) < 1e-10 && stats.RSquared >= 0 && stats.RSquared <= 1, "Raw regression");
         var emptyChart = DistributionIndex.Build(Array.Empty<Measurement>());
         Assert(emptyChart.Summary.Count == 0 && double.IsNaN(emptyChart.ColumnMean(36)), "Empty chart");

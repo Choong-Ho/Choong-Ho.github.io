@@ -101,7 +101,7 @@ edit('projects/Demo.Web.Foundation/BrowserAccessibility.cs',[
                     check.Unchecked += OnToggleChanged;
                     check.Indeterminate += OnToggleChanged;
                 }'''),
-('        private static void OnEnabledChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args) => Apply((FrameworkElement)sender);','''        private static void OnEnabledChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args) => Apply((FrameworkElement)sender);
+('        private static void OnEnabledChanged(object sender, DependencyPropertyChangedEventArgs args) => Apply((FrameworkElement)sender);','''        private static void OnEnabledChanged(object sender, DependencyPropertyChangedEventArgs args) => Apply((FrameworkElement)sender);
         private static void OnToggleChanged(object sender, RoutedEventArgs args) => Apply((FrameworkElement)sender);'''),
 ('element is TextBox ? "native-input" : element is ButtonBase ? "button" : "group";','element is TextBox ? "native-input" : element is CheckBox ? "checkbox" : element is ButtonBase ? "button" : "group";'),
 ('            string disabled = role == "button" || role == "combobox" ? (element.IsEnabled ? "false" : "true") : "";','''            string disabled = role == "button" || role == "combobox" || role == "checkbox" ? (element.IsEnabled ? "false" : "true") : "";

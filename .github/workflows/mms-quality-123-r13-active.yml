@@ -1,4 +1,4 @@
-name: MMS 123 r13 exact r12 versus r13 active cost
+name: MMS 123 r13 exact r12 versus r13 active cost (workspace corrected)
 on:
   push:
     branches: [mms-quality-candidate-123-r13]

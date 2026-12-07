@@ -1,0 +1,92 @@
+name: Verify live MMS cache repair
+on:
+  push:
+    branches: [mms-quality-candidate-123-r21]
+    paths: ['.github/workflows/mms-public-cache-verify-r21.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify public files against exact repaired release
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16100923807/zip >/tmp/repair.zip
+          echo '5dc04fcb8d36e108a071f0426b6f414d6e226c8e7aff7dbd66062c4558d1687f  /tmp/repair.zip' | sha256sum -c -
+          unzip -q /tmp/repair.zip -d /tmp/repair
+          mkdir -p /tmp/live
+          python - <<'PY'
+          import pathlib,json,hashlib,time,urllib.request,urllib.parse
+          manifest=json.loads(next(pathlib.Path('/tmp/repair').rglob('site-manifest.json')).read_text())
+          prefix='mms/wasm-r21-35659b0132b9/'
+          revision='580fc8c8ac85d5001bdf1d4f685aef9b19bdeaec'
+          def get(p):
+              req=urllib.request.Request('https://choong-ho.github.io/'+urllib.parse.quote(p,safe='/')+'?release='+revision,headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+              with urllib.request.urlopen(req,timeout=20) as r:return r.status,hashlib.sha256(r.read()).hexdigest()
+          for i in range(30):
+              try:
+                  if get('mms/index.html')==(200,manifest['mms/index.html']):break
+              except Exception as e:print(str(e))
+              time.sleep(8)
+          else:raise RuntimeError('Repair not visible yet')
+          paths=['mms/index.html','mms/assets/portfolio-r21-35659b0132b9.js','mms/wasm/index.html',prefix+'index.html',prefix+'_framework/dotnet.js',prefix+'_framework/blazor.webassembly.js']
+          paths += [p for p in manifest if p.startswith(prefix+'_framework/') and p.endswith('.wasm') and any(s in p for s in ('MmsWebLab.','Demo.Web.Visualization.','Demo.Web.Core.','dotnet.native.'))]
+          result=[]
+          for p in paths:
+              status,h=get(p)
+              assert (status,h)==(200,manifest[p]),p
+              result.append({'path':p,'status':status,'sha256':h})
+          pathlib.Path('/tmp/live/http.json').write_text(json.dumps(result,indent=2))
+          print('LIVE_CACHE_REPAIR_HTTP_PASS',len(result))
+          PY
+      - name: Live browser with stale previous URL blocked and normal restart
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright,expect
+          import re,json
+          from pathlib import Path
+          errors=[];legacy=[];failed=[]
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1100})
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
+              page.on('response',lambda r:failed.append([r.url,r.status]) if r.status>=400 else None)
+              def old(route):
+                  legacy.append(route.request.url)
+                  route.abort()
+              page.route('**/mms/wasm/_framework/dotnet.js*',old)
+              page.goto('https://choong-ho.github.io/mms/?release=580fc8c8#lab-page',wait_until='domcontentloaded',timeout=90000)
+              page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+              assert 'wasm-r21-35659b0132b9' in page.locator('#wasm-host iframe').get_attribute('src')
+              frame=page.frame_locator('#wasm-host iframe')
+              frame.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.click()
+              frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=90000)
+              frame.get_by_text('분석 갱신 완료',exact=True).filter(visible=True).first.wait_for(timeout=90000)
+              frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+              frame.get_by_text(re.compile('전체 640 / 선택 640 / 제외 0')).filter(visible=True).first.wait_for()
+              frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+              frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for()
+              page.locator('#wasm-stop').click()
+              expect(page.locator('#wasm-state')).to_have_text('세션 종료 · 작업 정리 완료',timeout=20000)
+              page.locator('#wasm-restart').click()
+              page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+              page.screenshot(path='/tmp/live/live.png')
+              result={'ready':True,'report_selection_clear':True,'restart':True,'legacy_requests':legacy,'failed':failed,'errors':errors}
+              Path('/tmp/live/browser.json').write_text(json.dumps(result,ensure_ascii=False))
+              assert not errors and not legacy and not failed,result
+              print('LIVE_CACHE_REPAIR_BROWSER_PASS',json.dumps(result,ensure_ascii=False))
+              b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r21-cache-repair-live
+          path: /tmp/live

@@ -1,4 +1,4 @@
-name: MMS 123 r18 long native group dropdown diagnostic
+name: MMS 123 r18 long group dropdown visible-scroll diagnostic
 on:
   push:
     branches: [mms-quality-candidate-123-r18]
@@ -116,11 +116,17 @@ jobs:
                   except Exception as err:
                       result['direct_error']=str(err)
                       # User-equivalent scroll, not a programmatic change of the selected value.
-                      box=popup.bounding_box()
-                      if box:
-                          page.mouse.move(box['x']+min(box['width']/2,50),box['y']+min(box['height']/2,100))
-                          page.mouse.wheel(0,-1800)
-                          page.wait_for_timeout(250)
+                      # Target the actual visible option, not the clipped content bounds.
+                      visible=popup.get_by_role('option',name='사용자 조합',exact=True)
+                      visible.scroll_into_view_if_needed()
+                      box=visible.bounding_box()
+                      result['wheel_target']=box
+                      assert box and box['width']>0 and box['height']>0
+                      page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+                      for _ in range(8):
+                          page.mouse.wheel(0,-600)
+                          page.wait_for_timeout(150)
+                          if geometry()['contains']:break
                       result['after_wheel']=geometry()
                       page.screenshot(path=str(out/'dropdown-wheel.png'))
                       try:

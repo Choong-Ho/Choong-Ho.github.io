@@ -89,8 +89,8 @@ edit('projects/Demo.Web.Visualization/GroupSeriesIndex.cs',[
                     int end = LowerBound(ids.Count, (int)Math.Ceiling(x + 9) + 1);
                     for (int i = first; i < end; i++)
                     {
-                        if (!TryGetPixelSlot(ids[i], out int key, out int slot)) continue;
-                        double dx = key % width - x, dy = key / width - y, distance = dx*dx + dy*dy;
+                        if (!TryGetPixelSlot(ids[i], out int candidateKey, out int slot)) continue;
+                        double dx = candidateKey % width - x, dy = candidateKey / width - y, distance = dx*dx + dy*dy;
                         if (distance <= best && (distance < best || slot < bestSlot))
                         { best = distance; bestSlot = slot; }
                     }

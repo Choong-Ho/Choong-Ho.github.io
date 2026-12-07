@@ -1,4 +1,4 @@
-name: MMS 123 r8 spatial interpolation quality
+name: MMS 123 r8 spatial interpolation corrected oracle
 on:
   push:
     branches: [mms-quality-candidate-123-r8]

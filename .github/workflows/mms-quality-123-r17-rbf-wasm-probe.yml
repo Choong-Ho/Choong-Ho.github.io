@@ -1,0 +1,57 @@
+name: MMS 123 r17 independent WASM RBF responsiveness probe
+on:
+  push:
+    branches: [mms-quality-candidate-123-r17-rbf-probe]
+    paths: ['.github/workflows/mms-quality-123-r17-rbf-wasm-probe.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MMS_PUBLISH_TRIMMED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - name: Restore exact baseline and verified Core probe source
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rbf-wasm-evidence /tmp/rbf-source /tmp/direct
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16071335002/zip > /tmp/direct.zip
+          echo '3ca11a36b8927ae37b9c9bbd10347167e85cfcc258fe86df4b398b9a5d1e422e  /tmp/direct.zip' | sha256sum -c -
+          unzip -q /tmp/direct.zip -d /tmp/direct
+          echo '9828b3352eb929c7b2eacf3fd5dafcecbc751ffe1529b944c9386dc9a6b590bf  /tmp/direct/mms110.zip' | sha256sum -c -
+          unzip -q /tmp/direct/mms110.zip -d /tmp/rbf-source
+          echo 'f6cac0c138baf0a06e118bccc8b2141c2423e1eb00c5bc883a6b6d0b9765d9a0  mms-quality-123/prepare_r17_rbf_probe.py' | sha256sum -c -
+          python mms-quality-123/prepare_r17_rbf_probe.py /tmp/rbf-source
+          python mms-quality-123/extend_r17_rbf_wasm_probe.py /tmp/rbf-source
+          echo '52f71369935ed1e682970d7bf3ee3e97d701ef166a58bf77a0d81bddf9380b3d  /tmp/rbf-source/projects/Demo.Web.Core/SpatialFieldInterpolator.cs' | sha256sum -c -
+          echo 'cea10d8e4f8d5e72bb916313646f0627f70b71c6edb5af4fb8e574f02c8f7b4e  /tmp/rbf-source/projects/Demo.Web.Core/CduField.cs' | sha256sum -c -
+          python -m pip install brotli Pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Actual independent probe CSharp XAML and WASM build
+        run: |
+          set -euo pipefail
+          cd /tmp/rbf-source
+          dotnet workload install wasm-tools
+          bash verification/build_candidate.sh 2>&1 | tee /tmp/rbf-wasm-evidence/build.log
+      - name: Replace only diagnostic runtime in temporary verified site
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/direct/site110/mms/wasm
+          mkdir -p /tmp/direct/site110/mms/wasm
+          cp -a /tmp/rbf-source/published/wwwroot/. /tmp/direct/site110/mms/wasm/
+          python -m http.server 8765 --directory /tmp/direct/site110 --bind 127.0.0.1 >/tmp/rbf-http.log 2>&1 &
+          python mms-quality-123/r17_rbf_wasm_probe.py /tmp/rbf-wasm-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r17-rbf-wasm-probe
+          path: |
+            /tmp/rbf-wasm-evidence
+            /tmp/rbf-http.log

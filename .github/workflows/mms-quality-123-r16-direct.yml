@@ -1,4 +1,4 @@
-name: MMS 123 r16 direct legend container and diagnostics
+name: MMS 123 r16 direct legend container and diagnostics (anchor corrected)
 on:
   push:
     branches: [mms-quality-candidate-123-r16-direct]

@@ -1,4 +1,4 @@
-name: MMS 123 r6 numerical fidelity corrected oracle
+name: MMS 123 r6 numerical fidelity singleton correction
 on:
   push:
     branches: [mms-quality-candidate-123-r6]

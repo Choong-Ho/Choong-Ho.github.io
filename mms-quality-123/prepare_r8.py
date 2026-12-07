@@ -115,10 +115,10 @@ edit('verification/CoreTests/Program.cs',[('        Console.WriteLine("CORE123_R
             var sw=System.Diagnostics.Stopwatch.StartNew();
             for(int y=0;y<40;y++) for(int x=0;x<40;x++)
             {
-                double px=-.775+x*.05,py=-.775+y*.05;
-                if(px>.8||py>.8)continue;
-                double expected=truth(px,py), actual=model.Evaluate(px,py);
-                oldError+=Math.Pow(LegacyIdw(measured,px,py)-expected,2);
+                double probeX=-.775+x*.05,probeY=-.775+y*.05;
+                if(probeX>.8||probeY>.8)continue;
+                double expected=truth(probeX,probeY), actual=model.Evaluate(probeX,probeY);
+                oldError+=Math.Pow(LegacyIdw(measured,probeX,probeY)-expected,2);
                 newError+=Math.Pow(actual-expected,2);count++;
                 Assert(double.IsFinite(actual)&&actual>=measured.Min(p=>p.Item2)&&actual<=measured.Max(p=>p.Item2),"Finite bounded interpolation");
             }

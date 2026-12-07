@@ -49,6 +49,8 @@ jobs:
       - name: Actual browser runtime replay
         run: |
           mkdir -p /tmp/integration110
+          ln -s /tmp/r7/site110 /tmp/site110
+          ln -s /tmp/r7/mms110.zip /tmp/mms110.zip
           cp /tmp/r7/integration110/browser.py /tmp/integration110/browser.py
           python -m http.server 8765 --directory /tmp/r7/site110 --bind 127.0.0.1 >/tmp/replay-http.log 2>&1 &
           python /tmp/integration110/browser.py

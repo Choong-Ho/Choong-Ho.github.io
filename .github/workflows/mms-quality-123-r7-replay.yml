@@ -1,0 +1,62 @@
+name: MMS 123 r7 exact runtime replay
+on:
+  push:
+    branches: [mms-quality-candidate-123-r7]
+    paths: ['.github/workflows/mms-quality-123-r7-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: trim
+            artifact: 16043036525
+            sha: 05635d4116f53645b1455948f36f4bfe9e98db1002344e6ea8b8e6733fe1293f
+          - mode: normal
+            artifact: 16041847767
+            sha: 8db021774b4cd38770a3d73e9d91f27b9c9899295f3a237754e380a8b3a3eee7
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore identical product files and correct only test variable
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.artifact }}/zip >/tmp/r7.zip
+          echo '${{ matrix.sha }}  /tmp/r7.zip' | sha256sum -c -
+          unzip -q /tmp/r7.zip -d /tmp/r7
+          python - <<'PY'
+          import pathlib,hashlib,json
+          root=pathlib.Path('/tmp/r7/site110')
+          manifest=json.loads(pathlib.Path('/tmp/r7/mms110/site-manifest.json').read_text())
+          assert {p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}==manifest
+          assert (root/'mms/downloads/MMS_CSharp_XAML_WebLab.zip').read_bytes()==pathlib.Path('/tmp/r7/mms110.zip').read_bytes()
+          p=pathlib.Path('/tmp/r7/integration110/browser.py')
+          s=p.read_text()
+          assert s.count('l,r,t,b=rects[slot]')==1
+          s=s.replace('l,r,t,b=rects[slot]','l,r,t,bottom=rects[slot]').replace('(t+b)/2','(t+bottom)/2')
+          compile(s,str(p),'exec')
+          p.write_text(s)
+          print('Exact product verified:',len(manifest))
+          PY
+          python -m pip install playwright Pillow brotli
+          python -m playwright install --with-deps chromium
+      - name: Actual browser runtime replay
+        run: |
+          mkdir -p /tmp/integration110
+          cp /tmp/r7/integration110/browser.py /tmp/integration110/browser.py
+          python -m http.server 8765 --directory /tmp/r7/site110 --bind 127.0.0.1 >/tmp/replay-http.log 2>&1 &
+          python /tmp/integration110/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r7-replay-${{ matrix.mode }}
+          path: |
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+            /tmp/replay-http.log

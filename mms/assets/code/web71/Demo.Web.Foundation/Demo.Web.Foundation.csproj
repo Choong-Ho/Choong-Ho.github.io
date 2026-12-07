@@ -24,6 +24,7 @@
     <Compile Include="NotifyPropertyChanged.cs" />
     <Compile Include="BaseViewModel.cs" />
     <Compile Include="RasterSurface.cs" />
+    <Compile Include="PointerGestureBehavior.cs" />
     <Compile Include="TabItemContentViewModel.cs" />
   </ItemGroup>
 </Project>

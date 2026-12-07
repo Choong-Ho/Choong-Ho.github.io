@@ -20,6 +20,7 @@ namespace IndependentDemo.Core
         private readonly long _maximumWeight;
         private readonly Func<TKey, TView, long> _weight;
         #endregion
+
         #region Properties
         public int Count => _index.Count;
 
@@ -29,6 +30,7 @@ namespace IndependentDemo.Core
             private set;
         }
         #endregion
+
         #region Constructors
         public ViewCache(int capacity, long maximumWeight = long.MaxValue, Func<TKey, TView, long> weight = null)
         {
@@ -41,6 +43,7 @@ namespace IndependentDemo.Core
             _weight = weight;
         }
         #endregion
+
         #region Methods
         public bool TryGet(TKey key, out TView view) => TryGet(key, out view, out _);
 

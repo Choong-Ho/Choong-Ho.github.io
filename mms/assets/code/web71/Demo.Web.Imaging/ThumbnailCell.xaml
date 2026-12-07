@@ -4,52 +4,53 @@
     xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
     x:Class="MmsWebLab.ThumbnailCell"
     Width="116"
-    Height="176"
+    Height="172"
     x:Name="CellRoot">
     <Border
         DataContext="{Binding Item, ElementName=CellRoot, Mode=OneWay}"
         Padding="3"
-        Margin="2"
+        Margin="1"
         BorderThickness="1"
         BorderBrush="{StaticResource LabBorder}"
         Background="{Binding IsDataSelected, Mode=OneWay, Converter={StaticResource ThumbnailSelectionBrush}}">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="90"/>
-                <RowDefinition Height="28"/>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="18"/>
+                <RowDefinition Height="100"/>
+                <RowDefinition Height="18"/>
+                <RowDefinition Height="24"/>
             </Grid.RowDefinitions>
-            <TextBlock Text="{Binding ImageName, Mode=OneWay}" FontWeight="Bold"/>
+            <TextBlock Text="{Binding CDText, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"/>
             <Image
                 x:Name="Picture"
                 Grid.Row="1"
-                Width="90"
-                Height="90"
+                Width="100"
+                Height="100"
                 Stretch="Uniform"
                 a11y:BrowserAccessibility.Name="{Binding ImageName, Mode=OneWay}"
+                ToolTipService.ToolTip="{Binding ImageCaption, Mode=OneWay}"
                 MouseLeftButtonDown="OnImagePointerDown" />
-            <TextBlock Grid.Row="2" Text="{Binding ImageCaption, Mode=OneWay}" FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <Grid Grid.Row="3" Margin="0,4,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <CheckBox
-                    IsChecked="{Binding IsDataSelected, Mode=OneWay}"
-                    Content="선택"
-                    IsHitTestVisible="False"
-                    IsTabStop="False" />
+            <TextBlock Grid.Row="2" Text="{Binding ImageName, Mode=OneWay}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTipService.ToolTip="{Binding ImageCaption, Mode=OneWay}"/>
+            <Grid Grid.Row="3">
                 <Button
-                    Grid.Column="1"
+                    HorizontalAlignment="Stretch"
                     Content="원본"
                     Command="{Binding Owner.OpenOriginalCommand, Mode=OneWay}"
                     CommandParameter="{Binding Mode=OneWay}"
-                    IsEnabled="{Binding HasImageInfo, Mode=OneWay}"
+                    Visibility="{Binding OriginalActionVisibility, Mode=OneWay}"
                     a11y:BrowserAccessibility.Name="{Binding ImageName, Mode=OneWay, StringFormat=원본 {0}}"
                     FontSize="10"
-                    Margin="4,0,0,0" />
+                    MinHeight="22"
+                    Padding="4,1"
+                    VerticalAlignment="Center" />
+                <TextBlock Text="이미지 없음"
+                           Visibility="{Binding MissingImageVisibility, Mode=OneWay}"
+                           FontSize="10" Foreground="{StaticResource LabMuted}"
+                           VerticalAlignment="Center" HorizontalAlignment="Center" />
             </Grid>
+            <Border Grid.RowSpan="4" BorderThickness="2" Margin="-2"
+                    BorderBrush="{Binding IsKeyboardTarget, Mode=OneWay, Converter={StaticResource ThumbnailKeyboardBrush}}"
+                    IsHitTestVisible="False"/>
         </Grid>
     </Border>
 </UserControl>

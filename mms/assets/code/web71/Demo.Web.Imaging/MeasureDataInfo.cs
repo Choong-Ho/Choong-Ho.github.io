@@ -13,6 +13,7 @@ namespace IndependentDemo.Imaging
         #region Fields
         private ThumbnailImageStore _store;
         #endregion
+
         #region Properties
         public Measurement Data
         {
@@ -23,12 +24,6 @@ namespace IndependentDemo.Imaging
         {
             get;
             internal set;
-        }
-
-        public ICommand DetailSelectCommand
-        {
-            get;
-            private set;
         }
 
         public ICommand DetailInputCommand
@@ -51,12 +46,9 @@ namespace IndependentDemo.Imaging
                 _excluded = value;
                 ResourceCleanup.RunAll(
                     () => OnPropertyChanged(nameof(IsDataExcluded)),
-                    () => OnPropertyChanged(nameof(CanSelect)),
                     () => OnPropertyChanged(nameof(DetailOpacity)));
             }
         }
-
-        public bool CanSelect => !IsDataExcluded;
 
         public double DetailOpacity => IsDataExcluded ? 0.55 : 1.0;
 
@@ -71,6 +63,13 @@ namespace IndependentDemo.Imaging
         public bool NoImageInfo => Data.NoImageInfo;
 
         public bool HasImageInfo => !Data.NoImageInfo;
+
+        // Immutable metadata controls presentation; unavailable images expose no action.
+        public System.Windows.Visibility OriginalActionVisibility => HasImageInfo
+            ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
+        public System.Windows.Visibility MissingImageVisibility => NoImageInfo
+            ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
         public string ImageName => $"M-{Data.Id}";
 
@@ -102,6 +101,7 @@ namespace IndependentDemo.Imaging
 
         public int ImageSize => _store?.Size ?? 0;
         #endregion
+
         #region Events
         public event System.Action ImageModeChanged
         {
@@ -121,22 +121,22 @@ namespace IndependentDemo.Imaging
             }
         }
         #endregion
+
         #region Constructors
-        public MeasureDataInfo(Measurement data, ThumbnailImageStore store, ICommand detailSelectCommand, ICommand detailInputCommand)
+        public MeasureDataInfo(Measurement data, ThumbnailImageStore store, ICommand detailInputCommand)
         {
             Data = data;
             _store = store;
-            DetailSelectCommand = detailSelectCommand;
             DetailInputCommand = detailInputCommand;
         }
         #endregion
+
         #region Methods
         // 종료된 Report의 지연된 바인딩이 이미지 저장소와 그룹을 붙잡지 않도록 참조를 끊는다.
         // 이후 Unloaded/조회 호출은 안전하게 무시된다. 저장소는 Report가 독립적으로 drain/해제한다.
         internal void Detach()
         {
             Owner = null;
-            DetailSelectCommand = null;
             DetailInputCommand = null;
             _store = null;
             ClearPropertyChangedHandlers();

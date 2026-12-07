@@ -16,9 +16,11 @@ namespace IndependentDemo.Foundation
             get;
         }
         #endregion
+
         #region Events
         public event Action CloseRequested;
         #endregion
+
         #region Commands
         public abstract ICommand ConfirmCommand
         {
@@ -28,6 +30,7 @@ namespace IndependentDemo.Foundation
         private ICommand _cancelCommand;
         public ICommand CancelCommand => _cancelCommand ??= CreateCommand(RequestClose);
         #endregion
+
         #region Constructors
         protected DialogBaseViewModel(Type type, string title)
         {
@@ -35,6 +38,7 @@ namespace IndependentDemo.Foundation
             Title = title;
         }
         #endregion
+
         #region Methods
         protected void RequestClose() => CloseRequested?.Invoke();
 

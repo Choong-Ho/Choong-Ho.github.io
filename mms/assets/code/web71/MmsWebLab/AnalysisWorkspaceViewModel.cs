@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using System.Windows;
 using IndependentDemo.Core;
-using IndependentDemo.Desktop;
 using IndependentDemo.Foundation;
 using System.Reactive.Disposables;
 
@@ -20,6 +19,7 @@ namespace MmsWebLab
         private bool _shuttingDown;
         private Task _shutdown;
         #endregion
+
         #region Properties
         public TabWorkspace<ITabSession> Workspace
         {
@@ -71,6 +71,8 @@ namespace MmsWebLab
             ? "CDU 검색 결과에서 Report를 열거나, 위에서 계측 데이터 개수를 선택해 Report를 추가하세요."
             : "선택한 탭의 분석 데이터와 View를 처음 생성합니다. 이미 열린 Report는 기존 View와 상태를 재사용합니다.";
 
+        public bool HasReports => Workspace.Items.Count != 0;
+
         public int[] Counts
         {
             get;
@@ -87,31 +89,36 @@ namespace MmsWebLab
             set;
         } = 10000;
         #endregion
+
         #region Commands
         private ICommand _addCommand;
         public ICommand AddCommand => _addCommand ??= CreateCommand(AddReport);
 
         private ICommand _moveLeftCommand;
-        public ICommand MoveLeftCommand => _moveLeftCommand ??= CreateCommand(() => MoveTab(-1));
+        public ICommand MoveLeftCommand => _moveLeftCommand ??= CreateCommand(() => MoveTab(-1), ObserveAvailability(nameof(ReportStatus), () => CanMoveTab(-1)));
 
         private ICommand _moveRightCommand;
-        public ICommand MoveRightCommand => _moveRightCommand ??= CreateCommand(() => MoveTab(1));
+        public ICommand MoveRightCommand => _moveRightCommand ??= CreateCommand(() => MoveTab(1), ObserveAvailability(nameof(ReportStatus), () => CanMoveTab(1)));
 
         private ICommand _reopenCommand;
-        public ICommand ReopenCommand => _reopenCommand ??= CreateCommand(Reopen);
+        public ICommand ReopenCommand => _reopenCommand ??= CreateCommand(Reopen, ObserveAvailability(nameof(ReportStatus), () => Workspace.Selected != null));
 
         private ICommand _closeCommand;
-        public ICommand CloseCommand => _closeCommand ??= CreateAsyncCommand(() => RunAsync(() => Workspace.Selected == null ? Task.CompletedTask : Workspace.CloseAsync(Workspace.Selected.Key)));
+        public ICommand CloseCommand => _closeCommand ??= CreateAsyncCommand(() => RunAsync(() => Workspace.Selected == null ? Task.CompletedTask : Workspace.CloseAsync(Workspace.Selected.Key)),
+            ObserveAvailability(nameof(ReportStatus), () => Workspace.Selected is { IsPinned: false }));
 
         private ICommand _closeTabCommand;
         public ICommand CloseTabCommand => _closeTabCommand ??= CreateAsyncCommand<string>(key => RunAsync(() => Workspace.CloseAsync(key)));
 
         private ICommand _closeOthersCommand;
-        public ICommand CloseOthersCommand => _closeOthersCommand ??= CreateAsyncCommand(() => RunAsync(() => Workspace.Selected == null ? Task.CompletedTask : Workspace.CloseOthersAsync(Workspace.Selected.Key)));
+        public ICommand CloseOthersCommand => _closeOthersCommand ??= CreateAsyncCommand(() => RunAsync(() => Workspace.Selected == null ? Task.CompletedTask : Workspace.CloseOthersAsync(Workspace.Selected.Key)),
+            ObserveAvailability(nameof(ReportStatus), () => Workspace.Selected != null && Workspace.Items.Any(entry => !entry.IsPinned && !ReferenceEquals(entry, Workspace.Selected))));
 
         private ICommand _closeAllCommand;
-        public ICommand CloseAllCommand => _closeAllCommand ??= CreateAsyncCommand(() => RunAsync(Workspace.CloseAllAsync));
+        public ICommand CloseAllCommand => _closeAllCommand ??= CreateAsyncCommand(() => RunAsync(Workspace.CloseAllAsync),
+            ObserveAvailability(nameof(ReportStatus), () => Workspace.Items.Any(entry => !entry.IsPinned)));
         #endregion
+
         #region Constructors
         public AnalysisWorkspaceViewModel(Action verifyAccess, Func<string, string, int, int, DeferredReportSession> createReport)
         {
@@ -123,9 +130,11 @@ namespace MmsWebLab
             Subscriptions.Add(Disposable.Create(() => Workspace.SelectionChanged -= OnSelectionChanged));
         }
         #endregion
+
         #region Methods
         private void NotifyReportPresentation() => ResourceCleanup.RunAll(
             () => OnPropertyChanged(nameof(ReportStatus)),
+            () => OnPropertyChanged(nameof(HasReports)),
             () => OnPropertyChanged(nameof(ReportTabsVisibility)),
             () => OnPropertyChanged(nameof(ReportEmptyVisibility)),
             () => OnPropertyChanged(nameof(ReportEmptyTitle)),
@@ -174,6 +183,14 @@ namespace MmsWebLab
             }
         }
 
+        private bool CanMoveTab(int offset)
+        {
+            var selected = Workspace.Selected;
+            if (selected == null) return false;
+            int target = Workspace.Items.IndexOf(selected) + offset;
+            return target >= 0 && target < Workspace.Items.Count;
+        }
+
         private void MoveTab(int offset)
         {
             var selected = Workspace.Selected;
@@ -186,6 +203,7 @@ namespace MmsWebLab
             if (target >= 0 && target < Workspace.Items.Count)
             {
                 Workspace.Move(selected.Key, target);
+                NotifyReportPresentation();
             }
         }
 

@@ -15,6 +15,7 @@ namespace MmsWebLab
         private Action _completed;
         private bool _disposed;
         #endregion
+
         #region Methods
         public void Show(ChildWindow window, IDisposable model, Action detach = null, Action completed = null)
         {

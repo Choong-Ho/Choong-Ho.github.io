@@ -7,20 +7,18 @@
     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
     x:Class="MmsWebLab.ThumbnailView"
     x:Name="ThumbnailRoot">
-    <Grid Margin="3" Height="244">
+    <Grid Margin="3" Height="208">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="144"/>
+            <ColumnDefinition Width="138"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="30"/>
+            <RowDefinition Height="26"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock
-            Text="{Binding JobID, StringFormat=Job {0}, Mode=OneWay}"
-            FontWeight="Bold"
-            VerticalAlignment="Center"
-            Margin="4,0" />
+        <Border Grid.ColumnSpan="2" Style="{StaticResource LabSectionHeader}">
+            <TextBlock Text="{Binding JobID, StringFormat=Job {0}, Mode=OneWay}" Style="{StaticResource LabSectionHeaderText}" />
+        </Border>
         <local:ThumbnailListBox
             x:Name="Images"
             a11y:BrowserAccessibility.Name="{Binding JobID, Mode=OneWay, StringFormat=Job {0} 이미지 목록}"
@@ -36,21 +34,28 @@
             ItemContainerStyle="{StaticResource ThumbnailItemContainer}"
             ItemTemplate="{StaticResource ThumbnailItemTemplate}">
         </local:ThumbnailListBox>
-        <Border
-            Grid.Column="1"
-            Grid.RowSpan="2"
-            Background="{StaticResource LabPanel}"
-            Padding="6">
-            <StackPanel>
-                <TextBlock Text="{Binding JobID, StringFormat=Job {0}, Mode=OneWay}" FontWeight="Bold"/>
-                <TextBlock Text="{Binding LotID, StringFormat=Lot {0}, Mode=OneWay}"/>
-                <TextBlock Text="{Binding Count, StringFormat=Count {0:N0}, Mode=OneWay}"/>
-                <TextBlock Text="{Binding Average, StringFormat=Avg {0:F3}, Mode=OneWay}"/>
-                <TextBlock Text="{Binding Min, StringFormat=Min {0:F3}, Mode=OneWay}"/>
-                <TextBlock Text="{Binding Max, StringFormat=Max {0:F3}, Mode=OneWay}"/>
-                <TextBlock Text="{Binding Range, StringFormat=Range {0:F3}, Mode=OneWay}"/>
-                <TextBlock Text="{Binding ThreeSigma, StringFormat=3σ {0:F3}, Mode=OneWay}"/>
-            </StackPanel>
+        <Border Grid.Column="1" Grid.Row="1" Background="{StaticResource LabPanel}" BorderBrush="{StaticResource LabBorder}" BorderThickness="0,0,1,1" Padding="7,4">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Lot" Style="{StaticResource LabMetricLabel}" Margin="3,0"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding LotID, Mode=OneWay}" Style="{StaticResource LabMetricValue}" Margin="0,0,3,0"/>
+                <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{StaticResource LabSurface}" />
+                <TextBlock Grid.Row="1" Text="Count" Style="{StaticResource LabMetricLabel}" Margin="3,0"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Count, Mode=OneWay, StringFormat=N0}" Style="{StaticResource LabMetricValue}" Margin="0,0,3,0"/>
+                <TextBlock Grid.Row="2" Text="Average" Style="{StaticResource LabMetricLabel}" Margin="3,0"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Average, Mode=OneWay, StringFormat=F3}" Style="{StaticResource LabMetricValue}" Margin="0,0,3,0"/>
+                <Border Grid.Row="3" Grid.ColumnSpan="2" Background="{StaticResource LabSurface}" />
+                <TextBlock Grid.Row="3" Text="Min" Style="{StaticResource LabMetricLabel}" Margin="3,0"/>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Min, Mode=OneWay, StringFormat=F3}" Style="{StaticResource LabMetricValue}" Margin="0,0,3,0"/>
+                <TextBlock Grid.Row="4" Text="Max" Style="{StaticResource LabMetricLabel}" Margin="3,0"/>
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Max, Mode=OneWay, StringFormat=F3}" Style="{StaticResource LabMetricValue}" Margin="0,0,3,0"/>
+                <Border Grid.Row="5" Grid.ColumnSpan="2" Background="{StaticResource LabSurface}" />
+                <TextBlock Grid.Row="5" Text="Range" Style="{StaticResource LabMetricLabel}" Margin="3,0"/>
+                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Range, Mode=OneWay, StringFormat=F3}" Style="{StaticResource LabMetricValue}" Margin="0,0,3,0"/>
+                <TextBlock Grid.Row="6" Text="3σ" Style="{StaticResource LabMetricLabel}" Margin="3,0"/>
+                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding ThreeSigma, Mode=OneWay, StringFormat=F3}" Style="{StaticResource LabMetricValue}" Margin="0,0,3,0"/>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

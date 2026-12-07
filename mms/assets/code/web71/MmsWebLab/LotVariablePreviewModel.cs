@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using IndependentDemo.Core;
@@ -31,7 +31,9 @@ namespace MmsWebLab
         private bool _active = true;
         private readonly HashSet<Preview> _realized = new HashSet<Preview>();
         private double _minimum = 27, _maximum = 35;
+        private ColorRangeInput _editedRange = ColorRangeInput.Parse("27", "35");
         #endregion
+
         #region Properties
         public LotStandardDataFinderViewModel[] Finders
         {
@@ -91,23 +93,25 @@ namespace MmsWebLab
         public string MinimumText
         {
             get => _minimumText;
-            set => SetPropertyChanged(ref _minimumText, value);
+            set => SetRangeText(ref _minimumText, value);
         }
 
         private string _maximumText = "35";
         public string MaximumText
         {
             get => _maximumText;
-            set => SetPropertyChanged(ref _maximumText, value);
+            set => SetRangeText(ref _maximumText, value);
         }
 
-        private string _rangeError;
-        public string RangeError
-        {
-            get => _rangeError;
-            private set => SetPropertyChanged(ref _rangeError, value);
-        }
+        public double AppliedMinimum => _minimum;
+
+        public double AppliedMaximum => _maximum;
+
+        public string RangeError => _editedRange.Error;
+        public bool CanApplyRange => _editedRange.IsValid &&
+            (_editedRange.Minimum != _minimum || _editedRange.Maximum != _maximum);
         #endregion
+
         #region Commands
         private ICommand _searchCommand;
         public ICommand SearchCommand => _searchCommand ??= CreateCommand(Search);
@@ -122,8 +126,9 @@ namespace MmsWebLab
         public ICommand OpenReportCommand => _openReportCommand ??= CreateCommand<PreviewMetadata>(OpenReport);
 
         private ICommand _applyRangeCommand;
-        public ICommand ApplyRangeCommand => _applyRangeCommand ??= CreateCommand(ApplyRange);
+        public ICommand ApplyRangeCommand => _applyRangeCommand ??= CreateCommand(ApplyRange, ObserveAvailability(nameof(CanApplyRange), () => CanApplyRange));
         #endregion
+
         #region Constructors
         public LotVariablePreviewModel(Action<PreviewMetadata> openReport)
         {
@@ -137,6 +142,7 @@ namespace MmsWebLab
             Search();
         }
         #endregion
+
         #region Methods
         private void OpenReport(PreviewMetadata metadata)
         {
@@ -288,25 +294,35 @@ namespace MmsWebLab
             QueueStatusUpdate();
         }
 
+        private void SetRangeText(ref string field, string value, [CallerMemberName] string propertyName = null)
+        {
+            if (field == value) return;
+            bool wasApplicable = CanApplyRange;
+            string previousError = RangeError;
+            field = value;
+            _editedRange = ColorRangeInput.Parse(MinimumText, MaximumText);
+            ResourceCleanup.RunAll(
+                () => OnPropertyChanged(propertyName),
+                () => { if (previousError != RangeError) OnPropertyChanged(nameof(RangeError)); },
+                () => { if (wasApplicable != CanApplyRange) OnPropertyChanged(nameof(CanApplyRange)); });
+        }
+
         private void ApplyRange()
         {
-            if (!double.TryParse(MinimumText, NumberStyles.Float, CultureInfo.InvariantCulture, out double min) ||
-                !double.TryParse(MaximumText, NumberStyles.Float, CultureInfo.InvariantCulture, out double max) ||
-                !double.IsFinite(min) || !double.IsFinite(max) || min >= max)
-            {
-                RangeError = "최소값은 최대값보다 작아야 합니다.";
-                return;
-            }
-
-            _minimum = min;
-            _maximum = max;
-            RangeError = null;
-            foreach (var map in _cache.VisibleMaps.ToArray())
-            {
-                map.Colorize(min, max);
-            }
-
-            QueueStatusUpdate();
+            if (!CanApplyRange) return;
+            // Commit the already validated numeric values; do not rebuild for equivalent text edits.
+            _minimum = _editedRange.Minimum;
+            _maximum = _editedRange.Maximum;
+            ResourceCleanup.RunAll(
+                () => OnPropertyChanged(nameof(AppliedMinimum)),
+                () => OnPropertyChanged(nameof(AppliedMaximum)),
+                () => OnPropertyChanged(nameof(CanApplyRange)),
+                () =>
+                {
+                    foreach (var map in _cache.VisibleMaps.ToArray())
+                        map.Colorize(_minimum, _maximum);
+                },
+                QueueStatusUpdate);
         }
 
         public async Task CloseAsync()

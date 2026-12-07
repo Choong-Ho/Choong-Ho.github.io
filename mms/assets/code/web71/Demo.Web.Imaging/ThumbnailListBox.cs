@@ -14,12 +14,17 @@ namespace MmsWebLab
         private ScrollViewer _scrollViewer;
         private readonly PointerClickSequence _pointer = new PointerClickSequence();
 
-        public static bool TracePointerInput { get; set; }
+        public static bool TracePointerInput
+        {
+            get;
+            set;
+        }
         private ButtonBase _first, _previous, _next, _last;
         private bool _pointerInside;
         private bool _keyboardInside;
         private bool _touchDevice;
         #endregion
+
         #region DependencyProperties
         public static readonly DependencyProperty LeftNavigationProperty = DependencyProperty.Register(nameof(LeftNavigation), typeof(Visibility), typeof(ThumbnailListBox), new PropertyMetadata(Visibility.Collapsed));
 
@@ -58,6 +63,7 @@ namespace MmsWebLab
             LostFocus += (sender, args) => { _keyboardInside = false; UpdateNavigation(); };
         }
         #endregion
+
         #region Methods
         public override void OnApplyTemplate()
         {

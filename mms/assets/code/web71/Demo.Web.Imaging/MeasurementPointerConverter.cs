@@ -14,11 +14,12 @@ namespace MmsWebLab
             if (value is MouseButtonEventArgs args && parameter is MeasureDataInfo item)
             {
                 var modifiers = SelectionModifiers.None;
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+                var keys = Keyboard.Modifiers;
+                if ((keys & ModifierKeys.Control) != 0)
                 {
                     modifiers |= SelectionModifiers.Toggle;
                 }
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+                if ((keys & ModifierKeys.Shift) != 0)
                 {
                     modifiers |= SelectionModifiers.Extend;
                 }

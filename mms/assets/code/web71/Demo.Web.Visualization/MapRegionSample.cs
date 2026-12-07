@@ -22,6 +22,7 @@ namespace MmsWebLab
             get;
         }
         #endregion
+
         #region Constructors
         public MapRegionSample(MapPosition position, MapSample[] defects)
         {

@@ -21,6 +21,7 @@ namespace MmsWebLab
         private int _index;
         private bool _initialized;
         #endregion
+
         #region Properties
         private BitmapSource _image;
         public BitmapSource Image
@@ -30,16 +31,25 @@ namespace MmsWebLab
             {
                 if (ReferenceEquals(_image, value)) return;
                 SetPropertyChanged(ref _image, value);
-                OnPropertyChanged(nameof(ImageStatus));
             }
         }
 
-        public string ImageStatus => Image == null ? "원본 이미지 불러오는 중…" : string.Empty;
+        private string _imageStatus = "원본 이미지 불러오는 중…";
+        public string ImageStatus
+        {
+            get => _imageStatus;
+            private set => SetPropertyChanged(ref _imageStatus, value);
+        }
 
-        internal Exception LastRequestError { get; private set; }
+        internal Exception LastRequestError
+        {
+            get;
+            private set;
+        }
 
         public string Label => _rows.Count == 0 ? "원본 이미지 없음" : $"{_index + 1}/{_rows.Count} · {_rows[_index].Label}";
         #endregion
+
         #region Commands
         private ICommand _previousCommand;
         public ICommand PreviousCommand => _previousCommand ??= CreateCommand(() => RequestMove(-1));
@@ -47,12 +57,10 @@ namespace MmsWebLab
         private ICommand _nextCommand;
         public ICommand NextCommand => _nextCommand ??= CreateCommand(() => RequestMove(1));
 
-        private ICommand _retryCommand;
-        public ICommand RetryCommand => _retryCommand ??= CreateCommand(Retry);
-
         private ICommand _navigateCommand;
         public ICommand NavigateCommand => _navigateCommand ??= CreateCommand<int>(RequestMove);
         #endregion
+
         #region Constructors
         // 호출자가 준비한 창 전용 스냅샷의 소유권을 인수한다. 재복제하지 않는다.
         public OriginalImageViewModel(string parent, List<Measurement> rows, int index, ThumbnailImageStore store) : base(parent)
@@ -65,6 +73,7 @@ namespace MmsWebLab
             Subscriptions.Add(Disposable.Create(() => _store.TransportChanged -= OnTransportChanged));
         }
         #endregion
+
         #region Methods
         internal void Initialize()
         {
@@ -83,17 +92,6 @@ namespace MmsWebLab
             {
                 _ = MoveAsync(0);
             }
-        }
-
-        private void Retry()
-        {
-            if (IsDisposed || _rows.Count == 0)
-            {
-                return;
-            }
-
-            _cache.Remove((_rows[_index].Id, _store.HttpMode));
-            _ = MoveAsync(0);
         }
 
         private void RequestMove(int delta)
@@ -127,9 +125,8 @@ namespace MmsWebLab
                 _index = (_index + delta + _rows.Count) % _rows.Count;
                 OnPropertyChanged(nameof(Label));
                 if (IsDisposed || !ReferenceEquals(_pending, request)) return;
-                Image = null;
-                if (IsDisposed || !ReferenceEquals(_pending, request)) return;
-                BitmapSource image = _store.Placeholder;
+                BitmapSource image = null;
+                var finalStatus = ImageFetchStatus.Missing;
                 int direction = delta < 0 ? -1 : 1;
                 while (_rows.Count > 0)
                 {
@@ -139,6 +136,10 @@ namespace MmsWebLab
                     long weight;
                     if (!_cache.TryGet(key, out image, out weight))
                     {
+                        ImageStatus = "원본 이미지 불러오는 중…";
+                        if (IsDisposed || !ReferenceEquals(_pending, request)) return;
+                        Image = null;
+                        if (IsDisposed || !ReferenceEquals(_pending, request)) return;
                         var result = await _store.GetOriginalAsync(row, token);
                         image = result.Image;
                         status = result.Status;
@@ -150,6 +151,7 @@ namespace MmsWebLab
                         return;
                     }
 
+                    finalStatus = status;
                     if (status == ImageFetchStatus.Loaded)
                     {
                         _cache.GetOrAdd(key, image, weight);
@@ -168,8 +170,18 @@ namespace MmsWebLab
 
                 if (!IsDisposed && ReferenceEquals(_pending, request))
                 {
-                    Image = image;
-                    OnPropertyChanged(nameof(Label));
+                    Image = finalStatus == ImageFetchStatus.Loaded ? image : null;
+                    if (IsDisposed || !ReferenceEquals(_pending, request)) return;
+                    ImageStatus = finalStatus switch
+                    {
+                        ImageFetchStatus.Loaded => string.Empty,
+                        ImageFetchStatus.Unavailable => "이미지를 가져오지 못했습니다. 다른 이미지로 이동 후 다시 선택하면 재요청합니다.",
+                        _ => "탐색할 수 있는 이미지가 없습니다."
+                    };
+                    if (!IsDisposed && ReferenceEquals(_pending, request))
+                    {
+                        OnPropertyChanged(nameof(Label));
+                    }
                 }
             }
             catch (OperationCanceledException error) when (token.IsCancellationRequested && error.CancellationToken == token)
@@ -184,7 +196,11 @@ namespace MmsWebLab
                 {
                     try
                     {
-                        Image = _store.Placeholder;
+                        Image = null;
+                        if (!IsDisposed && ReferenceEquals(_pending, request))
+                        {
+                            ImageStatus = "이미지 요청 오류. 다른 이미지로 이동 후 다시 선택하면 재요청합니다.";
+                        }
                     }
                     catch (Exception recovery)
                     {

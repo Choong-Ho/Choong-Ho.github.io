@@ -15,6 +15,7 @@ namespace IndependentDemo.Imaging
         private readonly MeasureDataProvider _provider;
         private Action<ThumbnailViewModel, MeasureDataInfo> _openOriginal;
         #endregion
+
         #region Properties
         public int JobID
         {
@@ -100,11 +101,13 @@ namespace IndependentDemo.Imaging
             }
         }
         #endregion
+
         #region Events
         public event Action<ThumbnailViewModel, int[], bool> SelectionRequested;
 
         public event Action ClearRequested;
         #endregion
+
         #region Commands
         private ICommand _imageInputCommand;
         public ICommand ImageInputCommand => _imageInputCommand ??=
@@ -117,6 +120,7 @@ namespace IndependentDemo.Imaging
         public ICommand NavigateCommand => _navigateCommand ?? (_navigateCommand = CreateCommand<(ListNavigation Action, SelectionModifiers Modifiers, int PageSize)>(
             request => Navigate(request.Action, request.Modifiers, request.PageSize)));
         #endregion
+
         #region Constructors
         public ThumbnailViewModel(string parentGUID, Measurement[] rows, MeasureDataProvider provider,
             Action<ThumbnailViewModel, MeasureDataInfo> openOriginal) : base(parentGUID)
@@ -131,6 +135,7 @@ namespace IndependentDemo.Imaging
             SetMeasures(rows, _defaultStatistics);
         }
         #endregion
+
         #region Methods
         // 원래 정렬된 그룹에서 필요한 표시 집합만 만든다. 전체 복원과 동일 투영은 기존 배열을 재사용한다.
         public void ApplyProjection(Func<Measurement, bool> include)

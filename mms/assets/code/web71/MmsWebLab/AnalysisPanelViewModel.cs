@@ -10,6 +10,7 @@ namespace IndependentDemo.Desktop
         #region Fields
         private readonly ScopedSelectionLink _link;
         #endregion
+
         #region Events
         public event Action Changed
         {
@@ -17,10 +18,12 @@ namespace IndependentDemo.Desktop
             remove => _link.Changed -= value;
         }
         #endregion
+
         #region Commands
         private ICommand _selectCommand;
         public ICommand SelectCommand => _selectCommand ?? (_selectCommand = CreateCommand<(int[] Ids, bool Toggle)>(request => Select(request.Ids, request.Toggle)));
         #endregion
+
         #region Constructors
         protected AnalysisPanelViewModel(string parent, Type view, string header, ReportMessageBus bus) : base(parent, view, header, false)
         {
@@ -29,6 +32,7 @@ namespace IndependentDemo.Desktop
             Subscriptions.Add(_link);
         }
         #endregion
+
         #region Methods
         protected virtual void OnReceived(AnalysisChanged message)
         {

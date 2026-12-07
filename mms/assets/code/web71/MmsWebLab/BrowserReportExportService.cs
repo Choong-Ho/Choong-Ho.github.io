@@ -19,12 +19,14 @@ namespace MmsWebLab
         private readonly SynchronousDisposal _disposal = new SynchronousDisposal();
         private Task _close;
         #endregion
+
         #region Constructors
         public BrowserReportExportService(Action<string> execute)
         {
             _execute = execute ?? throw new ArgumentNullException(nameof(execute));
         }
         #endregion
+
         #region Methods
         public Task ExportAsync(AnalysisState state)
         {

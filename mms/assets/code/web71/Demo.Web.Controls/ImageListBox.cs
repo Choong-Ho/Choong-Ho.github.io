@@ -1,11 +1,10 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace MmsWebLab
 {
     // WPF의 ImageListBox.ItemApplied에 해당하는 컨테이너 적용 시점. 업무 명령은 VM에서 제공한다.
-    public class ImageListBox : ListBox
+    public class ImageListBox : PagedListBox
     {
         #region Properties
         public static readonly DependencyProperty FocusTargetProperty = DependencyProperty.Register(nameof(FocusTarget), typeof(object), typeof(ImageListBox), new PropertyMetadata(null, FocusChanged));
@@ -33,13 +32,7 @@ namespace MmsWebLab
         }
 
         #endregion
-        #region Constructors
-        public ImageListBox()
-        {
-            DefaultStyleKey = typeof(ListBox);
-        }
 
-        #endregion
         #region Methods
         protected override void PrepareContainerForItemOverride(DependencyObject element, object item)
         {

@@ -17,6 +17,7 @@ namespace IndependentDemo.Core
         private bool _closing;
 
         #endregion
+
         #region Constructors
         public TabLifetime(Action verifyAccess)
         {
@@ -24,6 +25,7 @@ namespace IndependentDemo.Core
         }
 
         #endregion
+
         #region Methods
         public void Own(IDisposable resource)
         {

@@ -25,6 +25,7 @@ namespace MmsWebLab
             DataContextChanged += (sender, args) => OnDataContextChanged();
         }
         #endregion
+
         #region Methods
         private void OnDataContextChanged()
         {

@@ -3,7 +3,8 @@
     xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
                     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
                     xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
-                    xmlns:imaging="clr-namespace:MmsWebLab;assembly=Demo.Web.Imaging">
+                    xmlns:imaging="clr-namespace:MmsWebLab;assembly=Demo.Web.Imaging"
+                    xmlns:viz="clr-namespace:MmsWebLab;assembly=Demo.Web.Visualization">
     <PathGeometry x:Key="NavigatePrevious">
         <PathFigure StartPoint="11,0" IsClosed="True">
             <LineSegment Point="0,6" />
@@ -39,14 +40,60 @@
         </PathFigure>
     </PathGeometry>
     <imaging:MeasurementPointerConverter x:Key="MeasurementPointerInput" />
+    <viz:ColorScaleBrushConverter x:Key="ColorScaleBrush" />
     <SolidColorBrush x:Key="LabInk" Color="#273341" />
     <SolidColorBrush x:Key="LabMuted" Color="#526477" />
     <SolidColorBrush x:Key="LabSurface" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="LabPanel" Color="#F1F5F9" />
-    <SolidColorBrush x:Key="LabBorder" Color="#CDD8E2" />
+    <SolidColorBrush x:Key="LabPanel" Color="#F3F5F7" />
+    <SolidColorBrush x:Key="LabBorder" Color="#BFCAD4" />
     <SolidColorBrush x:Key="LabAccent" Color="#0C74C5" />
     <SolidColorBrush x:Key="LabAccentText" Color="#FFFFFF" />
     <SolidColorBrush x:Key="LabError" Color="#A4262C" />
+    <SolidColorBrush x:Key="LabHeader" Color="#E7EBF0" />
+    <SolidColorBrush x:Key="LabGridLine" Color="#E1E6EB" />
+    <SolidColorBrush x:Key="LabSelection" Color="#B1D6F0" />
+    <SolidColorBrush x:Key="LabStatusSurface" Color="#EEF5FB" />
+    <Style x:Key="LabFieldGroup" TargetType="StackPanel">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Margin" Value="0,2,8,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="LabFieldLabel" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+    <Style x:Key="LabColorScale" TargetType="Border">
+        <Setter Property="Width" Value="124" />
+        <Setter Property="Height" Value="10" />
+        <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="6,0" />
+    </Style>
+    <Style x:Key="LabSectionHeader" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource LabHeader}" />
+        <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="8,5" />
+    </Style>
+    <Style x:Key="LabSectionHeaderText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource LabInk}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="LabMetricLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{StaticResource LabMuted}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="LabMetricValue" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{StaticResource LabInk}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <Style TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13" />
@@ -63,8 +110,8 @@
         <Setter Property="Background" Value="{StaticResource LabSurface}" />
         <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="12" />
-        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="CornerRadius" Value="0" />
     </Style>
     <Style TargetType="Button">
         <Setter Property="Background" Value="{StaticResource LabSurface}" />
@@ -142,6 +189,9 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Padding" Value="7,3,27,3" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style TargetType="TextBox">
         <Setter Property="FontFamily" Value="Segoe UI" />
@@ -197,7 +247,7 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="TemplateTopSelected" Visibility="Collapsed">
-                            <Border Background="#EAF3FA" CornerRadius="4,4,0,0"/>
+                            <Border Background="{StaticResource LabStatusSurface}"/>
                             <Border Height="3" VerticalAlignment="Bottom" Background="{StaticResource LabAccent}"/>
                             <ContentControl x:Name="HeaderTopSelected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" FontWeight="Bold"/>
                         </Grid>
@@ -247,13 +297,13 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="TemplateTopSelected" Visibility="Collapsed" Background="White">
-                            <Border BorderThickness="1,1,1,0" BorderBrush="#91A9BF" Background="White" CornerRadius="5,5,0,0"/>
-                            <Border Height="3" VerticalAlignment="Top" Background="{StaticResource LabAccent}" CornerRadius="4,4,0,0"/>
+                            <Border BorderThickness="1,1,1,0" BorderBrush="{StaticResource LabBorder}" Background="{StaticResource LabSurface}"/>
+                            <Border Height="3" VerticalAlignment="Top" Background="{StaticResource LabAccent}" />
                             <ContentControl x:Name="HeaderTopSelected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" FontWeight="SemiBold" IsTabStop="False"/>
                         </Grid>
                         <Grid x:Name="TemplateTopUnselected" Visibility="Collapsed">
-                            <Border x:Name="UnselectedBorder" Background="#E9EEF3" BorderBrush="#D2DCE5" BorderThickness="1" CornerRadius="5,5,0,0"/>
-                            <Border x:Name="DocumentHover" Background="#D9E7F2" Opacity="0" CornerRadius="5,5,0,0"/>
+                            <Border x:Name="UnselectedBorder" Background="{StaticResource LabHeader}" BorderBrush="{StaticResource LabBorder}" BorderThickness="1"/>
+                            <Border x:Name="DocumentHover" Background="#D9E7F2" Opacity="0"/>
                             <ContentControl x:Name="HeaderTopUnselected" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsTabStop="False" Opacity="0.84"/>
                         </Grid>
                         <Border x:Name="FocusVisualElement" BorderBrush="{StaticResource LabAccent}" BorderThickness="1" Margin="2" Opacity="0" IsHitTestVisible="False"/>
@@ -300,7 +350,8 @@
                     a11y:BrowserAccessibility.Name="탭 닫기"/>
         </StackPanel>
     </DataTemplate>
-    <imaging:ThumbnailSelectionBrushConverter x:Key="ThumbnailSelectionBrush" NormalBrush="{StaticResource LabSurface}" SelectedBrush="#B1D6F0" />
+    <imaging:ThumbnailSelectionBrushConverter x:Key="ThumbnailSelectionBrush" NormalBrush="{StaticResource LabSurface}" SelectedBrush="{StaticResource LabSelection}" />
+    <imaging:ThumbnailSelectionBrushConverter x:Key="ThumbnailKeyboardBrush" NormalBrush="Transparent" SelectedBrush="{StaticResource LabAccent}" />
     <Style x:Key="NavigationStyle" TargetType="controls:PathRepeatButton">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="30" />
@@ -439,7 +490,7 @@
         <VirtualizingStackPanel Orientation="Vertical"/>
     </ItemsPanelTemplate>
     <Style x:Key="ThumbnailGroupContainer" TargetType="ListBoxItem">
-        <Setter Property="Height" Value="252"/>
+        <Setter Property="Height" Value="216"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
@@ -456,49 +507,195 @@
     <ItemsPanelTemplate x:Key="DetailRowPanel">
         <VirtualizingStackPanel Orientation="Vertical"/>
     </ItemsPanelTemplate>
+    <Style x:Key="DetailSortHeader" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource LabInk}" />
+        <Setter Property="Background" Value="{StaticResource LabHeader}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="MouseOver"><Storyboard><DoubleAnimation Storyboard.TargetName="SortHighlight" Storyboard.TargetProperty="Opacity" To="0.65" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Pressed"><Storyboard><DoubleAnimation Storyboard.TargetName="SortHighlight" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Disabled"><Storyboard><DoubleAnimation Storyboard.TargetName="SortContent" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0:0:0"/></Storyboard></VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Focused"><Storyboard><DoubleAnimation Storyboard.TargetName="SortFocus" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0"/></Storyboard></VisualState>
+                                <VisualState x:Name="Unfocused" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource LabBorder}" BorderThickness="0,0,1,1" />
+                        <Border x:Name="SortHighlight" Background="{StaticResource LabSelection}" Opacity="0" IsHitTestVisible="False" />
+                        <ContentPresenter x:Name="SortContent" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="SortFocus" BorderBrush="{StaticResource LabAccent}" BorderThickness="1" Margin="2" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Keep the native ChildWindow parts: the framework owns close, drag and popup lifetime. -->
+    <Style x:Key="OriginalImageWindowStyle" TargetType="ChildWindow">
+        <Setter Property="Background" Value="{StaticResource LabSurface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource LabBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ChildWindow">
+                    <Grid x:Name="Root">
+                        <Grid x:Name="Overlay" Background="Transparent" IsHitTestVisible="False" />
+                        <Grid x:Name="ContentRoot" HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalAlignment}" RenderTransformOrigin="0.5,0.5"
+                              Width="{TemplateBinding Width}" Height="{TemplateBinding Height}">
+                            <Grid.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform />
+                                    <SkewTransform />
+                                    <RotateTransform />
+                                    <TranslateTransform />
+                                </TransformGroup>
+                            </Grid.RenderTransform>
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="38" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border x:Name="Chrome" Style="{StaticResource LabSectionHeader}" Padding="10,3">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="32" />
+                                            </Grid.ColumnDefinitions>
+                                            <ContentControl Content="{TemplateBinding Title}" FontWeight="SemiBold"
+                                                            IsTabStop="False" VerticalContentAlignment="Center" />
+                                            <Button x:Name="CloseButton" Grid.Column="1" Width="30" Height="30" Padding="6"
+                                                    a11y:BrowserAccessibility.Name="원본 이미지 창 닫기" ToolTipService.ToolTip="창 닫기">
+                                                <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Stroke="{StaticResource LabInk}"
+                                                      StrokeThickness="1.6" Stretch="Uniform" Width="12" Height="12" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                    <ContentPresenter x:Name="ContentPresenter" Grid.Row="1"
+                                                      Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="LabHint" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource LabMuted}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style x:Key="DetailRowContainer" TargetType="ListBoxItem">
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="FocusStates">
+                                <VisualState x:Name="Unfocused" />
+                                <VisualState x:Name="Focused">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="RowFocus" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <Border x:Name="RowFocus" BorderBrush="{StaticResource LabAccent}" BorderThickness="1" IsHitTestVisible="False" Opacity="0" />
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Report selection is shared with the map/chart. There is no second checkbox selection state. -->
+    <Style x:Key="DetailCell" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
     <DataTemplate x:Key="DetailRowTemplate">
-        <Grid Margin="4,0" MinHeight="30" Opacity="{Binding DetailOpacity, Mode=OneWay}"
-            Background="{Binding IsDataSelected, Mode=OneWay, Converter={StaticResource ThumbnailSelectionBrush}}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="50"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <CheckBox IsChecked="{Binding IsDataSelected, Mode=OneWay}"
-                IsEnabled="{Binding CanSelect, Mode=OneWay}"
-                Command="{Binding DetailSelectCommand, Mode=OneWay}" CommandParameter="{Binding Mode=OneWay}"/>
-            <Grid Grid.Column="1" Background="Transparent">
-                <i:Interaction.Triggers>
-                    <i:EventTrigger EventName="MouseLeftButtonDown">
-                        <i:InvokeCommandAction Command="{Binding DetailInputCommand, Mode=OneWay}"
-                            EventArgsConverter="{StaticResource MeasurementPointerInput}" EventArgsConverterParameter="{Binding Mode=OneWay}"/>
-                    </i:EventTrigger>
-                </i:Interaction.Triggers>
+        <Border MinHeight="28" BorderBrush="{StaticResource LabGridLine}" BorderThickness="0,0,0,1"
+                Opacity="{Binding DetailOpacity, Mode=OneWay}"
+                Background="{Binding IsDataSelected, Mode=OneWay, Converter={StaticResource ThumbnailSelectionBrush}}">
+            <i:Interaction.Triggers>
+                <i:EventTrigger EventName="MouseLeftButtonDown">
+                    <i:InvokeCommandAction Command="{Binding DetailInputCommand, Mode=OneWay}"
+                        EventArgsConverter="{StaticResource MeasurementPointerInput}"
+                        EventArgsConverterParameter="{Binding Mode=OneWay}" />
+                </i:EventTrigger>
+            </i:Interaction.Triggers>
+            <Grid Margin="4,0" Background="Transparent">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1.3*" />
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="0.8*" />
+                    <ColumnDefinition Width="0.8*" />
+                    <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="0.8*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding ImageName, Mode=OneWay}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding LotName, Mode=OneWay}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding JobID, Mode=OneWay}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="3" Text="{Binding Data.Die, Mode=OneWay}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="4" Text="{Binding CDText, Mode=OneWay}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="5" Text="{Binding Data.GroupNumber, Mode=OneWay}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding ImageName, Mode=OneWay}" Style="{StaticResource DetailCell}" />
+                <TextBlock Grid.Column="1" Text="{Binding LotName, Mode=OneWay}" Style="{StaticResource DetailCell}" />
+                <TextBlock Grid.Column="2" Text="{Binding JobID, Mode=OneWay}" Style="{StaticResource DetailCell}" />
+                <TextBlock Grid.Column="3" Text="{Binding Data.Die, Mode=OneWay}" Style="{StaticResource DetailCell}" />
+                <TextBlock Grid.Column="4" Text="{Binding CDText, Mode=OneWay}" Style="{StaticResource DetailCell}" />
+                <TextBlock Grid.Column="5" Text="{Binding Data.GroupNumber, Mode=OneWay}" Style="{StaticResource DetailCell}" />
             </Grid>
-        </Grid>
+        </Border>
     </DataTemplate>
+    <Style x:Key="PreviewTileContainer" TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="MouseOver">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverBorder" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="SelectionStates">
+                                <VisualState x:Name="Unselected" />
+                                <VisualState x:Name="Selected">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectionBorder" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0" />
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="SelectedUnfocused">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectionBorder" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0" />
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <Border x:Name="HoverBorder" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" Margin="3" Opacity="0" IsHitTestVisible="False" />
+                        <Border x:Name="SelectionBorder" BorderBrush="{StaticResource LabAccent}" BorderThickness="2" Margin="3" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

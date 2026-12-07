@@ -14,6 +14,7 @@ namespace IndependentDemo.Core
         private static readonly uint[] CrcTable = CreateCrcTable();
         private static readonly byte[] Signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
         #endregion
+
         #region Methods
         public static MemoryStream Encode(int[] pixels, int width, int height)
         {

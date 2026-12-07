@@ -12,6 +12,7 @@ namespace IndependentDemo.Foundation
         private BitmapImage _source = new BitmapImage();
         private int[] _pixels;
         #endregion
+
         #region Properties
         public int PixelWidth
         {
@@ -47,6 +48,7 @@ namespace IndependentDemo.Foundation
             private set;
         }
         #endregion
+
         #region Constructors
         public RasterSurface(int width, int height)
         {
@@ -59,6 +61,7 @@ namespace IndependentDemo.Foundation
             _ = checked(width * height);
         }
         #endregion
+
         #region Methods
         public void Publish()
         {

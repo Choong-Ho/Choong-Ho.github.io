@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -21,6 +20,7 @@ namespace MmsWebLab
         private readonly Dictionary<MapPosition, Bucket> _buckets = new Dictionary<MapPosition, Bucket>();
         private readonly List<MapPosition> _order = new List<MapPosition>();
         #endregion
+
         #region Properties
         public MapSample[] Samples
         {
@@ -43,6 +43,7 @@ namespace MmsWebLab
             get;
         } = new Dictionary<MapSample, MapRegionSample>();
         #endregion
+
         #region Methods
         public static MapSampleBuilder Build(IEnumerable<Measurement> rows, bool die)
         {

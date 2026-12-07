@@ -22,6 +22,7 @@ namespace IndependentDemo.Core
         private bool _publishingChange;
         private Queue<Action> _deferredChanges;
         #endregion
+
         #region Properties
         public IEnumerable<Measurement> All => _catalog.Rows;
 
@@ -61,9 +62,11 @@ namespace IndependentDemo.Core
 
         public IEnumerable<Measurement> Eligible => _catalog.Enumerate(Lot, Die);
         #endregion
+
         #region Events
         public event Action<SelectionDelta> Changed;
         #endregion
+
         #region Constructors
         public AnalysisState(int count, int seed = 0) : this(new MeasurementCatalog(ValidateCount(count), seed))
         {
@@ -77,6 +80,7 @@ namespace IndependentDemo.Core
             _eligibleCount = catalog.Rows.Length;
         }
         #endregion
+
         #region Methods
         public static async Task<AnalysisState> CreateAsync(int count, int seed, CancellationToken token)
         {
@@ -298,6 +302,7 @@ namespace IndependentDemo.Core
 
         private void ClearSelection(SelectionDelta delta)
         {
+            delta.ClearedAllSelection = _selected.Count != 0;
             foreach (int id in _selected)
             {
                 delta.Remove(id);

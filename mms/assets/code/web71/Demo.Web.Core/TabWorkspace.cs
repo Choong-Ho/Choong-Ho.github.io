@@ -24,6 +24,7 @@ namespace IndependentDemo.Core
         private readonly WorkspaceItems _notifications;
 
         #endregion
+
         #region Constructors
         public TabWorkspace(Action verifyAccess, int maxOpen = 12)
         {
@@ -39,6 +40,7 @@ namespace IndependentDemo.Core
         }
 
         #endregion
+
         #region Properties
         public ReadOnlyObservableCollection<TabEntry<T>> Items
         {
@@ -86,6 +88,7 @@ namespace IndependentDemo.Core
         public int ClosingCount => _closing.Count;
 
         #endregion
+
         #region Events
         // View 호스트는 세션 종료 전에 화면 콘텐츠를 동기적으로 분리한다.
         public event Action<TabEntry<T>> Releasing;
@@ -537,8 +540,10 @@ namespace IndependentDemo.Core
         {
             private List<Exception> _errors;
 
+            #region Events
             protected override event NotifyCollectionChangedEventHandler CollectionChanged;
             protected override event PropertyChangedEventHandler PropertyChanged;
+            #endregion
 
             public WorkspaceItems(ObservableCollection<TabEntry<T>> source) : base(source)
             {

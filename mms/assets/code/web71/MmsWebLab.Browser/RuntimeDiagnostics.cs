@@ -30,6 +30,9 @@ namespace MmsWebLab.Browser
             ThumbnailListBox.TracePointerInput = enabled;
 
         [JSExport]
+        public static void TraceChartModeTransitions(bool enabled) => MmsWebLab.DistributionPlot.TraceModeTransitions = enabled;
+
+        [JSExport]
         public static int RetainedRasterBytes() => ReportLifetimeDiagnostics.RetainedRasterBytes();
 
         [JSExport]

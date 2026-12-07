@@ -15,6 +15,7 @@ namespace IndependentDemo.Search
         private CancellationTokenSource _search;
         private readonly HashSet<Task> _pendingSearches = new HashSet<Task>();
         #endregion
+
         #region Properties
         public string Field
         {
@@ -47,6 +48,7 @@ namespace IndependentDemo.Search
 
         protected StandardData[] AllItems => _all;
         #endregion
+
         #region Constructors
         protected StandardDataFinderViewModel(string parentGUID, string field, IEnumerable<string> values) : base(parentGUID)
         {
@@ -55,6 +57,7 @@ namespace IndependentDemo.Search
             _visible = _all;
         }
         #endregion
+
         #region Methods
         // 연속 검색에서 취소된 이전 작업의 결과가 최신 화면을 덮어쓰지 못하게 한다.
         private void StartSearch(string keyword)

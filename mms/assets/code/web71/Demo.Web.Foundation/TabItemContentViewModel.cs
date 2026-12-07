@@ -54,6 +54,7 @@ namespace IndependentDemo.Foundation
             set;
         }
         #endregion
+
         #region Constructors
         protected TabItemContentViewModel(string parentGUID, Type viewType, string header, bool isDefault, bool isRemoveView = true)
         {
@@ -64,6 +65,7 @@ namespace IndependentDemo.Foundation
             IsDefault = isDefault;
         }
         #endregion
+
         #region Methods
         public virtual Task CloseAsync() => DisposeAndWaitAsync();
         #endregion

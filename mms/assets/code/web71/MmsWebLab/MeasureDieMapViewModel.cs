@@ -1,4 +1,3 @@
-using IndependentDemo.Visualization;
 using MmsWebLab;
 
 namespace IndependentDemo.Desktop

@@ -12,6 +12,7 @@ namespace IndependentDemo.Imaging
         private readonly MeasureDataProvider _provider;
         private readonly MeasurementOrder _order;
         #endregion
+
         #region Properties
         public int Count => _rows.Length;
 
@@ -35,6 +36,7 @@ namespace IndependentDemo.Imaging
             set => throw new NotSupportedException();
         }
         #endregion
+
         #region Constructors
         public MeasureDataList(Measurement[] rows, MeasureDataProvider provider, MeasurementOrder order = null)
         {
@@ -43,6 +45,7 @@ namespace IndependentDemo.Imaging
             _order = order;
         }
         #endregion
+
         #region Methods
         public MeasureDataList Sort(MeasurementSortColumn column)
         {

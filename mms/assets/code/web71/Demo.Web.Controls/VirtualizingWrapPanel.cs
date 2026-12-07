@@ -19,6 +19,7 @@ namespace MmsWebLab
         private double _extentHeight;
         private ScrollViewer _scrollOwner;
         #endregion
+
         #region DependencyProperties
         public static readonly DependencyProperty ItemWidthProperty = DependencyProperty.Register(nameof(ItemWidth), typeof(double), typeof(VirtualizingWrapPanel), new PropertyMetadata(198d, OnItemSizeChanged));
 
@@ -36,6 +37,7 @@ namespace MmsWebLab
             set => SetValue(ItemHeightProperty, value);
         }
         #endregion
+
         #region Properties
         public bool CanHorizontallyScroll
         {
@@ -80,6 +82,7 @@ namespace MmsWebLab
 
         private double CardHeight => ValidSize(ItemHeight, 280);
         #endregion
+
         #region Methods
         private static double ValidSize(double value, double fallback) => double.IsFinite(value) && value > 0 ? value : fallback;
 

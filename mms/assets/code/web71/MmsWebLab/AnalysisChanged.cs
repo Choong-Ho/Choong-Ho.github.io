@@ -30,6 +30,7 @@ namespace IndependentDemo.Desktop
             get;
         }
         #endregion
+
         #region Constructors
         public AnalysisChanged(string parent, string source, int count, bool isSelection, SelectionDelta delta)
         {

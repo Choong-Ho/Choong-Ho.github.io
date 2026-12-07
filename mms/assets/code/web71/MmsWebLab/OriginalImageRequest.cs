@@ -19,6 +19,7 @@ namespace IndependentDemo.Desktop
             get;
         }
         #endregion
+
         #region Constructors
         public OriginalImageRequest(string parent, int measurementId, int jobId)
         {

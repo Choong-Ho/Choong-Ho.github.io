@@ -13,6 +13,7 @@ namespace MmsWebLab
         private readonly Action _release;
         private bool _disposed;
         #endregion
+
         #region Properties
         public PreviewMetadata Metadata
         {
@@ -35,6 +36,7 @@ namespace MmsWebLab
             get;
         }
         #endregion
+
         #region Constructors
         public Preview(PreviewMetadata metadata, Func<WaferMapViewModel> acquire, Action release, ICommand openCommand)
         {
@@ -44,6 +46,7 @@ namespace MmsWebLab
             OpenCommand = openCommand;
         }
         #endregion
+
         #region Methods
         public void SetView()
         {

@@ -5,7 +5,7 @@
     x:Class="MmsWebLab.MapOptionsDialogView">
     <StackPanel Margin="14">
         <TextBlock
-            Text="맵 표시 설정"
+            Text="표시 옵션"
             FontWeight="Bold"
             FontSize="16" />
         <TextBlock Text="표시 모드" Margin="0,8,0,2"/>
@@ -21,15 +21,16 @@
                 Margin="6,0"
                 Text="{Binding MaximumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         </StackPanel>
+        <TextBlock Text="{Binding RangeError, Mode=OneWay}" Style="{StaticResource LabHint}" Foreground="{StaticResource LabError}" MinHeight="17" Margin="0,3,0,0"/>
         <TextBlock Text="보간 해상도" Margin="0,6,0,2"/>
         <ComboBox a11y:BrowserAccessibility.Name="Dialog 보간 해상도" ItemsSource="{Binding Resolutions, Mode=OneTime}" SelectedItem="{Binding Resolution, Mode=TwoWay}"/>
         <StackPanel
             Orientation="Horizontal"
             HorizontalAlignment="Right"
             Margin="0,14,0,0">
-            <Button Content="확인" Command="{Binding ConfirmCommand, Mode=OneWay}"/>
+            <Button Content="확인" a11y:BrowserAccessibility.Name="맵 설정 확인" Command="{Binding ConfirmCommand, Mode=OneWay}"/>
             <Button
-                Content="취소"
+                Content="취소" a11y:BrowserAccessibility.Name="맵 설정 취소"
                 Margin="6,0,0,0"
                 Command="{Binding CancelCommand, Mode=OneWay}" />
         </StackPanel>

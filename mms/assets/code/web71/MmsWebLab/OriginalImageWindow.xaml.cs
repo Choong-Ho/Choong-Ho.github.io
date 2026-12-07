@@ -53,6 +53,13 @@ namespace MmsWebLab
             BrowserViewport.PlaceInVisibleViewport(_contentRoot);
         }
 
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            // 닫기가 취소되지 않은 경우 DOM 분리 전에 입력 소유권을 해제한다.
+            if (!e.Cancel) DetachInput();
+        }
+
         private void OnContentUnloaded(object sender, RoutedEventArgs e) => DetachInput();
 
         internal void DetachInput()
@@ -63,18 +70,6 @@ namespace MmsWebLab
             _input = null;
             input?.Dispose();
         }
-
-        private void OnImageEnter(object sender, MouseEventArgs args) => SetNavigationVisibility(Visibility.Visible);
-
-        private void OnImageLeave(object sender, MouseEventArgs args) => SetNavigationVisibility(Visibility.Collapsed);
-
-        private void SetNavigationVisibility(Visibility visibility)
-        {
-            PreviousButton.Visibility = visibility;
-            NextButton.Visibility = visibility;
-        }
-
-        private void CloseClick(object sender, RoutedEventArgs args) => Close();
 
         private void OnBrowserKey(string key)
         {

@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using IndependentDemo.Core;
 using System.Windows;
 using System.Windows.Controls;
-using IndependentDemo.Desktop;
 
 namespace MmsWebLab
 {
@@ -27,6 +26,7 @@ namespace MmsWebLab
             new List<WeakReference<IndependentDemo.Imaging.MeasureDataProvider>>();
 
         #endregion
+
         #region Methods
         public static void Begin()
         {

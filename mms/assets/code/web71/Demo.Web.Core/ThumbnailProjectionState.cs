@@ -64,9 +64,18 @@ namespace IndependentDemo.Core
                 RestoreDefault = restoreDefault;
             }
 
-            public bool SelectedOnly { get; }
-            public IReadOnlySet<int> ChangedJobs { get; }
-            public bool RestoreDefault { get; }
+            public bool SelectedOnly
+            {
+                get;
+            }
+            public IReadOnlySet<int> ChangedJobs
+            {
+                get;
+            }
+            public bool RestoreDefault
+            {
+                get;
+            }
 
             public bool Includes(AnalysisState state, Measurement row) =>
                 !state.IsExcluded(row.Id) &&

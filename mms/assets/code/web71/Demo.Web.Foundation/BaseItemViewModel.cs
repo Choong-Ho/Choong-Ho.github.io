@@ -16,6 +16,7 @@ namespace IndependentDemo.Foundation
             get;
         } = Guid.NewGuid().ToString();
         #endregion
+
         #region Constructors
         protected BaseItemViewModel(string parentGUID)
         {

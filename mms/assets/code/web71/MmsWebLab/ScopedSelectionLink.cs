@@ -14,11 +14,13 @@ namespace IndependentDemo.Desktop
         private ReportMessageBus _bus;
         private bool _disposed;
         #endregion
+
         #region Events
         public event Action<AnalysisChanged> Received;
 
         public event Action Changed;
         #endregion
+
         #region Constructors
         public ScopedSelectionLink(string parent, string current, ReportMessageBus bus)
         {
@@ -38,6 +40,7 @@ namespace IndependentDemo.Desktop
             });
         }
         #endregion
+
         #region Methods
         private void Receive(AnalysisChanged message)
         {

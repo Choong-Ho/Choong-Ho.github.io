@@ -39,6 +39,7 @@ namespace IndependentDemo.Imaging
         private readonly string _imageRoot;
         private readonly bool _dynamicImageService;
         #endregion
+
         #region Properties
         private int _size = 100;
         public int Size
@@ -149,11 +150,13 @@ namespace IndependentDemo.Imaging
             get;
         }
         #endregion
+
         #region Events
         public event Action ModeChanged;
 
         public event Action TransportChanged;
         #endregion
+
         #region Constructors
         public ThumbnailImageStore(Action changed)
         {
@@ -167,6 +170,7 @@ namespace IndependentDemo.Imaging
             Placeholder = GetPlaceholder();
         }
         #endregion
+
         #region Methods
         public void Realize()
         {

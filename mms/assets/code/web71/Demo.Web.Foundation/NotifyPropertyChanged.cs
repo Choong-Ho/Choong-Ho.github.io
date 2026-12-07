@@ -11,6 +11,7 @@ namespace IndependentDemo.Foundation
         #region Events
         public event PropertyChangedEventHandler PropertyChanged;
         #endregion
+
         #region Methods
         protected void SetPropertyChanged<T>(ref T field, T value, [CallerMemberName] string name = null)
         {

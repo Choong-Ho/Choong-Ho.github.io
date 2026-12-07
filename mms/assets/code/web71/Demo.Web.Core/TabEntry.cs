@@ -9,6 +9,7 @@ namespace IndependentDemo.Core
         #region Fields
         private Func<T> _factory;
         #endregion
+
         #region Properties
         public string Key
         {
@@ -33,6 +34,7 @@ namespace IndependentDemo.Core
 
         public bool IsRealized => Session != null;
         #endregion
+
         #region Constructors
         internal TabEntry(string key, string title, bool isPinned, Func<T> factory)
         {
@@ -50,6 +52,7 @@ namespace IndependentDemo.Core
             IsPinned = session.IsPinned;
         }
         #endregion
+
         #region Methods
         internal T CreateSession() => _factory();
 

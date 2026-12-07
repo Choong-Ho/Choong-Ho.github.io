@@ -1,7 +1,6 @@
 using System;
 using System.Windows;
 using IndependentDemo.Core;
-using IndependentDemo.Foundation;
 
 namespace MmsWebLab
 {

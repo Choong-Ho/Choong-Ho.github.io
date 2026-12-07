@@ -4,6 +4,7 @@
     xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
     xmlns:search="clr-namespace:MmsWebLab;assembly=Demo.Web.Search"
     xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
+    xmlns:ei="clr-namespace:Microsoft.Expression.Interactivity.Core;assembly=OpenSilver.Expression.Interactions"
     xmlns:local="clr-namespace:MmsWebLab"
     xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
     x:Class="MmsWebLab.PreviewWorkspaceView"
@@ -13,6 +14,11 @@
         <local:PreviewDoubleClickConverter x:Key="PreviewDoubleClick"/>
     </UserControl.Resources>
     <StackPanel Margin="12">
+        <Border Style="{StaticResource LabSectionHeader}" Margin="0,0,0,6">
+            <TextBlock Text="계측 데이터 검색 조건" Style="{StaticResource LabSectionHeaderText}" />
+        </Border>
+        <TextBlock Text="조건 목록에서 필요한 값을 클릭해 선택한 뒤 검색합니다. 선택된 값은 파란 배경으로 표시됩니다."
+                   Style="{StaticResource LabHint}" Margin="0,0,0,5" />
         <ItemsControl ItemsSource="{Binding Finders, Mode=OneTime}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -25,39 +31,68 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <WrapPanel Orientation="Horizontal" Margin="0,10">
+        <WrapPanel Orientation="Horizontal" Margin="0,6,0,8">
             <Button
                 Content="검색"
                 Command="{Binding SearchCommand, Mode=OneWay}"
                 Padding="12,5"
                 Background="{StaticResource LabAccent}"
                 Foreground="{StaticResource LabAccentText}" />
-            <Button
-                Content="이전 페이지"
-                Margin="8,0" Click="PreviousPageClick" />
-            <Button
-                Content="다음 페이지" Click="NextPageClick" />
-            <TextBlock Text="{Binding PreviewStatus, Mode=OneWay}" TextWrapping="Wrap" Margin="12,5"/>
         </WrapPanel>
+        <TextBlock Text="{Binding PreviewStatus, Mode=OneWay}" Style="{StaticResource LabHint}" Margin="0,0,0,6" />
         <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <TextBlock Text="팔레트" Margin="4"/>
-            <ComboBox
-                Width="90"
-                a11y:BrowserAccessibility.Name="CDU 팔레트"
-                ItemsSource="{Binding Palettes, Mode=OneTime}"
-                SelectedItem="{Binding Palette, Mode=TwoWay}" />
-            <TextBlock Text="최소" Margin="8,4"/>
-            <TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최소" Text="{Binding MinimumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            <TextBlock Text="최대" Margin="8,4"/>
-            <TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최대" Text="{Binding MaximumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            <StackPanel Style="{StaticResource LabFieldGroup}">
+                <TextBlock Text="팔레트" Style="{StaticResource LabFieldLabel}" />
+                <ComboBox
+                    Width="112"
+                    a11y:BrowserAccessibility.Name="CDU 팔레트"
+                    ItemsSource="{Binding Palettes, Mode=OneTime}"
+                    SelectedItem="{Binding Palette, Mode=TwoWay}" />
+            </StackPanel>
+            <StackPanel Style="{StaticResource LabFieldGroup}">
+                <TextBlock Text="최소" Style="{StaticResource LabFieldLabel}" />
+                <TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최소" Text="{Binding MinimumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </StackPanel>
+            <StackPanel Style="{StaticResource LabFieldGroup}">
+                <TextBlock Text="최대" Style="{StaticResource LabFieldLabel}" />
+                <TextBox Width="56" a11y:BrowserAccessibility.Name="CDU 색상 범위 최대" Text="{Binding MaximumText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            </StackPanel>
             <Button
-                Content="색상 적용"
+                Content="색상 적용" a11y:BrowserAccessibility.Name="CDU 색상 적용"
                 Command="{Binding ApplyRangeCommand, Mode=OneWay}"
                 Margin="8,0" />
-            <TextBlock
-                Text="{Binding RangeError, Mode=OneWay}" TextWrapping="Wrap"
-                Foreground="{StaticResource LabError}"
-                Margin="4" />
+        </WrapPanel>
+        <TextBlock Text="{Binding RangeError, Mode=OneWay}" Style="{StaticResource LabHint}"
+                   Foreground="{StaticResource LabError}" Margin="0,0,0,4" />
+        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="적용된 CD 색상 범위" Style="{StaticResource LabMetricLabel}" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding AppliedMinimum, Mode=OneWay}" VerticalAlignment="Center" a11y:BrowserAccessibility.Name="CDU 적용 최소"/>
+            <Border Style="{StaticResource LabColorScale}" Background="{Binding Palette, Mode=OneWay, Converter={StaticResource ColorScaleBrush}}"/>
+            <TextBlock Text="{Binding AppliedMaximum, Mode=OneWay}" VerticalAlignment="Center" a11y:BrowserAccessibility.Name="CDU 적용 최대"/>
+        </WrapPanel>
+        <Border Style="{StaticResource LabSectionHeader}" Margin="0,0,0,4">
+            <TextBlock Text="CDU 미리보기" Style="{StaticResource LabSectionHeaderText}" />
+        </Border>
+        <TextBlock Text="미리보기 이미지를 더블클릭하거나 Report 열기를 누르면 계측 분석 탭이 열립니다. 스크롤할 때 필요한 맵만 생성됩니다."
+                   Style="{StaticResource LabHint}" Margin="0,0,0,5" />
+        <WrapPanel Orientation="Horizontal" Margin="0,0,0,5">
+            <Button
+                Content="이전 페이지"
+                Margin="0,0,6,0" a11y:BrowserAccessibility.Name="CDU 이전 페이지" IsEnabled="{Binding CanPreviousPage, ElementName=PreviewList, Mode=OneWay}">
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="Click">
+                        <ei:CallMethodAction TargetObject="{Binding ElementName=PreviewList, Mode=OneWay}" MethodName="PreviousPage" />
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+            </Button>
+            <Button
+                Content="다음 페이지" a11y:BrowserAccessibility.Name="CDU 다음 페이지" IsEnabled="{Binding CanNextPage, ElementName=PreviewList, Mode=OneWay}">
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="Click">
+                        <ei:CallMethodAction TargetObject="{Binding ElementName=PreviewList, Mode=OneWay}" MethodName="NextPage" />
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+            </Button>
         </WrapPanel>
         <controls:ImageListBox
             x:Name="PreviewList"
@@ -65,13 +100,14 @@
             ItemAppliedCommand="{Binding ItemAppliedCommand, Mode=OneTime}"
             ItemReleasedCommand="{Binding ItemReleasedCommand, Mode=OneTime}"
             Height="520"
+            ItemContainerStyle="{StaticResource PreviewTileContainer}"
             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
             ScrollViewer.VerticalScrollBarVisibility="Auto">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
                     <controls:VirtualizingWrapPanel
-                        ItemWidth="198"
-                        ItemHeight="280" />
+                        ItemWidth="176"
+                        ItemHeight="244" />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
@@ -79,25 +115,25 @@
                     <Border
                         BorderBrush="{StaticResource LabBorder}"
                         BorderThickness="1"
-                        Background="White"
-                        Padding="8"
+                        Background="{StaticResource LabSurface}"
+                        Padding="7"
                         Margin="4"
-                        Width="190">
+                        Width="168">
                         <Grid>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="44"/>
-                                <RowDefinition Height="160"/>
-                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="36"/>
+                                <RowDefinition Height="140"/>
+                                <RowDefinition Height="36"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Text="{Binding Header, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Header, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"/>
                             <TextBlock Grid.Row="1" Text="{Binding Source.PreviewMessage, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource LabMuted}"/>
                             <Image
                                 Grid.Row="1"
                                 Source="{Binding Source.Image, Mode=OneWay}"
                                 a11y:BrowserAccessibility.Name="{Binding Header, Mode=OneWay}"
                                 ToolTipService.ToolTip="{Binding Description, Mode=OneWay}"
-                                Width="160"
-                                Height="160"
+                                Width="140"
+                                Height="140"
                                 Stretch="Uniform">
                                 <i:Interaction.Triggers>
                                     <i:EventTrigger EventName="MouseLeftButtonDown">

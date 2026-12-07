@@ -5,6 +5,8 @@
     xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
     xmlns:local="clr-namespace:MmsWebLab"
     xmlns:viz="clr-namespace:MmsWebLab;assembly=Demo.Web.Visualization"
+    xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
+    xmlns:ei="clr-namespace:Microsoft.Expression.Interactivity.Core;assembly=OpenSilver.Expression.Interactions"
     x:Class="MmsWebLab.ReportView"
     x:Name="ReportRoot"
     VerticalAlignment="Top">
@@ -14,92 +16,118 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,8">
-            <Border Background="#F5F8FB" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,6">
-            <StackPanel>
-            <TextBlock Text="계측 데이터 · 필터와 선택" FontWeight="SemiBold" Foreground="{StaticResource LabMuted}" FontSize="12" Margin="0,0,0,5"/>
-            <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
-                <TextBlock Text="Lot" VerticalAlignment="Center"/>
-                <ComboBox
-                    Width="94"
-                    a11y:BrowserAccessibility.Name="Lot 필터"
-                    ItemsSource="{Binding LotLabels, Mode=OneTime}"
-                    SelectedItem="{Binding SelectedLotLabel, Mode=TwoWay}"
-                    Margin="6,0" />
-                <TextBlock Text="Die" VerticalAlignment="Center"/>
-                <ComboBox
-                    Width="94"
-                    a11y:BrowserAccessibility.Name="Die 필터"
-                    ItemsSource="{Binding DieLabels, Mode=OneTime}"
-                    SelectedItem="{Binding SelectedDieLabel, Mode=TwoWay}"
-                    Margin="6,0" />
-                <Button
-                    Content="필터 초기화"
-                    Command="{Binding ResetFilterCommand, Mode=OneWay}"
-                    Margin="6,0" />
-                <CheckBox
-                    Content="전체 선택"
-                    IsChecked="{Binding AllSelected, Mode=OneWay}"
-                    Command="{Binding ToggleAllCommand, Mode=OneTime}"
-                    Margin="6,0" />
-                <Button Content="제외" Command="{Binding ExcludeCommand, Mode=OneWay}"/>
-                <Button
-                    Content="복원"
-                    Command="{Binding RestoreCommand, Mode=OneWay}"
-                    Margin="6,0" />
-                <CheckBox Content="맵·차트 선택에 따라 목록 구성"
-                    IsChecked="{Binding ThumbnailModule.ShowSelectedOnly, Mode=TwoWay}" Margin="6,0"/>
-                <Button Content="색상 범위 변경" Command="{Binding RangeCommand, Mode=OneWay}"/>
-                <Button Content="썸네일 보기" Click="OnShowThumbnails" Margin="6,0" />
-                <Button Content="CSV 저장" Command="{Binding ExportCommand, Mode=OneWay}"/>
-            </WrapPanel>
-            <Border Height="1" Background="#DCE5ED" Margin="0,3,0,6"/>
-            <TextBlock Text="맵 표시 · 시각화 옵션" FontWeight="SemiBold" Foreground="{StaticResource LabMuted}" FontSize="12" Margin="0,0,0,5"/>
-            <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
-                <TextBlock Text="맵 모드" Margin="4"/>
-                <ComboBox
-                    Width="84"
-                    a11y:BrowserAccessibility.Name="맵 표시 모드"
-                    ItemsSource="{Binding Map.Options.Modes, Mode=OneTime}"
-                    SelectedItem="{Binding MapMode, Mode=TwoWay}" />
-                <TextBlock Text="보간 해상도" Margin="8,4"/>
-                <ComboBox
-                    Width="74"
-                    a11y:BrowserAccessibility.Name="보간 해상도"
-                    ItemsSource="{Binding Resolutions, Mode=OneTime}"
-                    SelectedItem="{Binding MapResolution, Mode=TwoWay}" />
-                <TextBlock Text="표시 소수점" Margin="8,4"/>
-                <ComboBox
-                    Width="64"
-                    a11y:BrowserAccessibility.Name="표시 소수점"
-                    ItemsSource="{Binding Map.Options.DecimalPlaces, Mode=OneTime}"
-                    SelectedItem="{Binding MapDigits, Mode=TwoWay}" />
-                <Button
-                    Content="공통 Dialog로 표시 옵션 변경"
-                    Command="{Binding OptionsCommand, Mode=OneWay}"
-                    Margin="8,0" />
-                <CheckBox
-                    Content="측정 위치 표시"
-                    IsChecked="{Binding ShowDefects, Mode=TwoWay}"
-                    Margin="6,4" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
-                    <Ellipse Width="7" Height="7" Stroke="#536879" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                    <TextBlock Text="일반 계측 위치" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+            <Border Background="{StaticResource LabPanel}" BorderBrush="{StaticResource LabBorder}" BorderThickness="1" Padding="8" Margin="0,0,0,6">
+                <StackPanel>
+                    <TextBlock Text="계측 데이터 · 필터와 선택" Style="{StaticResource LabSectionHeaderText}" Margin="0,0,0,5"/>
+                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <StackPanel Style="{StaticResource LabFieldGroup}">
+                            <TextBlock Text="Lot" Style="{StaticResource LabFieldLabel}" />
+                            <ComboBox
+                                Width="108"
+                                a11y:BrowserAccessibility.Name="Lot 필터"
+                                ItemsSource="{Binding LotLabels, Mode=OneTime}"
+                                SelectedItem="{Binding SelectedLotLabel, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource LabFieldGroup}">
+                            <TextBlock Text="Die" Style="{StaticResource LabFieldLabel}" />
+                            <ComboBox
+                                Width="108"
+                                a11y:BrowserAccessibility.Name="Die 필터"
+                                ItemsSource="{Binding DieLabels, Mode=OneTime}"
+                                SelectedItem="{Binding SelectedDieLabel, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button
+                            Content="필터 초기화" a11y:BrowserAccessibility.Name="필터 초기화"
+                            Command="{Binding ResetFilterCommand, Mode=OneWay}"
+                            Margin="6,0" />
+                        <CheckBox
+                            Content="전체 선택"
+                            IsChecked="{Binding AllSelected, Mode=OneWay}"
+                            Command="{Binding ToggleAllCommand, Mode=OneTime}"
+                            Margin="6,0" />
+                        <Button Content="제외" a11y:BrowserAccessibility.Name="제외" Command="{Binding ExcludeCommand, Mode=OneWay}"/>
+                        <Button
+                            Content="복원" a11y:BrowserAccessibility.Name="복원"
+                            Command="{Binding RestoreCommand, Mode=OneWay}"
+                            Margin="6,0" />
+                        <CheckBox Content="분석 선택으로 썸네일 좁히기"
+                            IsChecked="{Binding ThumbnailModule.ShowSelectedOnly, Mode=TwoWay}" Margin="6,0"/>
+                    </WrapPanel>
+                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Button Content="썸네일 보기" Margin="6,0">
+                            <i:Interaction.Triggers>
+                                <i:EventTrigger EventName="Click">
+                                    <ei:CallMethodAction TargetObject="{Binding ElementName=ReportRoot, Mode=OneWay}" MethodName="ShowThumbnails"/>
+                                </i:EventTrigger>
+                            </i:Interaction.Triggers>
+                        </Button>
+                        <Button Content="CSV 저장" Command="{Binding ExportCommand, Mode=OneWay}"/>
+                    </WrapPanel>
+                    <Border Height="1" Background="{StaticResource LabGridLine}" Margin="0,3,0,6"/>
+                    <TextBlock Text="맵 표시 · 시각화 옵션" Style="{StaticResource LabSectionHeaderText}" Margin="0,0,0,5"/>
+                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <StackPanel Style="{StaticResource LabFieldGroup}">
+                            <TextBlock Text="맵 모드" Style="{StaticResource LabFieldLabel}" />
+                            <ComboBox
+                                Width="110"
+                                a11y:BrowserAccessibility.Name="맵 표시 모드"
+                                ItemsSource="{Binding Map.Options.Modes, Mode=OneTime}"
+                                SelectedItem="{Binding MapMode, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource LabFieldGroup}">
+                            <TextBlock Text="보간 해상도" Style="{StaticResource LabFieldLabel}" />
+                            <ComboBox
+                                Width="86"
+                                a11y:BrowserAccessibility.Name="보간 해상도"
+                                ItemsSource="{Binding Resolutions, Mode=OneTime}"
+                                SelectedItem="{Binding MapResolution, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource LabFieldGroup}">
+                            <TextBlock Text="표시 소수점" Style="{StaticResource LabFieldLabel}" />
+                            <ComboBox
+                                Width="74"
+                                a11y:BrowserAccessibility.Name="표시 소수점"
+                                ItemsSource="{Binding Map.Options.DecimalPlaces, Mode=OneTime}"
+                                SelectedItem="{Binding MapDigits, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button
+                            Content="맵 표시 설정" a11y:BrowserAccessibility.Name="맵 표시 설정"
+                            Command="{Binding OptionsCommand, Mode=OneWay}"
+                            Margin="8,0" />
+                        <CheckBox
+                            Content="측정 위치 표시"
+                            IsChecked="{Binding ShowDefects, Mode=TwoWay}"
+                            Margin="6,4" />
+                    </WrapPanel>
+                    <WrapPanel Orientation="Horizontal" Margin="2,0,0,6" Visibility="{Binding ColorRangeVisibility, Mode=OneWay}">
+                        <TextBlock Text="CD 색상 범위" Style="{StaticResource LabMetricLabel}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding Map.Options.Minimum, Mode=OneWay}" VerticalAlignment="Center" a11y:BrowserAccessibility.Name="맵 적용 최소"/>
+                        <Border Style="{StaticResource LabColorScale}" Background="{Binding MapMode, Mode=OneWay, Converter={StaticResource ColorScaleBrush}}"/>
+                        <TextBlock Text="{Binding Map.Options.Maximum, Mode=OneWay}" VerticalAlignment="Center" a11y:BrowserAccessibility.Name="맵 적용 최대"/>
+                    </WrapPanel>
+                    <TextBlock Text="클릭·드래그로 선택, Ctrl로 추가/해제, Wafer 더블클릭으로 Die 이동. Image 모드에서 Wafer Ctrl+클릭은 원본 보기입니다."
+                               Style="{StaticResource LabHint}" Margin="2,0,0,4" />
+                    <TextBlock Text="Ctrl+휠로 확대·축소, Shift+드래그로 이동. 각 맵의 영역 확대 모드에서 범위를 드래그할 수 있습니다."
+                               Style="{StaticResource LabHint}" Margin="2,0,0,4"/>
+                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,2">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                            <Ellipse Width="7" Height="7" Stroke="#536879" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBlock Text="일반 계측 위치" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                            <Ellipse Width="9" Height="9" Fill="#F7B75C" Stroke="#963C23" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBlock Text="합성 주의 위치 (Weak point)" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
+                            <Ellipse Width="10" Height="10" Stroke="#7C3AED" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBlock Text="보라색 테두리: 선택" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
-                    <Ellipse Width="9" Height="9" Fill="#F7B75C" Stroke="#963C23" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                    <TextBlock Text="합성 주의 위치 (Weak point)" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
-                    <Ellipse Width="10" Height="10" Stroke="#7C3AED" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                    <TextBlock Text="보라색 테두리: 선택" Foreground="{StaticResource LabMuted}" VerticalAlignment="Center"/>
-                </StackPanel>
-            </WrapPanel>
-            </StackPanel>
             </Border>
             <Border
-                CornerRadius="4"
-                Background="#EAF3FA"
-                BorderBrush="#BCD3E5"
+                Background="{StaticResource LabStatusSurface}"
+                BorderBrush="{StaticResource LabBorder}"
                 BorderThickness="1"
                 Padding="10,6"
                 Margin="0,2,0,0">
@@ -121,7 +149,9 @@
                     Style="{StaticResource PanelCard}"
                     VerticalAlignment="Stretch">
                     <StackPanel>
-                        <TextBlock Text="WaferMap · Die 개요" Style="{StaticResource SectionTitle}"/>
+                        <Border Style="{StaticResource LabSectionHeader}" Margin="-8,-8,-8,8">
+                            <TextBlock Text="WaferMap · Die 개요" Style="{StaticResource LabSectionHeaderText}" />
+                        </Border>
                         <controls:ResponsiveColumnsPanel MinimumColumnWidth="235" MaximumColumns="2" Gap="8">
                             <StackPanel Visibility="{Binding LotAVisibility, Mode=OneWay}">
                                 <TextBlock
@@ -136,7 +166,6 @@
                                     RegionCommand="{Binding RegionCommand, Mode=OneWay}"
                                     FocusCommand="{Binding FocusCommand, Mode=OneWay}"
                                     OriginalImageCommand="{Binding OriginalImageCommand, Mode=OneTime}"
-                                    Visibility="{Binding LotAVisibility, Mode=OneWay}"
                                     HorizontalAlignment="Stretch" />
                             </StackPanel>
                             <StackPanel Visibility="{Binding LotBVisibility, Mode=OneWay}">
@@ -152,7 +181,6 @@
                                     RegionCommand="{Binding RegionCommand, Mode=OneWay}"
                                     FocusCommand="{Binding FocusCommand, Mode=OneWay}"
                                     OriginalImageCommand="{Binding OriginalImageCommand, Mode=OneTime}"
-                                    Visibility="{Binding LotBVisibility, Mode=OneWay}"
                                     HorizontalAlignment="Stretch" />
                             </StackPanel>
                         </controls:ResponsiveColumnsPanel>
@@ -162,7 +190,9 @@
                     Style="{StaticResource PanelCard}"
                     VerticalAlignment="Stretch">
                     <StackPanel>
-                        <TextBlock Text="DieMap · Shot 상세" Style="{StaticResource SectionTitle}"/>
+                        <Border Style="{StaticResource LabSectionHeader}" Margin="-8,-8,-8,8">
+                            <TextBlock Text="DieMap · Shot 상세" Style="{StaticResource LabSectionHeaderText}" />
+                        </Border>
                         <controls:ResponsiveColumnsPanel MinimumColumnWidth="235" MaximumColumns="2" Gap="8">
                             <StackPanel Visibility="{Binding LotAVisibility, Mode=OneWay}">
                                 <TextBlock
@@ -176,7 +206,6 @@
                                     Model="{Binding DieMap, Mode=OneWay}"
                                     PointCommand="{Binding PointCommand, Mode=OneWay}"
                                     RegionCommand="{Binding RegionCommand, Mode=OneWay}"
-                                    Visibility="{Binding LotAVisibility, Mode=OneWay}"
                                     HorizontalAlignment="Stretch" />
                             </StackPanel>
                             <StackPanel Visibility="{Binding LotBVisibility, Mode=OneWay}">
@@ -191,7 +220,6 @@
                                     Model="{Binding DieMapB, Mode=OneWay}"
                                     PointCommand="{Binding PointCommand, Mode=OneWay}"
                                     RegionCommand="{Binding RegionCommand, Mode=OneWay}"
-                                    Visibility="{Binding LotBVisibility, Mode=OneWay}"
                                     HorizontalAlignment="Stretch" />
                             </StackPanel>
                         </controls:ResponsiveColumnsPanel>
@@ -204,10 +232,9 @@
             <StackPanel Margin="0,0,0,8">
                 <Border Style="{StaticResource PanelCard}" Margin="0,0,0,8">
                     <StackPanel>
-                        <TextBlock
-                            Text="상세 계측 목록 · 전체 데이터 유지"
-                            FontWeight="Bold"
-                            Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource LabSectionHeader}" Margin="-8,-8,-8,8">
+                            <TextBlock Text="상세 계측 목록 · 전체 데이터 유지" Style="{StaticResource LabSectionHeaderText}" />
+                        </Border>
                         <local:DetailPanelView DataContext="{Binding DetailModule, Mode=OneTime}"/>
                     </StackPanel>
                 </Border>
@@ -215,28 +242,34 @@
                     x:Name="ThumbnailSection"
                     Style="{StaticResource PanelCard}">
                     <StackPanel>
-                        <TextBlock
-                            Text="Job별 썸네일 · 수직 Standard / 수평 Recycling"
-                            Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource LabSectionHeader}" Margin="-8,-8,-8,8">
+                            <TextBlock Text="Job별 썸네일" Style="{StaticResource LabSectionHeaderText}" />
+                        </Border>
                         <WrapPanel Orientation="Horizontal">
                             <CheckBox Content="실제 HTTP 이미지 요청" IsChecked="{Binding HttpMode, Mode=TwoWay}"/>
-                            <TextBlock Text="크기" Margin="12,4"/>
-                            <ComboBox
-                                Width="70"
-                                a11y:BrowserAccessibility.Name="썸네일 이미지 크기"
-                                ItemsSource="{Binding ImageSizes, Mode=OneTime}"
-                                SelectedItem="{Binding ImageSize, Mode=TwoWay}" />
-                            <TextBlock Text="지연(ms)" Margin="12,4"/>
-                            <ComboBox
-                                Width="70"
-                                a11y:BrowserAccessibility.Name="이미지 요청 지연"
-                                ItemsSource="{Binding ImageDelays, Mode=OneTime}"
-                                SelectedItem="{Binding ImageDelay, Mode=TwoWay}" />
+                            <StackPanel Style="{StaticResource LabFieldGroup}">
+                                <TextBlock Text="크기" Style="{StaticResource LabFieldLabel}" />
+                                <ComboBox
+                                    Width="82"
+                                    a11y:BrowserAccessibility.Name="썸네일 이미지 크기"
+                                    ItemsSource="{Binding ImageSizes, Mode=OneTime}"
+                                    SelectedItem="{Binding ImageSize, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource LabFieldGroup}">
+                                <TextBlock Text="지연(ms)" Style="{StaticResource LabFieldLabel}" />
+                                <ComboBox
+                                    Width="82"
+                                    a11y:BrowserAccessibility.Name="이미지 요청 지연"
+                                    ItemsSource="{Binding ImageDelays, Mode=OneTime}"
+                                    SelectedItem="{Binding ImageDelay, Mode=TwoWay}" />
+                            </StackPanel>
                             <Button
-                                Content="재조회"
+                                Content="썸네일 새로고침"
                                 Command="{Binding RetryCommand, Mode=OneWay}"
                                 Margin="8,0" />
                         </WrapPanel>
+                        <TextBlock Text="이미지 클릭으로 선택, Ctrl·Shift로 추가/범위 선택, 더블클릭 또는 원본 버튼으로 확대합니다. 맵·차트·상세 목록에서 선택한 항목이 없으면 현재 필터의 썸네일을 표시합니다. 새로고침은 썸네일 캐시를 비우고 다시 요청합니다."
+                                   Style="{StaticResource LabHint}" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding ImageStatus, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4"/>
                         <local:ThumbnailPanelView DataContext="{Binding ThumbnailModule, Mode=OneTime}"/>
                     </StackPanel>

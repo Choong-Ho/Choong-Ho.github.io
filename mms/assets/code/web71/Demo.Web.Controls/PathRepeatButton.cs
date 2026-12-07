@@ -17,6 +17,7 @@ namespace MmsWebLab
         }
 
         #endregion
+
         #region Properties
         public static readonly DependencyProperty DataProperty = DependencyProperty.Register(nameof(Data), typeof(Geometry), typeof(PathRepeatButton), new PropertyMetadata(null));
 

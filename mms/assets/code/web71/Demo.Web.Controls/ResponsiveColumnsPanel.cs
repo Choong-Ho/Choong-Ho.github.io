@@ -38,6 +38,7 @@ namespace MmsWebLab
             set => SetValue(GapProperty, value);
         }
         #endregion
+
         #region Methods
         private static void OnLayoutChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
         {

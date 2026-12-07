@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,14 +11,15 @@ using IndependentDemo.Core;
 namespace MmsWebLab
 {
     // 카메라/히트 테스트는 View. 선택·필터 판단은 ReportSession의 ReactiveCommand로 넘긴다.
-    public partial class MapView : UserControl
+    public partial class MapView : UserControl, IPointerGestureTarget, IPointerWheelTarget
     {
         #region Fields
         private Point _start, _last;
-        private bool _dragging;
         private bool _dragPan;
         private bool _dragZoom;
         private bool _dragToggle;
+        private bool _openOriginalOnClick;
+        private bool _focusOnDoubleClick;
         private bool _labelsQueued;
         private bool _loaded;
         private WaferMapViewModel _attached;
@@ -26,6 +28,7 @@ namespace MmsWebLab
         private readonly Brush _labelBackground = new SolidColorBrush(Color.FromArgb(230, 250, 249, 245));
         private bool IsPanning => ModeSelector.SelectedIndex == 1;
         #endregion
+
         #region Properties
         public static readonly DependencyProperty ModelProperty = DependencyProperty.Register(nameof(Model), typeof(WaferMapViewModel), typeof(MapView), new PropertyMetadata(null, OnModelChanged));
 
@@ -83,16 +86,20 @@ namespace MmsWebLab
             set => SetValue(LotProperty, value);
         }
         #endregion
+
         #region Constructors
+        [DynamicDependency(nameof(ZoomIn), typeof(MapView))]
+        [DynamicDependency(nameof(ZoomOut), typeof(MapView))]
+        [DynamicDependency(nameof(Reset), typeof(MapView))]
         public MapView()
         {
             InitializeComponent();
             VisualLifetimeProbe.Track("MapView", this);
-            Viewport.LostMouseCapture += (sender, args) => CancelInput(false);
             Loaded += (s, e) =>
             {
                 _loaded = true;
                 Attach();
+                UpdateCameraState();
                 if (_attached == null)
                 {
                     RenderLabels();
@@ -106,6 +113,7 @@ namespace MmsWebLab
             };
         }
         #endregion
+
         #region Methods
         private void OnMapSizeChanged(object sender, SizeChangedEventArgs args)
         {
@@ -153,6 +161,7 @@ namespace MmsWebLab
             }
 
             Refresh(null, null);
+            if (_loaded) UpdateCameraState();
         }
 
         private void Refresh(object sender, PropertyChangedEventArgs e)
@@ -172,8 +181,18 @@ namespace MmsWebLab
                 HighlightImage.Source = _attached?.SelectionImage;
             }
 
-            MapStatus.Text = _attached?.Status;
-            LocationStatus.Text = _attached?.LocationSummary;
+            // 상태 문자열은 실제 상태 통지에서만 읽는다. 선택/색상 이미지 통지마다
+            // 동일한 문자열을 재생성하거나 공간 위치를 다시 순회하지 않는다.
+            if (e == null || e.PropertyName == nameof(WaferMapViewModel.Status))
+            {
+                MapStatus.Text = _attached?.Status;
+            }
+
+            if (e == null || e.PropertyName == nameof(WaferMapViewModel.LocationSummary))
+            {
+                LocationStatus.Text = _attached?.LocationSummary;
+            }
+
             if (e == null || e.PropertyName == nameof(WaferMapViewModel.Samples))
             {
                 CancelInput();
@@ -324,98 +343,51 @@ namespace MmsWebLab
             index++;
         }
 
-        private void CancelInput(bool releaseCapture = true)
-        {
-            bool captured = _dragging;
-            _dragging = false;
-            if (DragBox != null)
-            {
-                DragBox.Visibility = Visibility.Collapsed;
-            }
+        private void CancelInput() => PointerGestureBehavior.Cancel(Viewport);
 
-            if (captured && releaseCapture)
-            {
-                Viewport.ReleaseMouseCapture();
-            }
+        void IPointerGestureTarget.CancelGesture()
+        {
+            if (DragBox != null) DragBox.Visibility = Visibility.Collapsed;
         }
 
-        private void BeginInput(object sender, MouseButtonEventArgs e)
+        PointerGestureStart IPointerGestureTarget.BeginGesture(Point position, ModifierKeys modifiers)
         {
-            if (!_loaded || _attached == null)
-            {
-                return;
-            }
-
-            CancelInput();
-            _start = _last = ClampPoint(e.GetPosition(Viewport));
+            if (!_loaded || _attached == null) return PointerGestureStart.Ignore;
+            _start = _last = ClampPoint(position);
             // Shift 이동은 선택/확대 영역 모드에서도 일시적으로 우선한다.
-            _dragPan = IsPanning || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            _dragPan = IsPanning || modifiers.HasFlag(ModifierKeys.Shift);
             _dragZoom = !_dragPan && ModeSelector.SelectedIndex == 2;
-            _dragToggle = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-            if (!IsDie && !_dragPan && !_dragZoom && Model?.Options.Mode == "Image" && Keyboard.Modifiers == ModifierKeys.Control && OriginalImageCommand != null)
-            {
-                var point = ToModel(_start);
-                Execute(OriginalImageCommand, (point.X, point.Y, Lot));
-                e.Handled = true;
-                return;
-            }
+            _dragToggle = modifiers.HasFlag(ModifierKeys.Control);
+            // Decide click intent now, but execute only after the behavior classifies a completed gesture.
+            // Ctrl+drag in Image mode must still toggle a region; a second press after a drag is not a double click.
+            _openOriginalOnClick = !IsDie && !_dragPan && !_dragZoom && Model?.Options.Mode == "Image" && modifiers == ModifierKeys.Control && OriginalImageCommand != null;
+            _focusOnDoubleClick = !IsDie && !_dragPan && !_dragZoom && modifiers == ModifierKeys.None;
 
-            if (e.ClickCount == 2 && !IsDie && !_dragPan && !_dragZoom)
-            {
-                var point = ToModel(_start);
-                Execute(FocusCommand, (point.X, point.Y, Lot));
-                return;
-            }
-
-            _dragging = Viewport.CaptureMouse();
-            e.Handled = true;
+            return PointerGestureStart.Capture;
         }
 
-        private void ContinueInput(object sender, MouseEventArgs e)
+        void IPointerGestureTarget.MoveGesture(Point point)
         {
-            if (!_dragging)
-            {
-                return;
-            }
-
-            var point = e.GetPosition(Viewport);
             if (_dragPan)
             {
-                Translation.X += point.X - _last.X;
-                Translation.Y += point.Y - _last.Y;
-                ClampPan();
-                QueueLabels();
+                MoveCamera(point.X - _last.X, point.Y - _last.Y);
             }
             else
             {
                 point = ClampPoint(point);
-                DragBox.Visibility = Visibility.Visible;
-                Canvas.SetLeft(DragBox, Math.Min(_start.X, point.X));
-                Canvas.SetTop(DragBox, Math.Min(_start.Y, point.Y));
-                DragBox.Width = Math.Abs(point.X - _start.X);
-                DragBox.Height = Math.Abs(point.Y - _start.Y);
+                PointerGestureBehavior.ShowRegion(DragBox, _start, point);
             }
 
             _last = point;
         }
 
-        private void EndInput(object sender, MouseButtonEventArgs e)
+        void IPointerGestureTarget.CompleteGesture(Point end, PointerGestureKind kind)
         {
-            if (!_dragging)
-            {
-                return;
-            }
-
-            // 좌표를 캡처가 해제되기 전에 확보한다. 마지막 move 없이 up이 전달되는 경우도 반영한다.
-            var end = e.GetPosition(Viewport);
-            CancelInput();
-            e.Handled = true;
+            if (DragBox != null) DragBox.Visibility = Visibility.Collapsed;
+            // The behavior captures the final position before releasing ownership.
             if (_dragPan)
             {
-                Translation.X += end.X - _last.X;
-                Translation.Y += end.Y - _last.Y;
-                ClampPan();
-                QueueLabels();
+                MoveCamera(end.X - _last.X, end.Y - _last.Y);
                 return;
             }
 
@@ -423,7 +395,7 @@ namespace MmsWebLab
             if (_dragZoom)
             {
                 double width = Math.Abs(point.X - _start.X), height = Math.Abs(point.Y - _start.Y);
-                bool click = width + height < 5;
+                bool click = kind != PointerGestureKind.Drag;
                 double factor = click ? 1.3 : Math.Min(_size / Math.Max(15, width), _size / Math.Max(15, height));
                 Zoom(factor, new Point((_start.X + point.X) / 2, (_start.Y + point.Y) / 2), !click);
                 return;
@@ -432,9 +404,11 @@ namespace MmsWebLab
             var a = ToModel(_start);
             var b = ToModel(point);
             bool toggle = _dragToggle;
-            if (Math.Abs(point.X - _start.X) + Math.Abs(point.Y - _start.Y) < 5)
+            if (kind != PointerGestureKind.Drag)
             {
-                Execute(PointCommand, (b.X, b.Y, IsDie, Lot, toggle));
+                if (_openOriginalOnClick) Execute(OriginalImageCommand, (b.X, b.Y, Lot));
+                else if (kind == PointerGestureKind.DoubleClick && _focusOnDoubleClick) Execute(FocusCommand, (b.X, b.Y, Lot));
+                else Execute(PointCommand, (b.X, b.Y, IsDie, Lot, toggle));
             }
             else
             {
@@ -454,22 +428,14 @@ namespace MmsWebLab
             }
         }
 
-        private void Wheel(object sender, MouseWheelEventArgs e)
+        bool IPointerWheelTarget.WheelGesture(Point position, ModifierKeys modifiers, int delta)
         {
             // 일반 휠은 문서 스크롤에 맡긴다. 의도적인 Ctrl+휠만 맵 확대에 사용한다.
-            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
-            {
-                return;
-            }
-            Zoom(e.Delta > 0 ? 1.3 : 1 / 1.3, e.GetPosition(Viewport));
-            e.Handled = true;
+            if (!modifiers.HasFlag(ModifierKeys.Control)) return false;
+            CancelInput();
+            Zoom(delta > 0 ? 1.3 : 1 / 1.3, position);
+            return true;
         }
-
-        private void ZoomInClick(object sender, RoutedEventArgs e) => ZoomIn();
-
-        private void ZoomOutClick(object sender, RoutedEventArgs e) => ZoomOut();
-
-        private void ResetClick(object sender, RoutedEventArgs e) => Reset();
 
         public void ZoomIn() => Zoom(1.3, new Point(_size / 2, _size / 2));
 
@@ -478,10 +444,18 @@ namespace MmsWebLab
         public void Reset()
         {
             CancelInput();
-            Scale.ScaleX = Scale.ScaleY = 1;
-            Translation.X = Translation.Y = 0;
-            UpdateZoomText();
-            RenderLabels();
+            SetCamera(MapCamera.MinimumScale, 0, 0);
+        }
+
+        // 확대하지 않은 맵을 이동하거나 한계에서 반복 확대해도 라벨을 다시 만들지 않는다.
+        private void MoveCamera(double dx, double dy)
+        {
+            double x = MapCamera.ClampOffset(_size, Scale.ScaleX, Translation.X + dx);
+            double y = MapCamera.ClampOffset(_size, Scale.ScaleY, Translation.Y + dy);
+            if (x == Translation.X && y == Translation.Y) return;
+            Translation.X = x;
+            Translation.Y = y;
+            QueueLabels();
         }
 
         private void ClampPan()
@@ -495,14 +469,30 @@ namespace MmsWebLab
             CancelInput();
             var camera = MapCamera.Zoom(_size, Scale.ScaleX, Translation.X, Translation.Y,
                 multiplier, center.X, center.Y, centerRegion);
-            Translation.X = camera.X;
-            Translation.Y = camera.Y;
-            Scale.ScaleX = Scale.ScaleY = camera.Scale;
-            UpdateZoomText();
+            SetCamera(camera.Scale, camera.X, camera.Y);
+        }
+
+        private void SetCamera(double scale, double x, double y)
+        {
+            if (Scale.ScaleX == scale && Translation.X == x && Translation.Y == y) return;
+            Translation.X = x;
+            Translation.Y = y;
+            if (Scale.ScaleX != scale) Scale.ScaleX = Scale.ScaleY = scale;
+            UpdateCameraState();
             RenderLabels();
         }
 
-        private void UpdateZoomText() => ZoomPercent.Text = $"{Scale.ScaleX * 100:0}%";
+        // View의 실제 변환이 유일한 카메라 상태다. ViewModel 명령/상태를 추가하지 않는다.
+        private void UpdateCameraState()
+        {
+            if (ZoomPercent == null) return;
+            double scale = Scale.ScaleX;
+            ZoomPercent.Text = $"{scale * 100:0}%";
+            bool attached = _loaded && _attached != null;
+            ZoomInButton.IsEnabled = attached && scale < MapCamera.MaximumScale;
+            ZoomOutButton.IsEnabled = attached && scale > MapCamera.MinimumScale;
+            ResetButton.IsEnabled = attached && scale > MapCamera.MinimumScale;
+        }
         #endregion
     }
 }

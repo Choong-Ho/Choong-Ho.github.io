@@ -12,12 +12,14 @@ namespace MmsWebLab
         private readonly ThumbnailImageStore _store;
         private readonly OwnedChildWindow _owner = new OwnedChildWindow();
         #endregion
+
         #region Constructors
         public OriginalImageService(ThumbnailImageStore store)
         {
             _store = store;
         }
         #endregion
+
         #region Methods
         public void Show(string parent, List<Measurement> rows, int index)
         {

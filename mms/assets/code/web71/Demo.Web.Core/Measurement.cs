@@ -41,6 +41,7 @@ namespace IndependentDemo.Core
 
         public string Label => $"Lot {Lot + 1} / Die {Die} / #{Id} / CD {CD:F3}";
         #endregion
+
         #region Constructors
         public Measurement(int id, int seed = 0)
         {
@@ -53,6 +54,7 @@ namespace IndependentDemo.Core
             CD = 29.5 + drift + (noise / (double)uint.MaxValue - 0.5) * 2.5;
         }
         #endregion
+
         #region Methods
         // 정상 편차, 반경 방향 편차, 국소 편차, Lot 간 편차를 구분한다.
         private double GetDrift(int kind)

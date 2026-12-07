@@ -11,6 +11,7 @@ namespace MmsWebLab
         private int _side;
         private double _size;
         #endregion
+
         #region Methods
         public void Reset(double size)
         {

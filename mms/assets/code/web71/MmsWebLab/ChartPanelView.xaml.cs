@@ -8,15 +8,15 @@ using System.Windows.Input;
 
 namespace MmsWebLab
 {
-    public partial class ChartPanelView : UserControl
+    public partial class ChartPanelView : UserControl, IPointerGestureTarget
     {
         #region Fields
         private Point _start;
-        private bool _dragging;
         private bool _toggle;
         private bool _loaded;
         private DistributionPlot _plot;
         #endregion
+
         #region Properties
         public static readonly DependencyProperty PlotProperty = DependencyProperty.Register(
             nameof(Plot), typeof(DistributionPlot), typeof(ChartPanelView),
@@ -37,13 +37,12 @@ namespace MmsWebLab
             set => SetValue(HitCommandProperty, value);
         }
         #endregion
+
         #region Constructors
         public ChartPanelView()
         {
             InitializeComponent();
             VisualLifetimeProbe.Track("ChartPanelView", this);
-            PlotSurface.LostMouseCapture += (sender, args) => CancelInput(false);
-            PlotSurface.SizeChanged += (sender, args) => CancelInput();
             SetBinding(PlotProperty, new Binding("Plot") { Mode = BindingMode.OneWay });
             Loaded += (sender, args) =>
             {
@@ -58,6 +57,7 @@ namespace MmsWebLab
             };
         }
         #endregion
+
         #region Methods
         private void AttachPlot()
         {
@@ -81,71 +81,40 @@ namespace MmsWebLab
 
         private void OnPlotChanged(object sender, PropertyChangedEventArgs args)
         {
-            if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName == nameof(DistributionPlot.Image))
+            if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName == nameof(DistributionPlot.Image) || args.PropertyName == nameof(DistributionPlot.CanHit))
             {
                 CancelInput();
             }
         }
 
-        private void CancelInput(bool releaseCapture = true)
-        {
-            bool captured = _dragging;
-            _dragging = false;
-            if (Region != null)
-            {
-                Region.Visibility = Visibility.Collapsed;
-            }
+        private void CancelInput() => PointerGestureBehavior.Cancel(PlotSurface);
 
-            if (captured && releaseCapture)
-            {
-                PlotSurface.ReleaseMouseCapture();
-            }
+        void IPointerGestureTarget.CancelGesture()
+        {
+            if (Region != null) Region.Visibility = Visibility.Collapsed;
         }
 
         private Point ClampPoint(Point point) => new Point(
             Math.Max(0, Math.Min(PlotSurface.ActualWidth, point.X)),
             Math.Max(0, Math.Min(PlotSurface.ActualHeight, point.Y)));
 
-        private void Begin(object sender, MouseButtonEventArgs e)
+        PointerGestureStart IPointerGestureTarget.BeginGesture(Point position, ModifierKeys modifiers)
         {
-            if (!_loaded || _plot == null || PlotSurface.ActualWidth <= 0 || PlotSurface.ActualHeight <= 0)
-            {
-                return;
-            }
-
-            CancelInput();
-            _start = ClampPoint(e.GetPosition(PlotSurface));
-            _toggle = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-            _dragging = PlotSurface.CaptureMouse();
-            e.Handled = true;
+            if (!_loaded || _plot == null || !_plot.CanHit || PlotSurface.ActualWidth <= 0 || PlotSurface.ActualHeight <= 0)
+                return PointerGestureStart.Ignore;
+            _start = ClampPoint(position);
+            _toggle = modifiers.HasFlag(ModifierKeys.Control);
+            return PointerGestureStart.Capture;
         }
 
-        private void Move(object sender, MouseEventArgs e)
+        void IPointerGestureTarget.MoveGesture(Point position) =>
+            PointerGestureBehavior.ShowRegion(Region, _start, ClampPoint(position));
+
+        void IPointerGestureTarget.CompleteGesture(Point position, PointerGestureKind kind)
         {
-            if (!_dragging)
-            {
-                return;
-            }
-
-            var p = ClampPoint(e.GetPosition(PlotSurface));
-            Canvas.SetLeft(Region, Math.Min(_start.X, p.X));
-            Canvas.SetTop(Region, Math.Min(_start.Y, p.Y));
-            Region.Width = Math.Abs(_start.X - p.X);
-            Region.Height = Math.Abs(_start.Y - p.Y);
-            Region.Visibility = Visibility.Visible;
-        }
-
-        private void End(object sender, MouseButtonEventArgs e)
-        {
-            if (!_dragging)
-            {
-                return;
-            }
-
-            var p = ClampPoint(e.GetPosition(PlotSurface));
-            CancelInput();
-            e.Handled = true;
-            if (HitCommand != null)
+            if (Region != null) Region.Visibility = Visibility.Collapsed;
+            var p = ClampPoint(position);
+            if (HitCommand != null && _plot?.CanHit == true)
             {
                 if (PlotSurface.ActualWidth <= 0 || PlotSurface.ActualHeight <= 0)
                 {
@@ -162,5 +131,44 @@ namespace MmsWebLab
             }
         }
         #endregion
+    }
+
+    // View-only container adaptation. The Plot remains the single display-selection authority.
+    // Use the native CheckBox itself as the item container, not a presenter around a template.
+    public sealed class SeriesLegendItemsControl : ItemsControl
+    {
+        protected override DependencyObject GetContainerForItemOverride()
+        {
+            var box = new CheckBox();
+            VisualLifetimeProbe.Track("SeriesLegendCheckBox", box);
+            return box;
+        }
+
+        protected override void PrepareContainerForItemOverride(DependencyObject element, object item)
+        {
+            base.PrepareContainerForItemOverride(element, item);
+            if (element is CheckBox box && item is DistributionPlot.SeriesLegendEntry entry)
+            {
+                box.Content = entry;
+                box.SetBinding(CheckBox.IsCheckedProperty, new Binding(nameof(DistributionPlot.SeriesLegendEntry.IsVisible))
+                {
+                    Source = entry,
+                    Mode = BindingMode.TwoWay
+                });
+                BrowserAccessibility.SetName(box, entry.ToggleName);
+            }
+        }
+
+        protected override void ClearContainerForItemOverride(DependencyObject element, object item)
+        {
+            if (element is CheckBox box)
+            {
+                // Remove the old two-way binding before clearing the content or checked state.
+                BrowserAccessibility.SetName(box, string.Empty);
+                box.ClearValue(CheckBox.IsCheckedProperty);
+                box.ClearValue(ContentControl.ContentProperty);
+            }
+            base.ClearContainerForItemOverride(element, item);
+        }
     }
 }

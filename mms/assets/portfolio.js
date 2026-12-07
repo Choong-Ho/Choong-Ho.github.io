@@ -221,7 +221,7 @@
     releaseEditor();
     byId('inspectType').textContent=info.type;
     byId('inspectTitle').textContent=info.title;
-    byId('inspectSourceLabel').textContent=info.source==='web'?'현재 웹 실행 · 실제 C# / XAML 빌드 입력':'Windows WPF · 독립 설계 참고 코드 (웹 실행 소스와 구분)';
+    byId('inspectSourceLabel').textContent=info.source==='web'?'웹 시연 · 실제 C# / XAML 코드':'Windows WPF · 재구성 참고 코드';
     byId('inspectDesc').textContent=info.desc;
     byId('inspectRefs').replaceChildren();
     for(const id of ['inspectCodeTools','inspectEditor','inspectSourceLabel']) byId(id).hidden=!info.refs.length;
@@ -300,6 +300,14 @@
             if(filtering&&!folder.hidden)folder.open=true;
             else if(!filtering&&beforeFilter!==null)folder.open=beforeFilter.get(folder)??false;
           }
+          // Restoring a collapsed folder must also release an editor in a
+          // descendant that can no longer be seen or interacted with.
+          for(const card of byId('web-code-files').querySelectorAll('.code-file[open]')){
+            if(card.hidden||card.parentElement.closest('details:not([open]),[hidden]')){
+              if(activeCard===card)releaseEditor();
+              card.open=false;
+            }
+          }
           if(!filtering)beforeFilter=null;
           byId('source-count').textContent=visible+' / '+files.length+'개';
         }
@@ -325,7 +333,18 @@
     const focus = returnFocus;
     returnFocus = null;
     if (inspector.open) inspector.close();
-    if (restoreFocus) { const card=focus?.closest('.code-file'); if(card?.open){const target=card.querySelector('.editor-host');const pending=showCode(target,target.dataset.source,target.dataset.mode);activeCard=card;pending.then(()=>focus.focus());}else focus?.focus(); }
+    // Restore focus as part of closing the dialog, not when a later network
+    // request completes. A user may already be typing in the source filter.
+    if (restoreFocus && focus?.isConnected && !focus.closest('[hidden]') &&
+        !focus.parentElement.closest('details:not([open])') && focus.getClientRects().length) {
+      focus.focus({preventScroll:true});
+      const card=focus.closest('.code-file');
+      if (card?.open) {
+        const target=card.querySelector('.editor-host');
+        showCode(target,target.dataset.source,target.dataset.mode);
+        activeCard=card;
+      }
+    }
   }
   byId('inspectClose').onclick=()=>closeInspector();
   inspector.addEventListener('cancel',event=>{event.preventDefault();closeInspector();});

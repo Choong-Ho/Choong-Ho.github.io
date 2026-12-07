@@ -17,6 +17,7 @@
     </Page>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="ColorRangeInput.cs" />
     <Compile Include="BrowserViewport.cs" />
     <Compile Include="BrowserWindowInput.cs" />
     <Compile Include="ConfirmationDialogViewModel.cs" />

@@ -8,6 +8,7 @@ namespace IndependentDemo.Core
         #region Fields
         private double _sumSquares;
         #endregion
+
         #region Properties
         public int Count
         {
@@ -35,6 +36,7 @@ namespace IndependentDemo.Core
 
         public double ThreeSigma => Count == 0 ? 0 : 3 * Math.Sqrt(Math.Max(0, _sumSquares / Count));
         #endregion
+
         #region Methods
         public void Add(double value)
         {

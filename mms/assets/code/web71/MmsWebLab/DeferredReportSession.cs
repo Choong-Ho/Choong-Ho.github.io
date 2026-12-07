@@ -22,6 +22,7 @@ namespace MmsWebLab
         private bool _failed;
         private bool _closingViaAsync;
         #endregion
+
         #region Properties
         private ReportSession _report;
         public ReportSession Report
@@ -37,6 +38,7 @@ namespace MmsWebLab
             private set => SetPropertyChanged(ref _loadingStatus, value);
         }
         #endregion
+
         #region Constructors
         public DeferredReportSession(string parent, string title, int count, int seed,
             Func<AnalysisState, Task<ReportSession>> createReport) : base(parent, typeof(DeferredReportView), title, false)
@@ -47,6 +49,7 @@ namespace MmsWebLab
             _createReport = createReport ?? throw new ArgumentNullException(nameof(createReport));
         }
         #endregion
+
         #region Methods
         public void SetActive(bool active)
         {

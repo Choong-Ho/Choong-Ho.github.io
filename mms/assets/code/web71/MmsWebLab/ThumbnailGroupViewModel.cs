@@ -19,6 +19,7 @@ namespace IndependentDemo.Desktop
         private readonly List<ThumbnailViewModel> _ordered = new List<ThumbnailViewModel>();
         private readonly ObservableCollection<ThumbnailViewModel> _visible = new ObservableCollection<ThumbnailViewModel>();
         #endregion
+
         #region Properties
         public ReadOnlyObservableCollection<ThumbnailViewModel> Thumbnails
         {
@@ -51,11 +52,13 @@ namespace IndependentDemo.Desktop
             private set => SetPropertyChanged(ref _isListen, value);
         }
         #endregion
+
         #region Events
         public event Action ProjectionChanged;
 
         public event Action ClearRequested;
         #endregion
+
         #region Constructors
         public ThumbnailGroupViewModel(string parent, AnalysisState state, IOriginalImageService originalImages, ReportMessageBus bus)
             : base(parent, typeof(ThumbnailPanelView), "Thumbnail", bus)
@@ -72,6 +75,7 @@ namespace IndependentDemo.Desktop
             }));
         }
         #endregion
+
         #region Methods
         public void InitializeGroups(MeasureDataProvider provider)
         {

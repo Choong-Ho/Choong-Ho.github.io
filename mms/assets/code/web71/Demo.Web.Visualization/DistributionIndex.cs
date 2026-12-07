@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using IndependentDemo.Core;
+using MathNet.Numerics.Statistics;
 
 namespace MmsWebLab
 {
@@ -14,7 +15,10 @@ namespace MmsWebLab
         #region Fields
         public const int Width = 920;
         public const int Height = 230;
+        private readonly IReadOnlyList<Measurement> _catalog;
+        private readonly PagedIdIndex<Measurement> _standaloneRows;
         #endregion
+
         #region Properties
         public PackedBins Bins
         {
@@ -27,13 +31,53 @@ namespace MmsWebLab
             get;
         } = new PagedIdIndex<int>();
 
-        public double Mean
+        public double Mean => Summary.Mean;
+        // 숫자 집계는 픽셀 좌표와 분리한다. 준비 시 한 번 계산하고 모드 전환에서는 재사용한다.
+        public readonly record struct SummaryValues(int Count, double Mean, double Min,
+            double Q1, double Median, double Q3, double Max, double ThreeSigma,
+            double TrendStart, double TrendEnd, double TrendSlope, double RSquared);
+
+        public SummaryValues Summary
         {
             get;
             private set;
         }
+        public HistogramIndex Histogram
+        {
+            get;
+        } = new HistogramIndex();
+        public GroupComparisonIndex Groups
+        {
+            get;
+        } = new GroupComparisonIndex();
+        public GroupSeriesIndex GroupSeries
+        {
+            get;
+        } = new GroupSeriesIndex();
+        private double[] _columnMeans = Array.Empty<double>();
+        public double ColumnMean(int x) => _columnMeans.Length == Width ? _columnMeans[x] : double.NaN;
+        public static int PixelX(int order, int count) =>
+            (int)Math.Round(36 + (double)order / Math.Max(1, count - 1) * (Width - 55));
+        public static int PixelY(double cd) =>
+            Math.Clamp((int)Math.Round(25 + (36 - cd) * 22.5), 0, Height - 1);
         #endregion
+
+        #region Constructors
+        public DistributionIndex(IReadOnlyList<Measurement> catalog = null)
+        {
+            _catalog = catalog;
+            if (catalog == null) _standaloneRows = new PagedIdIndex<Measurement>();
+        }
+        #endregion
+
         #region Methods
+        internal Measurement MeasurementAt(int id)
+        {
+            var row = _catalog == null ? _standaloneRows[id] : _catalog[id];
+            if (row.Id != id) throw new InvalidOperationException("Measurement catalog ID mismatch.");
+            return row;
+        }
+
         public static DistributionIndex Build(Measurement[] rows)
         {
             var index = new DistributionIndex();
@@ -45,10 +89,11 @@ namespace MmsWebLab
 
         public static Task<DistributionIndex> BuildAsync(Measurement[] rows, CancellationToken token) => BuildAsync(rows, rows.Length, token);
 
-        public static async Task<DistributionIndex> BuildAsync(IEnumerable<Measurement> rows, int count, CancellationToken token)
+        public static async Task<DistributionIndex> BuildAsync(IEnumerable<Measurement> rows, int count, CancellationToken token,
+            IReadOnlyList<Measurement> catalog = null)
         {
             token.ThrowIfCancellationRequested();
-            var index = new DistributionIndex();
+            var index = new DistributionIndex(catalog);
             var budget = Stopwatch.StartNew();
             foreach (var step in index.BuildSteps(rows, count))
             {
@@ -77,7 +122,16 @@ namespace MmsWebLab
             var counts = new List<int>();
             var inputIds = new int[count];
             var inputSlots = new int[count];
-            double sum = 0;
+            var groupSlots = new int[count];
+            var groupBuilder = new GroupComparisonIndex.Builder();
+            // Math.NET의 안정적인 누적 통계와 정확한 R8 사분위수. 임시 원시값 배열은
+            // 인덱스 작성 중에만 소유하며 ID 배열을 재정렬하지 않는다.
+            var statistics = new RunningStatistics();
+            var samples = new double[count];
+            var columnSums = new double[Width];
+            var columnCounts = new int[Width];
+            double center = (count - 1) / 2d;
+            double cross = 0;
             int i = 0;
             foreach (var row in rows)
             {
@@ -86,8 +140,14 @@ namespace MmsWebLab
                     throw new InvalidOperationException("Distribution scope count changed during preparation.");
                 }
 
-                int x = (int)Math.Round(36 + (double)i / Math.Max(1, count - 1) * (Width - 55));
-                int y = Math.Clamp((int)Math.Round(25 + (36 - row.CD) * 22.5), 0, Height - 1);
+                int x = PixelX(i, count);
+                int y = PixelY(row.CD);
+                columnSums[x] += row.CD;
+                columnCounts[x]++;
+                samples[i] = row.CD;
+                statistics.Push(row.CD);
+                // X는 현재 분석 범위 내 순서(0..n-1). 중심화한 최소제곱의 충분통계.
+                cross += (i - center) * row.CD;
                 int key = y * Width + x;
                 if (!slots.TryGetValue(key, out int slot))
                 {
@@ -99,9 +159,12 @@ namespace MmsWebLab
 
                 counts[slot]++;
                 inputIds[i] = row.Id;
+                // Production Report supplies its catalog; only the standalone
+                // builder needs an ID lookup for non-contiguous input arrays.
+                _standaloneRows?.Add(row.Id, row);
+                groupSlots[i] = groupBuilder.Add(row);
                 inputSlots[i] = slot;
                 BinById.Add(row.Id, key);
-                sum += row.CD;
                 if ((++i & 511) == 0)
                 {
                     yield return i;
@@ -135,8 +198,42 @@ namespace MmsWebLab
                 }
             }
 
+            // samples는 아직 입력 순서 그대로다. 사분위수의 in-place 재정렬 전에
+            // 기존 임시 inputSlots를 재사용하여 CD 구간의 ID 역색인을 준비한다.
+            foreach (var step in Histogram.BuildSteps(samples, inputIds, inputSlots,
+                count == 0 ? 0 : statistics.Minimum, count == 0 ? 0 : statistics.Maximum))
+                yield return step;
+            foreach (var step in groupBuilder.Complete(Groups, inputIds, groupSlots))
+                yield return step;
+            foreach (var step in GroupSeries.BuildSteps(Groups, BinById, groupSlots, samples))
+                yield return step;
+            _columnMeans = columnSums;
+            for (int x = 0; x < Width; x++)
+                _columnMeans[x] = columnCounts[x] == 0 ? double.NaN : columnSums[x] / columnCounts[x];
+            if (count == 1)
+            {
+                double value = samples[0];
+                Summary = new SummaryValues(1, value, value, value, value, value, value, 0,
+                    value, value, 0, 0);
+            }
+            else if (count > 1)
+            {
+                // 각 선택 연산은 원시 CD 임시 배열만 변경한다. async 준비 루프에서
+                // 사분위수 사이에 취소와 UI 실행 기회를 제공한다.
+                double q1 = ArrayStatistics.QuantileInplace(samples, .25);
+                yield return count;
+                double median = ArrayStatistics.QuantileInplace(samples, .5);
+                yield return count;
+                double q3 = ArrayStatistics.QuantileInplace(samples, .75);
+                double sxx = count * ((double)count * count - 1) / 12d;
+                double syy = statistics.PopulationVariance * count;
+                double slope = count > 1 ? cross / sxx : 0;
+                double r2 = sxx > 0 && syy > 0 ? Math.Clamp(cross * cross / (sxx * syy), 0, 1) : 0;
+                Summary = new SummaryValues(count, statistics.Mean, statistics.Minimum,
+                    q1, median, q3, statistics.Maximum, 3 * statistics.PopulationStandardDeviation,
+                    statistics.Mean - slope * center, statistics.Mean + slope * center, slope, r2);
+            }
             Bins = new PackedBins(keys.ToArray(), starts, ids, slots);
-            Mean = count == 0 ? 0 : sum / count;
         }
 
         // 실제 저장 배열은 하나씩 소유하고 조회는 복사 없이 읽기 전용 구간으로 반환한다.
@@ -150,12 +247,16 @@ namespace MmsWebLab
             #endregion
 
             #region Properties
-            public static PackedBins Empty { get; } = new PackedBins(Array.Empty<int>(),
+            public static PackedBins Empty
+            {
+                get;
+            } = new PackedBins(Array.Empty<int>(),
                 new int[1], Array.Empty<int>(), new PagedIdIndex<int>());
 
             public int Count => _keys.Length;
 
             public IReadOnlyList<int> Keys => _keys;
+            internal ReadOnlySpan<int> PixelKeys => _keys;
 
             public int StoredIds => _ids.Length;
 
@@ -207,7 +308,8 @@ namespace MmsWebLab
             {
                 double best = 81;
                 IReadOnlyList<int> match = null;
-                // 클릭은 반경 9픽셀 안의 버킷만 조회한다. 동일 거리에서는 먼저 입력된 계측값을 우선한다.
+                int bestSlot = int.MaxValue;
+                // 정확히 반경 9인 점도 포함하고, 동거리에서는 실제 입력 순서를 보존한다.
                 for (int py = Math.Max(0, (int)Math.Floor(y - 9)); py <= Math.Min(Height - 1, (int)Math.Ceiling(y + 9)); py++)
                 {
                     for (int px = Math.Max(0, (int)Math.Floor(x - 9)); px <= Math.Min(Width - 1, (int)Math.Ceiling(x + 9)); px++)
@@ -215,11 +317,12 @@ namespace MmsWebLab
                         double dx = px - x;
                         double dy = py - y;
                         double distance = dx * dx + dy * dy;
-                        if (distance <= best && Bins.TryGetValue(py * Width + px, out var ids)
-                            && (distance < best || (match != null && ids[0] < match[0])))
+                        if (distance <= best && Bins.TryGetSlot(py * Width + px, out int slot)
+                            && (distance < best || slot < bestSlot))
                         {
                             best = distance;
-                            match = ids;
+                            bestSlot = slot;
+                            match = Bins.GetIds(slot);
                         }
                     }
                 }

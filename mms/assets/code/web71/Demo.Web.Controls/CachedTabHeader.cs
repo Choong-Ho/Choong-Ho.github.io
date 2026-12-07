@@ -27,6 +27,7 @@ namespace MmsWebLab
             get;
         }
         #endregion
+
         #region Constructors
         public CachedTabHeader(string key, string title, bool pinned, ICommand closeCommand)
         {

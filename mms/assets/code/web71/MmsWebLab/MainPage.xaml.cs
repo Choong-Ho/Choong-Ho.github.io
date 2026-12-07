@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.ComponentModel;
 using IndependentDemo.Core;
 using System.Threading.Tasks;
@@ -20,13 +21,18 @@ namespace MmsWebLab
         private bool _showFullIdentifiers;
 
         #endregion
+
         #region Constructors
+        [DynamicDependency(nameof(InspectorToggleAction), typeof(MainPage))]
+        [DynamicDependency(nameof(InspectorRefreshAction), typeof(MainPage))]
+        [DynamicDependency(nameof(InspectorIdentifiersAction), typeof(MainPage))]
         public MainPage()
         {
             InitializeComponent();
         }
 
         #endregion
+
         #region Methods
         internal void AttachWorkspace(AnalysisWorkspaceViewModel workspace)
         {
@@ -65,7 +71,7 @@ namespace MmsWebLab
             }
         }
 
-        private void OnInspectorToggle(object sender, RoutedEventArgs args)
+        public void InspectorToggleAction()
         {
             bool show = InspectorPanel.Visibility != Visibility.Visible;
             InspectorPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -86,9 +92,9 @@ namespace MmsWebLab
             }
         }
 
-        private void OnInspectorRefresh(object sender, RoutedEventArgs args) => RefreshInspector();
+        public void InspectorRefreshAction() => RefreshInspector();
 
-        private void OnInspectorIdentifiers(object sender, RoutedEventArgs args)
+        public void InspectorIdentifiersAction()
         {
             _showFullIdentifiers = !_showFullIdentifiers;
             InspectorIdentifiers.Content = _showFullIdentifiers ? "짧은 GUID 보기" : "전체 GUID 보기";

@@ -25,6 +25,7 @@ namespace IndependentDemo.Desktop
 
         public string Header => $"{Values[0]} / {Values[4]} / {Key}";
         #endregion
+
         #region Constructors
         public PreviewMetadata(int index)
         {

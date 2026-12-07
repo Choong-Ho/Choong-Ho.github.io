@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using IndependentDemo.Foundation;
+using IndependentDemo.Core;
 
 namespace IndependentDemo.Visualization
 {
@@ -69,15 +70,17 @@ namespace IndependentDemo.Visualization
         };
         public IReadOnlyList<int> DecimalPlaces => _decimalPlaces;
         #endregion
+
         #region Constructors
         public OptionViewModel(string parent) : base(parent)
         {
         }
         #endregion
+
         #region Methods
         public void SetRange(double minimum, double maximum)
         {
-            if (double.IsNaN(minimum) || double.IsInfinity(minimum) || double.IsNaN(maximum) || double.IsInfinity(maximum) || minimum >= maximum)
+            if (!RasterColor.IsValidRange(minimum, maximum))
             {
                 throw new ArgumentOutOfRangeException(nameof(minimum));
             }

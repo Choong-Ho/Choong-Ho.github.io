@@ -20,6 +20,7 @@ namespace IndependentDemo.Core
         private readonly int[] _indices;
         private readonly int[] _positions;
         #endregion
+
         #region Properties
         public MeasurementSortColumn Column
         {
@@ -35,6 +36,7 @@ namespace IndependentDemo.Core
 
         public Measurement this[int index] => _rows[_indices == null ? Position(index) : _indices[Position(index)]];
         #endregion
+
         #region Constructors
         public MeasurementOrder(Measurement[] rows, MeasurementSortColumn column = MeasurementSortColumn.ImageId)
         {
@@ -69,6 +71,7 @@ namespace IndependentDemo.Core
             Descending = !source.Descending;
         }
         #endregion
+
         #region Methods
         public MeasurementOrder Sort(MeasurementSortColumn column) => Column == column
             ? new MeasurementOrder(this) : new MeasurementOrder(_rows, column);

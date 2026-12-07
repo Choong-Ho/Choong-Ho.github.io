@@ -11,21 +11,21 @@ namespace IndependentDemo.Imaging
         #region Fields
         private AnalysisState _state;
         private ThumbnailImageStore _store;
-        private Func<ICommand> _detailCommand;
         private Func<ICommand> _detailInput;
         private SparseWeakIndex<MeasureDataInfo> _realized;
         private readonly Dictionary<int, ThumbnailViewModel> _groups = new Dictionary<int, ThumbnailViewModel>();
         #endregion
+
         #region Constructors
-        public MeasureDataProvider(AnalysisState state, ThumbnailImageStore store, Func<ICommand> detailCommand, Func<ICommand> detailInput)
+        public MeasureDataProvider(AnalysisState state, ThumbnailImageStore store, Func<ICommand> detailInput)
         {
             _state = state;
             _store = store;
-            _detailCommand = detailCommand;
             _detailInput = detailInput;
             _realized = new SparseWeakIndex<MeasureDataInfo>(state.Count);
         }
         #endregion
+
         #region Methods
         public int AllocatedSlots => _realized?.AllocatedSlots ?? 0;
 
@@ -51,7 +51,7 @@ namespace IndependentDemo.Imaging
             }
 
             _groups.TryGetValue(row.JobID, out var group);
-            item = new MeasureDataInfo(row, _store, _detailCommand(), _detailInput())
+            item = new MeasureDataInfo(row, _store, _detailInput())
             {
                 Owner = group,
                 IsDataSelected = _state.IsSelected(row.Id),
@@ -143,7 +143,6 @@ namespace IndependentDemo.Imaging
             finally
             {
                 _groups.Clear();
-                _detailCommand = null;
                 _detailInput = null;
                 _state = null;
                 _store = null;

@@ -31,6 +31,7 @@ namespace MmsWebLab
             set => SetValue(IsButtonVisibleProperty, value);
         }
         #endregion
+
         #region Constructors
         public CachedTabItem()
         {

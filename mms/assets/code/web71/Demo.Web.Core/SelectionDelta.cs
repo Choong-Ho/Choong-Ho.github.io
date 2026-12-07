@@ -10,6 +10,7 @@ namespace IndependentDemo.Core
         private IdChanges _added;
         private IdChanges _removed;
         #endregion
+
         #region Properties
         public IReadOnlyCollection<int> Added => (IReadOnlyCollection<int>)_added ?? Array.Empty<int>();
 
@@ -18,6 +19,14 @@ namespace IndependentDemo.Core
         public int StorageBytes => (_added?.StorageBytes ?? 0) + (_removed?.StorageBytes ?? 0);
 
         public bool HasSelectionChanges => _added != null || _removed != null;
+
+        // Explicit whole-Report clear, never a scoped replacement or partial toggle.
+        // Removed retains its exact independently owned ID collection.
+        public bool ClearedAllSelection
+        {
+            get;
+            internal set;
+        }
 
         public bool FilterChanged
         {
@@ -31,6 +40,7 @@ namespace IndependentDemo.Core
             internal set;
         }
         #endregion
+
         #region Constructors
         public SelectionDelta() : this(0)
         {

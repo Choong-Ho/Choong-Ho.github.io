@@ -8,20 +8,20 @@ namespace MmsWebLab
     internal sealed class BrowserWindowInput : IDisposable
     {
         #region Fields
-        private readonly object _element;
+        private readonly string _registrationId = Guid.NewGuid().ToString("N");
         private IDisposable _callback;
         #endregion
 
         #region Constructors
         public BrowserWindowInput(FrameworkElement surface, Action<string> onKey)
         {
-            _element = Interop.GetDiv(surface);
+            var element = Interop.GetDiv(surface);
             _callback = Interop.CreateJavascriptCallback(onKey);
             try
             {
                 using var result = Interop.ExecuteJavaScript(@"
                     (() => {
-                        const root = $0, callback = $1;
+                        const root = $0, callback = $1, registrationId = $2;
                         const previousTabIndex = root.getAttribute('tabindex');
                         root.tabIndex = -1;
                         root.setAttribute('data-mms-original-window', '');
@@ -77,7 +77,7 @@ namespace MmsWebLab
                                     if (!pointerOwner || !target) return;
                                     focus(owner);
                                 }
-                                const handler = entries.get(owner);
+                                const handler = entries.get(owner)?.handler;
                                 if (!handler) return;
                                 e.preventDefault();
                                 e.stopImmediatePropagation();
@@ -90,14 +90,23 @@ namespace MmsWebLab
                             document.addEventListener('keydown', key, true);
                             window.addEventListener('blur', blur);
                             router = document.__mmsWindowRouter = {
-                                add(target, handler) {
-                                    entries.set(target, handler);
+                                add(target, handler, id, previousTabIndex) {
+                                    entries.set(target, {handler, id, previousTabIndex});
                                     setOwner(target, true);
                                     focus(target);
                                 },
-                                remove(target) {
+                                remove(id) {
+                                    // 등록 ID로 해제한다. 이미 DOM에서 분리된 창도 Map에서 제거할 수 있다.
+                                    let target = null, registration = null;
+                                    for (const [element, entry] of entries) {
+                                        if (entry.id === id) { target = element; registration = entry; break; }
+                                    }
+                                    if (!registration) return;
                                     entries.delete(target);
                                     if (owner === target) setOwner(null, false);
+                                    target.removeAttribute('data-mms-original-window');
+                                    if (registration.previousTabIndex === null) target.removeAttribute('tabindex');
+                                    else target.setAttribute('tabindex', registration.previousTabIndex);
                                     if (entries.size) return;
                                     document.removeEventListener('pointerdown', down, true);
                                     document.removeEventListener('pointerup', up, true);
@@ -109,16 +118,9 @@ namespace MmsWebLab
                                 }
                             };
                         }
-                        root.__mmsReleaseInput = () => {
-                            router.remove(root);
-                            root.removeAttribute('data-mms-original-window');
-                            if (previousTabIndex === null) root.removeAttribute('tabindex');
-                            else root.setAttribute('tabindex', previousTabIndex);
-                            delete root.__mmsReleaseInput;
-                        };
-                        router.add(root, callback);
+                        router.add(root, callback, registrationId, previousTabIndex);
                     })();
-                ", _element, _callback);
+                ", element, _callback, _registrationId);
             }
             catch
             {
@@ -140,7 +142,8 @@ namespace MmsWebLab
             _callback = null;
             try
             {
-                using var result = Interop.ExecuteJavaScript("if($0.__mmsReleaseInput)$0.__mmsReleaseInput()", _element);
+                // DOM 연결 상태와 무관하게 문서의 등록을 제거한 뒤 C# callback을 해제한다.
+                using var result = Interop.ExecuteJavaScript("document.__mmsWindowRouter?.remove($0)", _registrationId);
             }
             finally
             {

@@ -12,10 +12,17 @@
     <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
     <ProjectReference Include="../Demo.Web.Core/Demo.Web.Core.csproj" />
     <ProjectReference Include="../Demo.Web.Foundation/Demo.Web.Foundation.csproj" />
+    <Compile Include="ColorScaleBrushConverter.cs" />
     <Compile Include="MapLabelLayout.cs" />
     <Compile Include="MapSelectionRaster.cs" />
     <Compile Include="DistributionPlot.cs" />
+    <Compile Include="ChartSelectionRaster.cs" />
     <Compile Include="DistributionIndex.cs" />
+    <Compile Include="HistogramIndex.cs" />
+    <Compile Include="GroupComparisonIndex.cs" />
+    <Compile Include="GroupSeriesIndex.cs" />
+    <Compile Include="SpatialGroupSeriesIndex.cs" />
+    <Compile Include="GroupAxisPanel.cs" />
     <Compile Include="MapView.xaml.cs">
       <DependentUpon>MapView.xaml</DependentUpon>
     </Compile>

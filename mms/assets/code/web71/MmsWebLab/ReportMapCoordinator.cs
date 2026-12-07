@@ -21,8 +21,8 @@ namespace MmsWebLab
         private (int? Lot, int? Die, int Exclusion)? _chartKey;
         private readonly ReportRefreshOwner _lifecycle;
         private bool _selectionDirty;
-        private bool _wide;
         #endregion
+
         #region Properties
         public bool IsReady => _lifecycle.IsReady;
 
@@ -38,6 +38,7 @@ namespace MmsWebLab
 
         private WaferMapViewModel DieMapB => _dieModule.MapB;
         #endregion
+
         #region Constructors
         public ReportMapCoordinator(AnalysisState state, MeasureWaferMapViewModel wafer,
             MeasureDieMapViewModel die, GroupingLineChartViewModel chart, Action notify)
@@ -51,6 +52,7 @@ namespace MmsWebLab
                 notify, Console.Error.WriteLine);
         }
         #endregion
+
         #region Methods
         public void ApplyChange(SelectionDelta delta)
         {
@@ -109,17 +111,6 @@ namespace MmsWebLab
                 () => apply(DieMapB));
         }
 
-        public void ChangeRange()
-        {
-            if (_lifecycle.IsClosed)
-            {
-                return;
-            }
-
-            _wide = !_wide;
-            ApplyPresentation(map => map.Colorize(_wide ? 25 : 27, _wide ? 37 : 34));
-        }
-
         // 준비는 순수 데이터 계산만 수행한다. 최신 요청의 결과만 한 UI 호출에서 게시한다.
         private async Task PrepareAndCommitAsync(AnalysisScopeSnapshot scope, CancellationToken token)
         {
@@ -145,7 +136,7 @@ namespace MmsWebLab
 
             if (updateChart)
             {
-                chart = await DistributionPlot.PrepareAsync(scope.ChartRows, scope.EligibleCount, token);
+                chart = await DistributionPlot.PrepareAsync(scope.ChartRows, scope.EligibleCount, token, scope.CatalogRows);
             }
 
             token.ThrowIfCancellationRequested();

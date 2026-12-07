@@ -34,6 +34,7 @@ namespace MmsWebLab
         private IDialogService _dialog;
         private IReportExportService _export;
         #endregion
+
         #region Properties
         public WaferMapViewModel Map => _waferModule.Map;
 
@@ -128,9 +129,13 @@ namespace MmsWebLab
 
                 ResourceCleanup.RunAll(
                     () => _maps.ApplyPresentation(map => map.Options.Mode = value),
-                    () => OnPropertyChanged(nameof(MapMode)));
+                    () => OnPropertyChanged(nameof(MapMode)),
+                    () => OnPropertyChanged(nameof(ColorRangeVisibility)));
             }
         }
+
+        public Visibility ColorRangeVisibility => MapMode == "Heat" || MapMode == "CDU"
+            ? Visibility.Visible : Visibility.Collapsed;
 
         public int MapResolution
         {
@@ -349,15 +354,16 @@ namespace MmsWebLab
             }
         }
         #endregion
+
         #region Commands
         private ICommand _toggleAllCommand;
         public ICommand ToggleAllCommand => _toggleAllCommand ??= CreateCommand(ToggleAll);
 
         private ICommand _excludeCommand;
-        public ICommand ExcludeCommand => _excludeCommand ??= CreateCommand(ConfirmExclude);
+        public ICommand ExcludeCommand => _excludeCommand ??= CreateCommand(ConfirmExclude, ObserveAvailability(nameof(Status), () => !_closed && _state.SelectionCount > 0));
 
         private ICommand _restoreCommand;
-        public ICommand RestoreCommand => _restoreCommand ??= CreateCommand(_state.Restore);
+        public ICommand RestoreCommand => _restoreCommand ??= CreateCommand(_state.Restore, ObserveAvailability(nameof(Status), () => !_closed && _state.ExclusionCount > 0));
 
         private ICommand _retryCommand;
         public ICommand RetryCommand => _retryCommand ??= CreateCommand(_store.Retry);
@@ -371,11 +377,8 @@ namespace MmsWebLab
         private ICommand _retryAnalysisCommand;
         public ICommand RetryAnalysisCommand => _retryAnalysisCommand ??= CreateCommand(_maps.Retry);
 
-        private ICommand _rangeCommand;
-        public ICommand RangeCommand => _rangeCommand ??= CreateCommand(_maps.ChangeRange);
-
         private ICommand _resetFilterCommand;
-        public ICommand ResetFilterCommand => _resetFilterCommand ??= CreateCommand(ResetFilter);
+        public ICommand ResetFilterCommand => _resetFilterCommand ??= CreateCommand(ResetFilter, ObserveAvailability(nameof(Status), () => !_closed && (_state.Lot.HasValue || _state.Die.HasValue)));
 
         private ICommand _pointCommand;
         public ICommand PointCommand => _pointCommand ??=
@@ -398,6 +401,7 @@ namespace MmsWebLab
             CreateCommand<(double X, double Y, int Lot)>(
                 request => FocusDie(request.X, request.Y, request.Lot));
         #endregion
+
         #region Constructors
         private ReportSession(string parent, string title, AnalysisState state)
             : base(parent, typeof(ReportView), title, false)
@@ -452,7 +456,7 @@ namespace MmsWebLab
             ReportLifetimeDiagnostics.Track("Rows", _state.DetailRows);
             ReportLifetimeDiagnostics.Track("MessageBus", _bus);
             _store = new ThumbnailImageStore(QueueImageStatus);
-            _items = new MeasureDataProvider(_state, _store, () => _detailModule.ToggleRowCommand, () => _detailModule.RowInputCommand);
+            _items = new MeasureDataProvider(_state, _store, () => _detailModule.RowInputCommand);
             _waferModule = new MeasureWaferMapViewModel(CurrentGUID, _bus);
             Subscriptions.Add(_waferModule);
             _dieModule = new MeasureDieMapViewModel(CurrentGUID, _bus);
@@ -661,22 +665,18 @@ namespace MmsWebLab
             var options = new MapOptionsDialogViewModel(MapMode, MapDigits, Map.Options.Minimum, Map.Options.Maximum, MapResolution);
             _dialog.Show(options, model =>
             {
-                if (!model.Confirmed || _closed)
+                if (_closed || model.ConfirmedOptions is not { } result)
                 {
                     return;
                 }
 
-                string mode = model.Mode;
-                int digits = model.Digits;
-                int resolution = model.Resolution;
-                double minimum = model.Minimum;
-                double maximum = model.Maximum;
                 ResourceCleanup.RunAll(
-                    () => _maps.ApplyPresentation(map => map.ApplyOptions(mode, digits, resolution, minimum, maximum)),
+                    () => _maps.ApplyPresentation(map => map.ApplyOptions(result.Mode, result.Digits, result.Resolution, result.Minimum, result.Maximum)),
                     () => OnPropertyChanged(nameof(MapMode)),
+                    () => OnPropertyChanged(nameof(ColorRangeVisibility)),
                     () => OnPropertyChanged(nameof(MapDigits)),
                     () => OnPropertyChanged(nameof(MapResolution)));
-            });
+            }, height: 400);
         }
 
         private void FocusDie(double x, double y, int lot)

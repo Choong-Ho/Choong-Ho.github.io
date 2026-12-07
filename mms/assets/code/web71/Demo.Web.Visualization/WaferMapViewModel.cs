@@ -22,6 +22,7 @@ namespace MmsWebLab
         private RasterSurface _baseSurface;
         private RasterSurface _selectionSurface;
         private MapSample[] _samples = Array.Empty<MapSample>();
+        private int _weakPointCount;
         private CduField _field;
         private int[] _cduPixels;
         private RasterSurface _previewSurface;
@@ -42,6 +43,7 @@ namespace MmsWebLab
         private bool _selectionNeedsPublish;
         private bool _previewColorValid;
         #endregion
+
         #region Properties
         public OptionViewModel Options
         {
@@ -106,7 +108,7 @@ namespace MmsWebLab
 
         public IReadOnlyList<MapSample> Samples => _samples;
 
-        public string LocationSummary => $"계측 위치 {_samples.Length:N0} · 합성 주의 {_samples.Count(sample => sample.First.IsWeakPoint):N0}";
+        public string LocationSummary => $"계측 위치 {_samples.Length:N0} · 합성 주의 {_weakPointCount:N0}";
 
         public IReadOnlyList<MapRegionSample> Regions => _regions;
 
@@ -130,6 +132,7 @@ namespace MmsWebLab
             }
         }
         #endregion
+
         #region Constructors
         public WaferMapViewModel(bool isPreview = false)
         {
@@ -141,6 +144,7 @@ namespace MmsWebLab
             Subscriptions.Add(Disposable.Create(() => Options.PropertyChanged -= OptionsChanged));
         }
         #endregion
+
         #region Methods
         // 생성자 및 컨테이너 실체화에서는 옵션만 준비하고 실제 계산은 별도로 요청한다.
         public void PreparePreview(string palette, double minimum, double maximum)
@@ -225,6 +229,14 @@ namespace MmsWebLab
             CancelField();
             _die = die;
             _samples = prepared.Samples;
+            _weakPointCount = 0;
+            foreach (var sample in _samples)
+            {
+                if (sample.First.IsWeakPoint)
+                {
+                    _weakPointCount++;
+                }
+            }
             _regions = _isPreview ? Array.Empty<MapRegionSample>() : prepared.Regions;
             _field = null;
             _cduPixels = null;
@@ -246,6 +258,7 @@ namespace MmsWebLab
                 RebuildSelectionIndex(selected);
             }
 
+            OnPropertyChanged(nameof(LocationSummary));
             OnPropertyChanged(nameof(Samples));
         }
 
@@ -411,7 +424,7 @@ namespace MmsWebLab
 
         private async Task BuildFieldAsync(int resolution, CancellationTokenSource request)
         {
-            // 기존 MapSample의 좌표 집계 결과를 그대로 사용한다. UI 경로에서 IDW를 동기 실행하지 않는다.
+            // 기존 MapSample의 좌표 집계 결과를 그대로 사용한다. UI 경로에서 보간 모델 준비와 필드 계산을 비동기로 수행한다.
             try
             {
                 var samples = _samples.Select(sample => (sample.Position, sample.Average)).ToArray();
@@ -543,10 +556,7 @@ namespace MmsWebLab
         {
             double t = Math.Max(0, Math.Min(1, (value - _minimum) / (_maximum - _minimum)));
             // 66차의 구획별 색상 표현. 실제 제품 측정 색상은 아니다.
-            uint r = (uint)(50 + 200 * t);
-            uint g = (uint)(180 + 40 * Math.Sin(t * Math.PI) - 90 * t);
-            uint b = (uint)(125 * (1 - t));
-            return RasterColor.Rgba(r, g, b);
+            return RasterColor.Heat(t);
         }
 
         private void DrawRegion(RasterSurface bitmap, MapRegionSample region, string mode)
@@ -661,6 +671,15 @@ namespace MmsWebLab
 
             if (!delta.HasSelectionChanges)
             {
+                return;
+            }
+
+            // Large explicit Report clears can discard derived counts in one operation.
+            // Small changes keep the incremental raster path; 1024 is a cost heuristic.
+            if (delta.ClearedAllSelection && delta.Added.Count == 0 && delta.Removed.Count >= 1024)
+            {
+                if (_sampleSelectionCounts.Count != 0)
+                    RebuildSelectionIndex(null);
                 return;
             }
 
@@ -791,6 +810,7 @@ namespace MmsWebLab
             _regionBySample = new Dictionary<MapSample, MapRegionSample>();
             _regionSelectionCounts.Clear();
             _samples = Array.Empty<MapSample>();
+            _weakPointCount = 0;
             _regions = Array.Empty<MapRegionSample>();
             _selectionRaster = null;
             _field = null;
@@ -803,7 +823,9 @@ namespace MmsWebLab
                 () => selectionSurface?.Dispose(),
                 () => previewSurface?.Dispose(),
                 () => OnPropertyChanged(nameof(Image)),
-                () => OnPropertyChanged(nameof(SelectionImage)));
+                () => OnPropertyChanged(nameof(SelectionImage)),
+                () => OnPropertyChanged(nameof(LocationSummary)),
+                () => OnPropertyChanged(nameof(Samples)));
         }
 
         protected override void DisposeManagedObjects() => Release();

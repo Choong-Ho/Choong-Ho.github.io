@@ -32,6 +32,9 @@ namespace IndependentDemo.Core
         }
 
         public IEnumerable<Measurement> ChartRows => Enumerate(Lot, Die);
+        // The immutable catalog is shared by projections; the captured filter
+        // still controls membership, never this full catalog reference.
+        public IReadOnlyList<Measurement> CatalogRows => _catalog.Rows;
 
         public int ExclusionStorageBytes => _excluded?.StorageBytes ?? 0;
         #endregion

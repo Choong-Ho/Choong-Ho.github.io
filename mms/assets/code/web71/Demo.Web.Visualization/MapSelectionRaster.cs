@@ -11,9 +11,11 @@ namespace MmsWebLab
         private readonly int _size;
         private readonly ushort[] _coverage;
         #endregion
+
         #region Properties
         public int RetainedBytes => _coverage.Length * sizeof(ushort);
         #endregion
+
         #region Constructors
         public MapSelectionRaster(int size)
         {
@@ -21,6 +23,7 @@ namespace MmsWebLab
             _coverage = new ushort[size * size];
         }
         #endregion
+
         #region Methods
         public void Clear(int[] pixels)
         {

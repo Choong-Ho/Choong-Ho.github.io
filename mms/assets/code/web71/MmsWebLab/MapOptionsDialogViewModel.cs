@@ -1,9 +1,8 @@
 using MmsWebLab;
-using System;
-using System.ComponentModel;
 using System.Globalization;
-using System.Reactive.Linq;
 using System.Windows.Input;
+using System.Runtime.CompilerServices;
+using IndependentDemo.Core;
 using IndependentDemo.Foundation;
 
 namespace IndependentDemo.Desktop
@@ -30,14 +29,14 @@ namespace IndependentDemo.Desktop
         public string MinimumText
         {
             get => _minimumText;
-            set => SetPropertyChanged(ref _minimumText, value);
+            set => SetRangeText(ref _minimumText, value);
         }
 
         private string _maximumText;
         public string MaximumText
         {
             get => _maximumText;
-            set => SetPropertyChanged(ref _maximumText, value);
+            set => SetRangeText(ref _maximumText, value);
         }
 
         private int _resolution;
@@ -58,9 +57,12 @@ namespace IndependentDemo.Desktop
             128
         };
 
-        public double Minimum => double.Parse(MinimumText, CultureInfo.InvariantCulture);
+        private ColorRangeInput _editedRange;
+        public string RangeError => _editedRange.Error;
 
-        public double Maximum => double.Parse(MaximumText, CultureInfo.InvariantCulture);
+        public double Minimum => _editedRange.Minimum;
+
+        public double Maximum => _editedRange.Maximum;
 
         public string[] Modes
         {
@@ -86,50 +88,54 @@ namespace IndependentDemo.Desktop
             4
         };
 
-        public bool Confirmed
+        // Capture accepted values before closing: detaching the View can update TwoWay bindings.
+        public (string Mode, int Digits, int Resolution, double Minimum, double Maximum)? ConfirmedOptions
         {
             get;
             private set;
         }
         #endregion
+
         #region Commands
         private ICommand _confirmCommand;
-        public override ICommand ConfirmCommand => _confirmCommand ?? (_confirmCommand = CreateCommand(Confirm, ObserveValidRange()));
+        public override ICommand ConfirmCommand => _confirmCommand ?? (_confirmCommand = CreateCommand(Confirm, ObserveAvailability(nameof(RangeError), () => RangeError == null)));
         #endregion
+
         #region Constructors
-        public MapOptionsDialogViewModel(string mode, int digits, double minimum, double maximum, int resolution) : base(typeof(MapOptionsDialogView), "Map display options")
+        public MapOptionsDialogViewModel(string mode, int digits, double minimum, double maximum, int resolution) : base(typeof(MapOptionsDialogView), "맵 표시 설정")
         {
             _mode = mode;
             _digits = digits;
             _minimumText = minimum.ToString(CultureInfo.InvariantCulture);
             _maximumText = maximum.ToString(CultureInfo.InvariantCulture);
             _resolution = resolution;
+            _editedRange = ColorRangeInput.Parse(MinimumText, MaximumText);
         }
         #endregion
+
         #region Methods
         private void Confirm()
         {
-            Confirmed = true;
+            if (!_editedRange.IsValid) return;
+            ConfirmedOptions = (Mode, Digits, Resolution, Minimum, Maximum);
             RequestClose();
         }
 
-        // 입력값 변경을 관찰하여 유효한 범위에서만 확인 명령을 활성화한다.
-        private IObservable<bool> ObserveValidRange()
+        // 입력 편집 시 한 번 검증하고 오류 표시와 CanExecute가 같은 결과를 사용한다.
+        private void SetRangeText(ref string field, string value, [CallerMemberName] string propertyName = null)
         {
-            return Observable.FromEventPattern<PropertyChangedEventHandler, PropertyChangedEventArgs>(
-                    handler => PropertyChanged += handler,
-                    handler => PropertyChanged -= handler)
-                .Select(_ => IsValidRange())
-                .StartWith(IsValidRange())
-                .DistinctUntilChanged();
+            if (field == value) return;
+            field = value;
+            string previous = RangeError;
+            _editedRange = ColorRangeInput.Parse(MinimumText, MaximumText);
+            if (previous == RangeError)
+            {
+                OnPropertyChanged(propertyName);
+                return;
+            }
+            ResourceCleanup.RunAll(() => OnPropertyChanged(propertyName), () => OnPropertyChanged(nameof(RangeError)));
         }
 
-        private bool IsValidRange()
-        {
-            return double.TryParse(MinimumText, NumberStyles.Float, CultureInfo.InvariantCulture, out var min) &&
-                double.TryParse(MaximumText, NumberStyles.Float, CultureInfo.InvariantCulture, out var max) &&
-                double.IsFinite(min) && double.IsFinite(max) && min < max;
-        }
         #endregion
     }
 }

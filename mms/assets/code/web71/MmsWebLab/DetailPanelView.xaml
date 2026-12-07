@@ -2,34 +2,36 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:a11y="clr-namespace:MmsWebLab;assembly=Demo.Web.Foundation"
+    xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=OpenSilver.Interactivity"
+    xmlns:ei="clr-namespace:Microsoft.Expression.Interactivity.Core;assembly=OpenSilver.Expression.Interactions"
     xmlns:controls="clr-namespace:MmsWebLab;assembly=Demo.Web.Controls"
     x:Class="MmsWebLab.DetailPanelView">
     <StackPanel>
         <TextBlock Text="{Binding SummaryText, Mode=OneWay}" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding SortOrderText, Mode=OneWay}" Margin="6,3,6,0"/>
-        <Grid Margin="6,6,6,2">
+        <TextBlock Text="행 클릭으로 선택 · Ctrl로 추가/해제 · Shift로 범위 선택 · 열 제목으로 정렬"
+                   Style="{StaticResource LabHint}" Margin="0,5,0,4" />
+        <Grid Margin="4,0,20,0" Background="{StaticResource LabHeader}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="50"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="1.3*" />
+                <ColumnDefinition Width="1.2*" />
+                <ColumnDefinition Width="0.8*" />
+                <ColumnDefinition Width="0.8*" />
+                <ColumnDefinition Width="1.1*" />
+                <ColumnDefinition Width="0.8*" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="선택" FontWeight="SemiBold"/>
-            <Button Grid.Column="1" Content="Image ID" FontWeight="SemiBold" Margin="1,0"
-                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="ImageId"/>
-            <Button Grid.Column="2" Content="Lot" FontWeight="SemiBold" Margin="1,0"
-                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Lot"/>
-            <Button Grid.Column="3" Content="Job" FontWeight="SemiBold" Margin="1,0"
-                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Job"/>
-            <Button Grid.Column="4" Content="Die" FontWeight="SemiBold" Margin="1,0"
-                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Die"/>
-            <Button Grid.Column="5" Content="CD" FontWeight="SemiBold" Margin="1,0"
-                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="CD"/>
-            <Button Grid.Column="6" Content="Group" FontWeight="SemiBold" Margin="1,0"
-                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Group"/>
+            <Button Grid.Column="0" Content="Image ID" Style="{StaticResource DetailSortHeader}"
+                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="ImageId" />
+            <Button Grid.Column="1" Content="Lot" Style="{StaticResource DetailSortHeader}"
+                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Lot" />
+            <Button Grid.Column="2" Content="Job" Style="{StaticResource DetailSortHeader}"
+                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Job" />
+            <Button Grid.Column="3" Content="Die" Style="{StaticResource DetailSortHeader}"
+                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Die" />
+            <Button Grid.Column="4" Content="CD" Style="{StaticResource DetailSortHeader}"
+                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="CD" />
+            <Button Grid.Column="5" Content="Group" Style="{StaticResource DetailSortHeader}"
+                Command="{Binding SortCommand, Mode=OneTime}" CommandParameter="Group" />
         </Grid>
         <controls:PagedListBox
             x:Name="Details"
@@ -39,12 +41,24 @@
             ItemsPanel="{StaticResource DetailRowPanel}"
             ItemContainerStyle="{StaticResource DetailRowContainer}"
             ItemTemplate="{StaticResource DetailRowTemplate}"
-            KeyDown="OnDetailKeyDown"
+            SelectionKeyCommand="{Binding KeyInputCommand, Mode=OneWay}"
             a11y:BrowserAccessibility.Name="계측 상세 목록">
         </controls:PagedListBox>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
-            <Button Content="이전 페이지" MinWidth="84" Click="PreviousPageClick" />
-            <Button Content="다음 페이지" MinWidth="84" Margin="6,0,0,0" Click="NextPageClick" />
+            <Button Content="이전 페이지" MinWidth="84" a11y:BrowserAccessibility.Name="계측 목록 이전 페이지" IsEnabled="{Binding CanPreviousPage, ElementName=Details, Mode=OneWay}">
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="Click">
+                        <ei:CallMethodAction TargetObject="{Binding ElementName=Details, Mode=OneWay}" MethodName="PreviousPage" />
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+            </Button>
+            <Button Content="다음 페이지" MinWidth="84" a11y:BrowserAccessibility.Name="계측 목록 다음 페이지" IsEnabled="{Binding CanNextPage, ElementName=Details, Mode=OneWay}" Margin="6,0,0,0">
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="Click">
+                        <ei:CallMethodAction TargetObject="{Binding ElementName=Details, Mode=OneWay}" MethodName="NextPage" />
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+            </Button>
         </StackPanel>
     </StackPanel>
 </UserControl>

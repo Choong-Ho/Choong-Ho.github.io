@@ -22,6 +22,7 @@ namespace MmsWebLab
         private bool _revealSelected;
         private double _lastHeaderViewport;
         #endregion
+
         #region Properties
         public static readonly DependencyProperty WorkspaceProperty = DependencyProperty.Register(
             nameof(Workspace), typeof(TabWorkspace<ITabSession>), typeof(CachedTabControl),
@@ -90,6 +91,7 @@ namespace MmsWebLab
             }
         }
         #endregion
+
         #region Constructors
         protected CachedTabControl()
         {
@@ -98,6 +100,7 @@ namespace MmsWebLab
             Unloaded += OnUnloaded;
         }
         #endregion
+
         #region Methods
         public bool HasCachedView(string key)
         {

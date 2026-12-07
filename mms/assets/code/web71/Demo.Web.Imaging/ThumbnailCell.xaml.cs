@@ -17,6 +17,7 @@ namespace MmsWebLab
         private bool _loaded;
         private MeasureDataInfo _attached;
         #endregion
+
         #region Properties
         public static readonly DependencyProperty ItemProperty = DependencyProperty.Register(nameof(Item), typeof(MeasureDataInfo), typeof(ThumbnailCell), new PropertyMetadata(null, ItemChanged));
 
@@ -36,6 +37,7 @@ namespace MmsWebLab
             set => SetValue(ItemProperty, value);
         }
         #endregion
+
         #region Constructors
         public ThumbnailCell()
         {
@@ -46,6 +48,7 @@ namespace MmsWebLab
             Unloaded += OnUnloaded;
         }
         #endregion
+
         #region Methods
         private void OnLoaded(object sender, RoutedEventArgs args)
         {
@@ -69,6 +72,7 @@ namespace MmsWebLab
         private void Release()
         {
             CancelRequest();
+            Picture.Source = null;
             if (_attached != null)
             {
                 _attached.ImageModeChanged -= Reload;
@@ -82,7 +86,6 @@ namespace MmsWebLab
             var request = _pending;
             _pending = null;
             request?.Cancel();
-            Picture.Source = null;
         }
 
         private void Refresh()
@@ -109,6 +112,7 @@ namespace MmsWebLab
             CancelRequest();
             if (!_loaded || _attached == null)
             {
+                Picture.Source = null;
                 return;
             }
 
@@ -152,14 +156,23 @@ namespace MmsWebLab
         private void OnImagePointerDown(object sender, MouseButtonEventArgs e)
         {
             var item = Item;
-            var list = FindList();
             var command = ImageInputCommand;
-            if (!_loaded || item == null || list == null || command == null) return;
+            if (!_loaded || item == null || command == null)
+            {
+                return;
+            }
+
+            var list = FindList();
+            if (list == null)
+            {
+                return;
+            }
 
             list.Focus();
             var modifiers = SelectionModifiers.None;
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) modifiers |= SelectionModifiers.Toggle;
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) modifiers |= SelectionModifiers.Extend;
+            var keys = Keyboard.Modifiers;
+            if ((keys & ModifierKeys.Control) != 0) modifiers |= SelectionModifiers.Toggle;
+            if ((keys & ModifierKeys.Shift) != 0) modifiers |= SelectionModifiers.Extend;
             var request = (item, modifiers, list.RegisterPointer(item.Data.Id, modifiers, e));
             if (command.CanExecute(request)) command.Execute(request);
         }

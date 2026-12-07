@@ -15,13 +15,15 @@ namespace IndependentDemo.Desktop
             get;
         }
         #endregion
+
         #region Commands
         private ICommand _hitCommand;
         public ICommand HitCommand => _hitCommand ??= CreateCommand<(double X, double Y, double EndX, double EndY, bool Toggle)>(request =>
         {
-            Select(Plot.Hit(request.X, request.Y, request.EndX, request.EndY), request.Toggle);
+            if (Plot.CanHit) Select(Plot.Hit(request.X, request.Y, request.EndX, request.EndY), request.Toggle);
         });
         #endregion
+
         #region Constructors
         public GroupingLineChartViewModel(string parent, ReportMessageBus bus) : base(parent, typeof(ChartPanelView), "Chart", bus)
         {
@@ -29,6 +31,7 @@ namespace IndependentDemo.Desktop
             Subscriptions.Add(Plot);
         }
         #endregion
+
         #region Methods
         public void Build(Measurement[] rows) => Plot.Build(rows);
 

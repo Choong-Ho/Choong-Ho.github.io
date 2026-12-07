@@ -180,6 +180,12 @@ namespace MmsWebLab
             // The source owns static handlers; there is no external strong reference.
             element.Loaded -= OnLoaded;
             element.IsEnabledChanged -= OnEnabledChanged;
+            if (element is CheckBox oldCheck)
+            {
+                oldCheck.Checked -= OnToggleChanged;
+                oldCheck.Unchecked -= OnToggleChanged;
+                oldCheck.Indeterminate -= OnToggleChanged;
+            }
             if (element is ComboBox combo)
             {
                 combo.DropDownOpened -= OnDropDownChanged;
@@ -194,6 +200,12 @@ namespace MmsWebLab
             {
                 element.Loaded += OnLoaded;
                 element.IsEnabledChanged += OnEnabledChanged;
+                if (element is CheckBox check)
+                {
+                    check.Checked += OnToggleChanged;
+                    check.Unchecked += OnToggleChanged;
+                    check.Indeterminate += OnToggleChanged;
+                }
                 if (element is ComboBox next)
                 {
                     next.DropDownOpened += OnDropDownChanged;
@@ -213,6 +225,47 @@ namespace MmsWebLab
             if (element is ComboBox combo) ObserveCombo(combo);
         }
         private static void OnEnabledChanged(object sender, DependencyPropertyChangedEventArgs args) => Apply((FrameworkElement)sender);
+        // 체크 상태 변경은 이미 소유한 DOM의 상태 속성만 갱신한다.
+        // 이름, 역할, 일반 컨트롤용 스크립트를 반복 전송하지 않는다.
+        private static void OnToggleChanged(object sender, RoutedEventArgs args)
+        {
+            if (sender is not CheckBox check || !check.IsLoaded ||
+                string.IsNullOrWhiteSpace(GetName(check)) || Interop.GetDiv(check) is not object root)
+            {
+                return;
+            }
+
+            Interop.ExecuteJavaScriptVoidAsync(@"
+                (() => {
+                    const root = $0;
+                    if (root?.isConnected && root.getAttribute('data-mms-a11y') === 'control')
+                        root.setAttribute('aria-checked', $1);
+                })();", root, CheckedState(check));
+        }
+
+        private static string CheckedState(CheckBox check) =>
+            check.IsChecked == true ? "true" : check.IsChecked == false ? "false" : "mixed";
+
+        // 기존 OpenSilver DOM 생성 큐 및 명명된 컨트롤의 소유 경계를 그대로 따른다.
+        private static void ApplyCheckBox(CheckBox check, object root, string name)
+        {
+            Interop.ExecuteJavaScriptVoidAsync(@"
+                (() => {
+                    const root = $0, name = $1;
+                    if (!root?.isConnected) return;
+                    if (!name.trim()) {
+                        if (root.getAttribute('data-mms-a11y') !== 'control') return;
+                        for (const key of ['aria-label','role','aria-disabled','aria-checked','data-mms-a11y'])
+                            root.removeAttribute(key);
+                        return;
+                    }
+                    root.setAttribute('role','checkbox');
+                    root.setAttribute('aria-label',name);
+                    root.setAttribute('data-mms-a11y','control');
+                    root.setAttribute('aria-disabled',$2);
+                    root.setAttribute('aria-checked',$3);
+                })();", root, name, check.IsEnabled ? "false" : "true", CheckedState(check));
+        }
         private static void OnDropDownChanged(object sender, EventArgs args)
         {
             var combo = (ComboBox)sender;
@@ -225,6 +278,12 @@ namespace MmsWebLab
             if (!element.IsLoaded || Interop.GetDiv(element) is not object root) return;
 
             string name = GetName(element) ?? string.Empty;
+            if (element is CheckBox check)
+            {
+                ApplyCheckBox(check, root, name);
+                return;
+            }
+
             // Composite list widgets are named groups for now, rather than
             // asserting an unsupported listbox/option selection-state contract.
             string role = element is Image ? "img" : element is ComboBox ? "combobox" :
@@ -276,7 +335,7 @@ namespace MmsWebLab
                         if (!node.hasAttribute('data-mms-a11y')) return;
                         if (role === 'img') node.removeAttribute('alt');
                         else {
-                            for (const key of ['aria-label','role','aria-expanded','aria-haspopup','aria-disabled','aria-controls','aria-description'])
+                            for (const key of ['aria-label','role','aria-expanded','aria-haspopup','aria-disabled','aria-controls','aria-description','aria-checked'])
                                 node.removeAttribute(key);
                         }
                         node.removeAttribute('data-mms-a11y');

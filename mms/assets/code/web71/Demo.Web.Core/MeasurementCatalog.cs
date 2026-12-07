@@ -14,6 +14,7 @@ namespace IndependentDemo.Core
         private readonly int[][] _dieIndices = new int[40][];
         private readonly Measurement[][] _jobRows = new Measurement[12][];
         #endregion
+
         #region Properties
         public Measurement[] Rows
         {
@@ -21,6 +22,7 @@ namespace IndependentDemo.Core
         }
         public IEnumerable<Measurement[]> JobRows => _jobRows;
         #endregion
+
         #region Constructors
         private MeasurementCatalog(int count)
         {
@@ -35,6 +37,7 @@ namespace IndependentDemo.Core
             }
         }
         #endregion
+
         #region Methods
         public static async Task<MeasurementCatalog> CreateAsync(int count, int seed, CancellationToken token)
         {

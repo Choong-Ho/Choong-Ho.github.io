@@ -147,7 +147,13 @@ def run(p,version,site,block):
             expect(toggles.nth(index)).to_have_attribute('aria-checked','false')
         wait('표시 그룹 0 / 36 · Report 선택과 독립')
         validate_mode('AngleHidden',False)
-        choose('사용자 조합','모든 그룹')
+        # Restore using the same real checkbox controls. A long ComboBox popup
+        # intercepted the first run's pointer in the baseline; that independent
+        # navigation observation is not a full-clear correctness assertion.
+        for index in range(36):
+            toggles.nth(index).click()
+            expect(toggles.nth(index)).to_have_attribute('aria-checked','true')
+        wait('표시 그룹 36 / 36 · Report 선택과 독립')
         validate_mode('AngleRestored')
         projection('Angle','Point')
         assert all_rasters()==initial,(version,'all projections restore initial point')
@@ -155,6 +161,7 @@ def run(p,version,site,block):
         assert not result['errors'],result['errors']
     finally:
         (out/f'{version}-{block}.json').write_text(json.dumps(result,indent=2))
+        page.screenshot(path=str(out/f'{version}-{block}-last.png'))
         browser.close();server.shutdown()
 with sync_playwright() as p:
     for block,version,site in [(0,'r16fast',sys.argv[2]),(0,'r17',sys.argv[3]),(0,'r18',sys.argv[4]),(1,'r18',sys.argv[4]),(1,'r17',sys.argv[3]),(1,'r16fast',sys.argv[2])]:

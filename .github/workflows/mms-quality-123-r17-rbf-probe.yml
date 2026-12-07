@@ -1,0 +1,42 @@
+name: MMS 123 r17 independent RBF cooperative preparation Core probe
+on:
+  push:
+    branches: [mms-quality-candidate-123-r17-rbf-probe]
+    paths: ['.github/workflows/mms-quality-123-r17-rbf-probe.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+      - name: Restore exact independent baseline and apply verified probe
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rbf-evidence /tmp/rbf-source
+          echo 'f6cac0c138baf0a06e118bccc8b2141c2423e1eb00c5bc883a6b6d0b9765d9a0  mms-quality-123/prepare_r17_rbf_probe.py' | sha256sum -c -
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16071335002/zip > /tmp/direct.zip
+          echo '3ca11a36b8927ae37b9c9bbd10347167e85cfcc258fe86df4b398b9a5d1e422e  /tmp/direct.zip' | sha256sum -c -
+          unzip -p /tmp/direct.zip mms110.zip > /tmp/direct-source.zip
+          echo '9828b3352eb929c7b2eacf3fd5dafcecbc751ffe1529b944c9386dc9a6b590bf  /tmp/direct-source.zip' | sha256sum -c -
+          unzip -q /tmp/direct-source.zip -d /tmp/rbf-source
+          python mms-quality-123/prepare_r17_rbf_probe.py /tmp/rbf-source
+          sha256sum /tmp/rbf-source/projects/Demo.Web.Core/SpatialFieldInterpolator.cs /tmp/rbf-source/projects/Demo.Web.Core/CduField.cs /tmp/rbf-source/verification/CoreTests/RbfPreparationTests.cs | tee /tmp/rbf-evidence/source-sha256.txt
+      - name: Run actual CSharp and MathNET exact baseline numerical and allocation comparison
+        run: |
+          set -euo pipefail
+          cd /tmp/rbf-source
+          dotnet run --project verification/CoreTests/CoreTests.csproj -c Release 2>&1 | tee /tmp/rbf-evidence/core.log
+          grep 'CORE123_R17_RBF_PREPARATION_PASS' /tmp/rbf-evidence/core.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r17-rbf-core-probe
+          path: /tmp/rbf-evidence

@@ -4,7 +4,7 @@ import json,sys,hashlib,time
 from playwright.sync_api import sync_playwright
 root=Path(sys.argv[1]);out=Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
 script=root/'node_modules/echarts/dist/echarts.min.js'
-report={'version':'6.0.0','bundleBytes':script.stat().st_size,'sha256':hashlib.sha256(script.read_bytes()).hexdigest(),'samples':100000,'runs':[]}
+report={'version':json.loads((root/'node_modules/echarts/package.json').read_text())['version'],'bundleBytes':script.stat().st_size,'sha256':hashlib.sha256(script.read_bytes()).hexdigest(),'samples':100000,'runs':[]}
 with sync_playwright() as p:
     browser=p.chromium.launch();page=browser.new_page(viewport={'width':1100,'height':700});errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))

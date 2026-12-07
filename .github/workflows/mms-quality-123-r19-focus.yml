@@ -1,0 +1,164 @@
+name: MMS 123 r19 delayed editor focus correction and exact runtime replay
+on:
+  push:
+    branches: [mms-quality-candidate-123-r19]
+    paths: ['.github/workflows/mms-quality-123-r19-focus.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        trim: ['true','false']
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact r19 compiled inputs and preserved regression evidence
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/input
+          if test '${{ matrix.trim }}' = true; then
+            id=16092656779
+            digest=bfdee96bacae2d13ed25052812714cf0cb6059c1bcab1c91ae802716a30eac6c
+          else
+            id=16092978798
+            digest=34b8b6aabc75b6579540dbe668adaec7a05fc74aa64ae7c4c7491cea0c07dff1
+          fi
+          for i in 1 2 3 4; do
+            if gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip > /tmp/input.zip; then break; fi
+            sleep $((i*5))
+          done
+          echo "$digest  /tmp/input.zip" | sha256sum -c -
+          unzip -tq /tmp/input.zip
+          unzip -q /tmp/input.zip -d /tmp/input
+          echo 'e68a12f55248c9439e6d524f95235cfc130302896fea510fb0c3fb6103d39532  mms-quality-123/patch_r19_focus.py' | sha256sum -c -
+          python -m pip install playwright Pillow brotli
+          python -m playwright install --with-deps chromium
+      - name: Reproduce actual stale return focus before changing product
+        run: |
+          python -m http.server 8765 --directory /tmp/input/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &
+          echo $! > /tmp/mms-server.pid
+          python mms-quality-123/test_r19_focus.py before
+      - name: Patch only portfolio JS and verify corrected focus and tree cleanup
+        run: |
+          kill "$(cat /tmp/mms-server.pid)" || true
+          python mms-quality-123/patch_r19_focus.py /tmp/input
+          node --check /tmp/input/site110/mms/assets/portfolio.js
+          mv /tmp/input/site110 /tmp/site110
+          mv /tmp/input/mms110.zip /tmp/mms110.zip
+          mv /tmp/input/mms110 /tmp/mms110
+          mv /tmp/input/integration110 /tmp/integration110
+          mv /tmp/input/focus-audit.json /tmp/focus-audit.json
+          mv /tmp/input/style-audit.json /tmp/style-audit.json
+          mv /tmp/input/cdu-r2-final /tmp/cdu-r2-final
+          mv /tmp/input/map-r4 /tmp/map-r4
+          mv /tmp/integration110/evidence /tmp/first-regression-evidence
+          mkdir -p /tmp/integration110/evidence
+          python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &
+          python mms-quality-123/test_r19_focus.py after
+      - name: Existing full browser regression and lifetime
+        if: success() || failure()
+        run: |
+          test -f /tmp/site110/mms/index.html
+          curl --silent --fail http://127.0.0.1:8765/mms/ >/dev/null || (python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &)
+          python /tmp/integration110/browser.py
+      - name: Actual current-source line anchors and three viewport widths
+        if: success() || failure()
+        run: |
+          test -f /tmp/site110/mms/index.html
+          curl --silent --fail http://127.0.0.1:8765/mms/ >/dev/null || (python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &)
+          cat > /tmp/portfolio_test.py <<'PY'
+          import json,hashlib,re
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright,expect
+          D=Path('/tmp/portfolio-evidence');D.mkdir(exist_ok=True)
+          A=json.loads(Path('/tmp/site110/mms/assets/architecture.json').read_text())
+          R=json.loads(Path('/tmp/site110/mms/assets/code-reviews.json').read_text())
+          errors=[];passed=[]
+          def mark(text):passed.append(text);print('PASS',text,flush=True)
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              page=b.new_page(viewport={'width':1440,'height':1100})
+              page.set_default_timeout(30000)
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
+              def inspect(key,trigger):
+                  trigger.click()
+                  expect(page.locator('#inspectTitle')).to_have_text(A[key]['title'])
+                  expect(page.locator('#inspectSourceLabel')).to_have_text('웹 시연 · 실제 C# / XAML 코드')
+                  buttons=page.locator('#inspectRefs button')
+                  expect(buttons).to_have_count(len(A[key]['refs']))
+                  # Test every actual line link, not just the first code loaded.
+                  for i,ref in enumerate(A[key]['refs']):
+                      buttons.nth(i).click()
+                      expect(page.locator('#inspectLocation')).to_have_text(ref['file']+' · L'+str(ref['line']))
+                      page.wait_for_function("""ref=>{const el=document.querySelector('#inspectEditor .CodeMirror');return !!el?.CodeMirror&&el.CodeMirror.getLine(ref.line-1)?.includes(ref.anchor)}""",arg=ref)
+                  page.locator('#inspectClose').click()
+                  expect(page.locator('#architectureInspector')).not_to_be_visible()
+              try:
+                  page.goto('http://127.0.0.1:8765/mms/#web-source-list',wait_until='domcontentloaded')
+                  files=page.locator('#web-code-files .code-file');files.first.wait_for()
+                  assert files.count()==len(json.loads(Path('/tmp/site110/mms/assets/web-sources.json').read_text()))
+                  assert len(R)==62 and page.locator('#web-code-files .source-review').count()==62
+                  page.locator('#source-review-only').check()
+                  for f in ['Demo.Web.Visualization/SpatialGroupSeriesIndex.cs','Demo.Web.Visualization/ChartSelectionRaster.cs','Demo.Web.Foundation/BrowserAccessibility.cs','MmsWebLab/ChartPanelView.xaml']:
+                      page.locator('#source-filter').fill(f)
+                      review=page.locator('#web-code-files .code-file:visible').filter(has=page.locator('.editor-host[data-source="./assets/code/web71/'+f+'"]'))
+                      expect(review).to_have_count(1)
+                      review.locator('summary').click()
+                      inspect(R[f]['inspect'],review.locator('.source-review button'))
+                      mark('source review and actual line links '+f)
+                  page.locator('#source-filter').fill('')
+                  page.locator('#source-review-only').uncheck()
+                  page.goto('http://127.0.0.1:8765/mms/#lab-page',wait_until='domcontentloaded')
+                  page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+                  frame=page.frame_locator('#wasm-host iframe')
+                  frame.get_by_text('Report 열기 / 재사용',exact=True).filter(visible=True).first.click()
+                  frame.get_by_text(re.compile('전체 640 / 선택 0 / 제외 0')).filter(visible=True).first.wait_for(timeout=90000)
+                  frame.get_by_text('분석 갱신 완료',exact=True).filter(visible=True).first.wait_for()
+                  frame.get_by_text('전체 선택',exact=True).filter(visible=True).first.click()
+                  status=frame.get_by_text(re.compile('전체 640 / 선택 640 / 제외 0')).filter(visible=True).first
+                  status.wait_for()
+                  for width in (1440,1050,520):
+                      page.set_viewport_size({'width':width,'height':1100})
+                      cards=page.locator('.web-runtime-flow article')
+                      expect(cards).to_have_count(8)
+                      for key in ('web78-preview','web123-chart','web123-accessibility'):
+                          trigger=page.locator('.web-runtime-flow [data-inspect="'+key+'"]')
+                          trigger.scroll_into_view_if_needed()
+                          box=trigger.bounding_box();assert box and box['x']>=-1 and box['x']+box['width']<=width+1,(width,key,box)
+                          inspect(key,trigger)
+                          expect(status).to_have_count(1)
+                          mark('runtime route, actual code links, retained selected IDs '+str(width)+' '+key)
+                      page.locator('.web-runtime-contracts h3').scroll_into_view_if_needed()
+                      page.screenshot(path=str(D/f'web-routes-{width}.png'))
+                  assert not errors,errors
+              finally:
+                  (D/'result.json').write_text(json.dumps({'passed':passed,'errors':errors},ensure_ascii=False,indent=2))
+                  page.screenshot(path=str(D/'last.png'));b.close()
+          PY
+          python /tmp/portfolio_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r19-focus-trim-${{ matrix.trim }}
+          include-hidden-files: true
+          path: |
+            /tmp/mms110.zip
+            /tmp/mms110/site-manifest.json
+            /tmp/site110
+            /tmp/style-audit.json
+            /tmp/focus-audit.json
+            /tmp/focus-evidence
+            /tmp/portfolio-evidence
+            /tmp/first-regression-evidence
+            /tmp/integration110/evidence
+            /tmp/integration110/browser.py
+            /tmp/cdu-r2-final
+            /tmp/map-r4
+            /tmp/mms-http.log

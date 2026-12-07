@@ -18,16 +18,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Restore exact verified r17 variant and patch three shell files
+      - name: Restore exact staged artifacts with passed existing regression
         run: |
           set -euo pipefail
-          mkdir -p /tmp/input /tmp/integration110
+          mkdir -p /tmp/input
           if test '${{ matrix.trim }}' = true; then
-            id=16073947783
-            digest=f4727c55a208f48485f58a1744e875e7c1e7d446f401fe511b53e32fdf7e692d
+            id=16090580569
+            digest=8a5c4846959406a219ce2461d9df49a549ab3457eda8b520478b917d594ddee3
           else
-            id=16075005148
-            digest=bc9649c9f5609b24965a962bc879b3aa57748d176326b206b34c6af954fd2b15
+            id=16089643549
+            digest=33995d350c023919c41ce02964cf5a82a2d8bcaaa84e344a0ca9564b97cf56fc
           fi
           for i in 1 2 3 4; do
             if gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip > /tmp/input.zip; then break; fi
@@ -36,14 +36,13 @@ jobs:
           echo "$digest  /tmp/input.zip" | sha256sum -c -
           unzip -tq /tmp/input.zip
           unzip -q /tmp/input.zip -d /tmp/input
-          echo '9d8964ebd836a5587e2e989eb74640e0bd40106caa74b256e182a706829a3d5b  mms-quality-123/portfolio_r17_review.py' | sha256sum -c -
-          python mms-quality-123/portfolio_r17_review.py /tmp/input
           mv /tmp/input/site110 /tmp/site110
           mv /tmp/input/mms110.zip /tmp/mms110.zip
           mv /tmp/input/mms110 /tmp/mms110
-          cp /tmp/input/integration110/browser.py /tmp/integration110/browser.py
+          mv /tmp/input/integration110 /tmp/integration110
           cp /tmp/input/portfolio-review-audit.json /tmp/portfolio-review-audit.json
-          python -m pip install playwright Pillow brotli
+          python -c "import hashlib,json,pathlib; root=pathlib.Path('/tmp/site110'); actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}; assert actual==json.loads(pathlib.Path('/tmp/mms110/site-manifest.json').read_text())"
+          python -m pip install playwright
           python -m playwright install --with-deps chromium
       - name: Actual new code review and runtime route tests at three viewport widths
         run: |
@@ -84,7 +83,7 @@ jobs:
                   page.locator('#source-review-only').check()
                   for f in ['Demo.Web.Visualization/SpatialGroupSeriesIndex.cs','Demo.Web.Visualization/ChartSelectionRaster.cs','Demo.Web.Foundation/BrowserAccessibility.cs','MmsWebLab/ChartPanelView.xaml']:
                       page.locator('#source-filter').fill(f)
-                      review=page.locator('#web-code-files .code-file:visible')
+                      review=page.locator('#web-code-files .code-file:visible').filter(has=page.locator('.editor-host[data-source="./assets/code/web71/'+f+'"]'))
                       expect(review).to_have_count(1)
                       review.locator('summary').click()
                       inspect(R[f]['inspect'],review.locator('.source-review button'))
@@ -119,16 +118,10 @@ jobs:
                   page.screenshot(path=str(D/'last.png'));b.close()
           PY
           python /tmp/portfolio_test.py
-      - name: Existing full browser regression and lifetime on same verified runtime
-        if: success() || failure()
-        run: |
-          test -f /tmp/site110/mms/index.html
-          curl --silent --fail http://127.0.0.1:8765/mms/ >/dev/null || (python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &)
-          python /tmp/integration110/browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mms123-r17-portfolio-trim-${{ matrix.trim }}
+          name: mms123-r17-portfolio-replay-trim-${{ matrix.trim }}
           include-hidden-files: true
           path: |
             /tmp/mms110.zip

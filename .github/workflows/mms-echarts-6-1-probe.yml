@@ -1,0 +1,32 @@
+name: MMS ECharts patched release evaluation
+on:
+  push:
+    branches: [mms-quality-candidate-123-r10]
+    paths: ['.github/workflows/mms-echarts-6-1-probe.yml']
+permissions:
+  contents: read
+jobs:
+  library-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore patched candidate
+        run: |
+          mkdir -p /tmp/echarts-probe /tmp/echarts-evidence
+          npm install --prefix /tmp/echarts-probe --ignore-scripts --no-audit --save-exact echarts@6.1.0
+          cp /tmp/echarts-probe/package-lock.json /tmp/echarts-evidence/
+          npm audit --prefix /tmp/echarts-probe --omit=dev --json >/tmp/echarts-evidence/npm-audit.json || echo "Audit reported nonzero status"
+          cp /tmp/echarts-probe/node_modules/echarts/LICENSE /tmp/echarts-evidence/
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Real 100k scatter selection and disposal comparison
+        run: python mms-quality-123/echarts_probe.py /tmp/echarts-probe /tmp/echarts-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mms123-r10-echarts-6-1-probe
+          path: /tmp/echarts-evidence

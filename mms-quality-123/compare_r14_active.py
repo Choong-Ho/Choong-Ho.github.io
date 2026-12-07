@@ -1,0 +1,84 @@
+import functools,http.server,json,re,sys,threading,time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+# Same browser, viewport and host for both verified artifacts. A separate process
+# for each version, one unreported warm-up and three measured cycles per block, ABBA version order.
+out=Path(sys.argv[1]);out.mkdir(parents=True,exist_ok=True)
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+def run(p,version,site,block):
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=site))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={'width':1440,'height':1100})
+    page.set_default_timeout(30000)
+    result={'version':version,'block':block,'chromium':browser.version,'cycles':[],'errors':[]}
+    page.on('pageerror',lambda e:result['errors'].append(str(e)))
+    try:
+        page.goto(f'http://127.0.0.1:{server.server_port}/mms/',wait_until='domcontentloaded')
+        nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
+        if not nav.count():
+            page.locator('.side-nav details[data-group="lab"] > summary').click()
+            nav=page.locator('.side-nav [data-nav="lab-page"]').filter(visible=True)
+        nav.first.click()
+        frame=page.frame_locator('#wasm-host iframe')
+        def loc(t,regex=False):
+            return frame.get_by_text(re.compile(t) if regex else t,exact=not regex).filter(visible=True).first
+        def wait(t,regex=False):loc(t,regex).wait_for(timeout=90000)
+        def click(t):loc(t).click()
+        def choose(current,target):
+            loc(current).scroll_into_view_if_needed()
+            box=loc(current).bounding_box();assert box,current
+            page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+            frame.locator('.opensilver-popup').filter(visible=True).get_by_text(target,exact=True).filter(visible=True).last.click()
+        def managed():
+            raw=frame.locator('body').evaluate("""async ()=>{const runtime=globalThis.getDotnetRuntime(0);const exports=await runtime.getAssemblyExports('MmsWebLab.Browser.dll');return exports.MmsWebLab.Browser.RuntimeDiagnostics.ManagedHeapSnapshot()}""")
+            parts=[int(x) for x in raw.split('|')]
+            assert len(parts)==4 and parts[0]>0
+            return parts[0]
+        def settle_chart():
+            frame.locator('[aria-label="CD 분석 영역"]').filter(visible=True).first.evaluate("""async e=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));for(const img of e.querySelectorAll('img'))if(img.src)await img.decode();}""")
+        wait(r'검색 720 / 생성',True)
+        page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
+        wait(r'보간 [1-9][0-9,]* / 색상 [1-9][0-9,]*',True)
+        # The initial tab is the preview; activate the same analysis workspace as the regression.
+        click('Report 열기 / 재사용');wait(r'전체 640 / 선택 0 / 제외 0',True)
+        wait('분석 갱신 완료');wait(r'^n=640 · μ',True)
+        click('전체 닫기');wait(r'열린 Report 0 / 생성된 세션 0',True)
+        choose('10000','100000');wait('새 분석 Report를 시작하세요')
+        for cycle in range(4):
+            before=managed();start=time.perf_counter()
+            click('Report 추가');wait(r'열린 Report 1 / 생성된 세션 0',True)
+            frame.get_by_text(re.compile(r'^Report-\d+$')).filter(visible=True).first.click()
+            wait(r'전체 100,?000 / 선택 0 / 제외 0',True)
+            wait('분석 갱신 완료');wait(r'^n=100,000 · μ',True);settle_chart()
+            ready_ms=1000*(time.perf_counter()-start);active_empty=managed()
+            start=time.perf_counter();click('전체 선택');wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True);settle_chart()
+            select_ms=1000*(time.perf_counter()-start);active_selected=managed()
+            start=time.perf_counter();choose('Point','GroupLine')
+            wait(r'그룹 내 계측 순서 · 1 ~ [\d,]+',True);settle_chart()
+            group_ms=1000*(time.perf_counter()-start);group_bytes=managed()
+            focus=None
+            if version in ('r13','r14'):
+                legend=frame.locator('[aria-label="다중 시리즈 범례"]').filter(visible=True).first
+                name=legend.get_by_text(re.compile(r'^Job \d+ / G \d+$')).first.inner_text()
+                start=time.perf_counter();choose('모든 그룹',name);settle_chart()
+                focus_ms=1000*(time.perf_counter()-start);focus_bytes=managed()
+                wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True)
+                start=time.perf_counter();click('전체 선택');wait(r'전체 100,?000 / 선택 0 / 제외 0',True);settle_chart()
+                focus_clear_ms=1000*(time.perf_counter()-start)
+                start=time.perf_counter();click('전체 선택');wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True);settle_chart()
+                focus_select_ms=1000*(time.perf_counter()-start)
+                choose(name,'모든 그룹');settle_chart()
+                focus={'focus_ms':focus_ms,'focus_bytes':focus_bytes,'focus_clear_ms':focus_clear_ms,'focus_select_ms':focus_select_ms}
+            click('전체 닫기');wait(r'열린 Report 0 / 생성된 세션 0',True);page.wait_for_timeout(250);closed=managed()
+            row={'cycle':cycle,'warmup':cycle==0,'baseline':before,'active_empty':active_empty,'active_selected':active_selected,'active_group':group_bytes,'closed':closed,'ready_ms':ready_ms,'select_ms':select_ms,'group_ms':group_ms,'focus':focus}
+            result['cycles'].append(row);print('ACTIVE_COMPARE',version,json.dumps(row),flush=True)
+            (out/f'{version}-{block}.json').write_text(json.dumps(result,indent=2))
+        assert not result['errors'],result['errors']
+    finally:
+        (out/f'{version}-{block}.json').write_text(json.dumps(result,indent=2));browser.close();server.shutdown()
+with sync_playwright() as p:
+    for block, version, site in [(0,'r13',sys.argv[2]),(0,'r14',sys.argv[3]),(1,'r14',sys.argv[3]),(1,'r13',sys.argv[2])]:
+        run(p,version,site,block)

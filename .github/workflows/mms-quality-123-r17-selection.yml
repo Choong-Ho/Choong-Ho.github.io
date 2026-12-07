@@ -17,8 +17,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/selection-compare
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16071772996/zip > /tmp/r16fast.zip
-          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16073947783/zip > /tmp/r17.zip
+          download() {
+            for attempt in 1 2 3 4; do
+              if gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip > "$2.tmp"; then
+                mv "$2.tmp" "$2"; return 0
+              fi
+              sleep $((attempt*5))
+            done
+            return 1
+          }
+          download 16071772996 /tmp/r16fast.zip
+          download 16073947783 /tmp/r17.zip
           echo 'd2d6dac25d520dfec64c48a3146d4e56509d8c5a092d73a8a7bd89260b267178  /tmp/r16fast.zip' | sha256sum -c -
           echo 'f4727c55a208f48485f58a1744e875e7c1e7d446f401fe511b53e32fdf7e692d  /tmp/r17.zip' | sha256sum -c -
           for v in r16fast r17; do

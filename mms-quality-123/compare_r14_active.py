@@ -1,4 +1,4 @@
-import functools,http.server,json,re,sys,threading,time
+import functools,http.server,json,re,sys,threading,time,hashlib
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -39,6 +39,11 @@ def run(p,version,site,block):
             return parts[0]
         def settle_chart():
             frame.locator('[aria-label="CD 분석 영역"]').filter(visible=True).first.evaluate("""async e=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));for(const img of e.querySelectorAll('img'))if(img.src)await img.decode();}""")
+        def raster_digest(selected):
+            images=frame.locator('[aria-label="CD 분석 영역"]').filter(visible=True).first.evaluate("""async e=>{const out=[];for(const img of e.querySelectorAll('img')){if(img.naturalWidth!==920||img.naturalHeight!==230)continue;await img.decode();const c=document.createElement('canvas');c.width=920;c.height=230;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const p=ctx.getImageData(0,0,920,230).data;let purple=0;for(let i=0;i<p.length;i+=4)if(p[i]===124&&p[i+1]===58&&p[i+2]===237&&p[i+3]===255)purple++;out.push({png:c.toDataURL(),purple});}return out;}""")
+            assert len(images)==2,[(x['purple']) for x in images]
+            assert (sum(x['purple'] for x in images)>0)==selected,[(x['purple']) for x in images]
+            return [{'sha256':hashlib.sha256(x['png'].encode()).hexdigest(),'purple':x['purple']} for x in images]
         wait(r'검색 720 / 생성',True)
         page.get_by_text('실행 중 · 분석 준비 완료',exact=True).wait_for(timeout=90000)
         wait(r'보간 [1-9][0-9,]* / 색상 [1-9][0-9,]*',True)
@@ -53,27 +58,27 @@ def run(p,version,site,block):
             frame.get_by_text(re.compile(r'^Report-\d+$')).filter(visible=True).first.click()
             wait(r'전체 100,?000 / 선택 0 / 제외 0',True)
             wait('분석 갱신 완료');wait(r'^n=100,000 · μ',True);settle_chart()
-            ready_ms=1000*(time.perf_counter()-start);active_empty=managed()
+            ready_ms=1000*(time.perf_counter()-start);active_empty=managed();rasters={'empty':raster_digest(False)}
             start=time.perf_counter();click('전체 선택');wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True);settle_chart()
-            select_ms=1000*(time.perf_counter()-start);active_selected=managed()
+            select_ms=1000*(time.perf_counter()-start);active_selected=managed();rasters['point']=raster_digest(True)
             start=time.perf_counter();choose('Point','GroupLine')
             wait(r'그룹 내 계측 순서 · 1 ~ [\d,]+',True);settle_chart()
-            group_ms=1000*(time.perf_counter()-start);group_bytes=managed()
+            group_ms=1000*(time.perf_counter()-start);group_bytes=managed();rasters['group']=raster_digest(True)
             focus=None
             if version in ('r13','r14'):
                 legend=frame.locator('[aria-label="다중 시리즈 범례"]').filter(visible=True).first
                 name=legend.get_by_text(re.compile(r'^Job \d+ / G \d+$')).first.inner_text()
                 start=time.perf_counter();choose('모든 그룹',name);settle_chart()
-                focus_ms=1000*(time.perf_counter()-start);focus_bytes=managed()
+                focus_ms=1000*(time.perf_counter()-start);focus_bytes=managed();rasters['focus']=raster_digest(True)
                 wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True)
                 start=time.perf_counter();click('전체 선택');wait(r'전체 100,?000 / 선택 0 / 제외 0',True);settle_chart()
-                focus_clear_ms=1000*(time.perf_counter()-start)
+                focus_clear_ms=1000*(time.perf_counter()-start);rasters['focus_clear']=raster_digest(False)
                 start=time.perf_counter();click('전체 선택');wait(r'전체 100,?000 / 선택 100,?000 / 제외 0',True);settle_chart()
-                focus_select_ms=1000*(time.perf_counter()-start)
+                focus_select_ms=1000*(time.perf_counter()-start);rasters['focus_select']=raster_digest(True)
                 choose(name,'모든 그룹');settle_chart()
                 focus={'focus_ms':focus_ms,'focus_bytes':focus_bytes,'focus_clear_ms':focus_clear_ms,'focus_select_ms':focus_select_ms}
             click('전체 닫기');wait(r'열린 Report 0 / 생성된 세션 0',True);page.wait_for_timeout(250);closed=managed()
-            row={'cycle':cycle,'warmup':cycle==0,'baseline':before,'active_empty':active_empty,'active_selected':active_selected,'active_group':group_bytes,'closed':closed,'ready_ms':ready_ms,'select_ms':select_ms,'group_ms':group_ms,'focus':focus}
+            row={'cycle':cycle,'warmup':cycle==0,'baseline':before,'active_empty':active_empty,'active_selected':active_selected,'active_group':group_bytes,'closed':closed,'ready_ms':ready_ms,'select_ms':select_ms,'group_ms':group_ms,'focus':focus,'rasters':rasters}
             result['cycles'].append(row);print('ACTIVE_COMPARE',version,json.dumps(row),flush=True)
             (out/f'{version}-{block}.json').write_text(json.dumps(result,indent=2))
         assert not result['errors'],result['errors']
@@ -82,3 +87,17 @@ def run(p,version,site,block):
 with sync_playwright() as p:
     for block, version, site in [(0,'r13',sys.argv[2]),(0,'r14',sys.argv[3]),(1,'r14',sys.argv[3]),(1,'r13',sys.argv[2])]:
         run(p,version,site,block)
+
+# Compare all identical synthetic Report cycles, not just the selected count.
+records={}
+for version in ['r13','r14']:
+    for block in [0,1]:
+        result=json.loads((out/f'{version}-{block}.json').read_text())
+        assert len(result['cycles'])==4 and not result['errors']
+        for row in result['cycles']:
+            key=(version,block,row['cycle'])
+            records[key]=row['rasters']
+for block in [0,1]:
+    for cycle in range(4):
+        assert records['r13',block,cycle]==records['r14',block,cycle],(block,cycle,records['r13',block,cycle],records['r14',block,cycle])
+print('R14_EXACT_100K_RASTER_COMPARE_PASS 48 states',flush=True)

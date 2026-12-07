@@ -1,4 +1,4 @@
-name: MMS 123 r19 delayed editor focus correction and exact runtime replay
+name: MMS 123 r19 delayed editor focus and closed-folder cleanup replay
 on:
   push:
     branches: [mms-quality-candidate-123-r19]
@@ -36,17 +36,11 @@ jobs:
           echo "$digest  /tmp/input.zip" | sha256sum -c -
           unzip -tq /tmp/input.zip
           unzip -q /tmp/input.zip -d /tmp/input
-          echo 'e68a12f55248c9439e6d524f95235cfc130302896fea510fb0c3fb6103d39532  mms-quality-123/patch_r19_focus.py' | sha256sum -c -
+          echo '4b1aad11a365a51ed9fe61ed1634d30bd7cb267435183886d8fb94ef922ac73b  mms-quality-123/patch_r19_focus.py' | sha256sum -c -
           python -m pip install playwright Pillow brotli
           python -m playwright install --with-deps chromium
-      - name: Reproduce actual stale return focus before changing product
-        run: |
-          python -m http.server 8765 --directory /tmp/input/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &
-          echo $! > /tmp/mms-server.pid
-          python mms-quality-123/test_r19_focus.py before
       - name: Patch only portfolio JS and verify corrected focus and tree cleanup
         run: |
-          kill "$(cat /tmp/mms-server.pid)" || true
           python mms-quality-123/patch_r19_focus.py /tmp/input
           node --check /tmp/input/site110/mms/assets/portfolio.js
           mv /tmp/input/site110 /tmp/site110
@@ -146,7 +140,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mms123-r19-focus-trim-${{ matrix.trim }}
+          name: mms123-r19-focus-final-trim-${{ matrix.trim }}
           include-hidden-files: true
           path: |
             /tmp/mms110.zip

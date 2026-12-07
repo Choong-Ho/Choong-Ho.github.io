@@ -82,7 +82,13 @@ project('Demo.Web.Visualization/DistributionIndex.cs',[
             Mean = count == 0 ? 0 : sum / count;''','''            _columnMeans = columnSums;
             for (int x = 0; x < Width; x++)
                 _columnMeans[x] = columnCounts[x] == 0 ? double.NaN : columnSums[x] / columnCounts[x];
-            if (count > 0)
+            if (count == 1)
+            {
+                double value = samples[0];
+                Summary = new SummaryValues(1, value, value, value, value, value, value, 0,
+                    value, value, 0, 0);
+            }
+            else if (count > 1)
             {
                 // 각 선택 연산은 원시 CD 임시 배열만 변경한다. async 준비 루프에서
                 // 사분위수 사이에 취소와 UI 실행 기회를 제공한다.

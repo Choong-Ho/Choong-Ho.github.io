@@ -9,7 +9,8 @@ s=js.read_text()
 old_focus="    if (restoreFocus) { const card=focus?.closest('.code-file'); if(card?.open){const target=card.querySelector('.editor-host');const pending=showCode(target,target.dataset.source,target.dataset.mode);activeCard=card;pending.then(()=>focus.focus());}else focus?.focus(); }"
 new_focus="""    // Restore focus as part of closing the dialog, not when a later network
     // request completes. A user may already be typing in the source filter.
-    if (restoreFocus && focus?.isConnected && focus.getClientRects().length) {
+    if (restoreFocus && focus?.isConnected && !focus.closest('[hidden]') &&
+        !focus.parentElement.closest('details:not([open])') && focus.getClientRects().length) {
       focus.focus({preventScroll:true});
       const card=focus.closest('.code-file');
       if (card?.open) {
@@ -22,7 +23,7 @@ old_filter="          if(!filtering)beforeFilter=null;"
 new_filter="""          // Restoring a collapsed folder must also release an editor in a
           // descendant that can no longer be seen or interacted with.
           for(const card of byId('web-code-files').querySelectorAll('.code-file[open]')){
-            if(card.getClientRects().length===0){
+            if(card.hidden||card.parentElement.closest('details:not([open]),[hidden]')){
               if(activeCard===card)releaseEditor();
               card.open=false;
             }

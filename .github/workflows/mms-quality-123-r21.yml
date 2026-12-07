@@ -1,4 +1,4 @@
-name: MMS 123 r21 chart readability and semantic audit retry
+name: MMS 123 r21 final bounded closure
 on:
   push:
     branches: [mms-quality-candidate-123-r21]
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -55,10 +55,37 @@ jobs:
           python mms-quality-123/prepare_r21.py /tmp/r2/mms110.zip /tmp/mms110 /tmp/r2/site110 /tmp/integration110/overlay.zip
           python -m pip install brotli Pillow playwright
           python -m playwright install --with-deps chromium
-      - name: Actual CSharp XAML WASM build
+      - name: Finish all scoped semantic corrections before the final build
         run: |
+          set -euo pipefail
           cd /tmp/mms110
           dotnet workload install wasm-tools
+          mkdir -p /tmp/roslyn
+          dotnet restore projects/MmsWebLab.Browser/MmsWebLab.Browser.csproj -p:NuGetAudit=true -p:NuGetAuditMode=all '-p:WarningsAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904'
+          printf 'root = true\n[*.cs]\ndotnet_diagnostic.IDE0005.severity = warning\n' > projects/.editorconfig
+          for pass in fix verify; do
+            for project in projects/*/*.csproj; do
+              name=$(basename "$project" .csproj)
+              mapfile -d '' files < <(find "$(dirname "$project")" -type f -name '*.cs' ! -path '*/obj/*' ! -path '*/bin/*' -print0)
+              args=()
+              if test "$pass" = verify; then args+=(--verify-no-changes); fi
+              if ! dotnet format style "$project" --no-restore --diagnostics IDE0005 --severity info --include "${files[@]}" "${args[@]}" --report "/tmp/roslyn/$pass-$name" --verbosity diagnostic > "/tmp/roslyn/$pass-$name.log" 2>&1; then
+                cat "/tmp/roslyn/$pass-$name.log"
+                exit 1
+              fi
+              if grep -Eqi 'warnings? (were encountered|occurred) while loading|workspace failed|failed to load (project|workspace)' "/tmp/roslyn/$pass-$name.log"; then
+                cat "/tmp/roslyn/$pass-$name.log"
+                exit 1
+              fi
+              printf '%s %s PASS\n' "$pass" "$name" | tee -a /tmp/roslyn/status.txt
+            done
+          done
+          test "$(wc -l < /tmp/roslyn/status.txt)" -eq 16
+          rm projects/.editorconfig
+          python "$GITHUB_WORKSPACE/mms-quality-123/finalize_r21_imports.py"
+      - name: Actual final CSharp XAML WASM build
+        run: |
+          cd /tmp/mms110
           bash verification/build_candidate.sh
       - name: Stage exact source and runtime
         run: python /tmp/integration110/stage.py "$GITHUB_WORKSPACE" /tmp/mms110 /tmp/site110 /tmp/mms110.zip /tmp/integration110/overlay.zip
@@ -78,26 +105,6 @@ jobs:
           test -f /tmp/site110/mms/index.html
           curl --silent --fail http://127.0.0.1:8765/mms/ >/dev/null || (python -m http.server 8765 --directory /tmp/site110 --bind 127.0.0.1 >/tmp/mms-http.log 2>&1 &)
           python /tmp/integration110/browser.py
-      - name: Current source semantic unused using analysis
-        if: ${{ matrix.trim == 'false' }}
-        run: |
-          set -uo pipefail
-          cd /tmp/mms110/projects
-          mkdir -p /tmp/roslyn
-          printf 'root = true\n[*.cs]\ndotnet_diagnostic.IDE0005.severity = warning\n' > .editorconfig
-          result=0
-          for project in */*.csproj; do
-            name=$(basename "$project" .csproj)
-            if dotnet format style "$project" --diagnostics IDE0005 --severity info --verify-no-changes --report "/tmp/roslyn/$name" --verbosity diagnostic > "/tmp/roslyn/$name.log" 2>&1; then
-              status=0
-            else
-              status=$?
-            fi
-            printf '%s %s\n' "$name" "$status" | tee -a /tmp/roslyn/status.txt
-            if test "$status" != 0; then result=1; fi
-          done
-          rm .editorconfig
-          exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -92,6 +92,8 @@
         frame.dataset.previewState = data.state;
         byId('wasm-state').textContent = labels[data.state];
       }
+    } else if (data?.type === 'mms-lab-load-error') {
+      byId('wasm-state').textContent='실행 파일 로드 실패 · 다시 시작 필요';
     } else if (data?.type === 'mms-lab-size' && Number.isFinite(data.height) && data.height > 0 && data.height < 20000) {
       const height = `${Math.ceil(data.height) + 4}px`;
       if (host.style.height !== height) host.style.height = height;
@@ -121,7 +123,7 @@
     host.style.height='';
     frame=document.createElement('iframe');
     frame.title='실제 C#·XAML 계측 분석 클라이언트';
-    frame.src='./wasm/';
+    frame.src='./wasm-r21-35659b0132b9/';
     const currentFrame = frame;
     frame.addEventListener('load', () => {
       if (frame !== currentFrame) return;

@@ -1,0 +1,99 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 22
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 62
+---
+flowchart TB
+  %% @layout notes-left
+  subgraph Overview[" "]
+    direction LR
+    ScopeNote@{ shape: notch-rect, label: "Design notes<br/>Keep service, message, and storage relationships while omitting<br/>individual Actors, model fields, and detailed failure branches." }
+    ScopeNoteKey@{ shape: notch-rect, label: "Legend<br/>Solid blue: external input / direct control<br/>Orange dashed: job requests / completion<br/>Green dashed: file / DB access" }
+  end
+
+  subgraph Store["Shared storage<br/>for files, models,<br/>recipes and<br/>results"]
+
+    db@{ shape: cyl, label: "DB<br/>Measurement models and recipes<br/>Results and system settings" }
+    storage@{ shape: docs, label: "File storage<br/>Collected originals and images<br/>Analysis and model files" }
+  end
+  subgraph Services["Service execution"]
+
+    loader@{ shape: subproc, label: "Loader<br/>Access equipment via FTP<br/>Collect files and images" }
+    storer@{ shape: subproc, label: "Storer<br/>Parse files; build models<br/>Link lots, wafers, values, images<br/>Save; check recipes and transfers" }
+    analyzer@{ shape: subproc, label: "Analyzer<br/>Load recipes and images<br/>Run Python; register results<br/>Parallel runs; spec/control checks<br/>Handle tests; report completion" }
+    transmitter@{ shape: subproc, label: "Transmitter<br/>Convert files when required<br/>Transfer originals or results<br/>Report manual completion" }
+    delete@{ shape: subproc, label: "AutoDelete<br/>Apply retention policies<br/>Clean DB records and related files" }
+  end
+  subgraph Requests["User requests"]
+
+    client@{ shape: display, label: "MMS / SSP client<br/>Map / Chart / Image views<br/>Recipes, tests, manual transfers<br/>Receive completion messages" }
+    mqc@{ shape: h-cyl, label: "RabbitMQ<br/>Tests / transfers<br/>Jobs / completion" }
+  end
+  transmitter -.->|"Read transfer data and files"| db
+  delete -.-> storage
+  mqc -.->|"Manual transfer / completion"| transmitter
+  delete -.->|"Retention cleanup"| db
+  loader -.->|"Read / save collected files and images"| storage
+  client -.-> mqc
+  storer -.->|"Parsing inputs, models, recipes"| db
+  client -.->|"Query / config"| db
+  analyzer -.->|"Load recipes/images; save results"| db
+  mqc -.-> analyzer
+  style Requests fill:#F5F7F9,stroke:#b4c8d8
+  style client fill:#e9e6f5,stroke:#796da0,color:#19354c
+  style mqc fill:#fcebd7,stroke:#b78750,color:#19354c
+  style Services fill:#F5F7F9,stroke:#b4c8d8
+  style loader fill:#e4eff9,stroke:#547493,color:#19354c
+  style storer fill:#e4eff9,stroke:#547493,color:#19354c
+  style analyzer fill:#e4eff9,stroke:#547493,color:#19354c
+  style transmitter fill:#e4eff9,stroke:#547493,color:#19354c
+  style delete fill:#e4eff9,stroke:#547493,color:#19354c
+  style Store fill:#F5F7F9,stroke:#b4c8d8
+  style db fill:#e3f2ea,stroke:#54886e,color:#19354c
+  style storage fill:#e3f2ea,stroke:#54886e,color:#19354c
+  style ScopeNote fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  class ScopeNote portfolioNote
+
+  %% Layout only (not a technical dependency)
+  storer ~~~ analyzer
+  analyzer ~~~ transmitter
+  delete ~~~ loader
+
+
+  linkStyle 0,1,3,4,6,7,8 stroke:#43816c,stroke-width:1.7px
+  linkStyle 2,5,9 stroke:#b56a2b,stroke-width:1.7px
+  style Overview fill:transparent,stroke:transparent,color:transparent
+  ScopeNote ~~~ ScopeNoteKey
+  class ScopeNoteKey portfolioLegend
+  style ScopeNoteKey fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left
+
+  Overview ~~~ client

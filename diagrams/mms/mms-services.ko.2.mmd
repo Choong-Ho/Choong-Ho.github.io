@@ -1,0 +1,99 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 22
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 62
+---
+flowchart TB
+  %% @layout notes-left
+  subgraph Overview[" "]
+    direction LR
+    ScopeNote@{ shape: notch-rect, label: "설계 설명<br/>개별 Actor·모델 속성·세부 실패 분기는 덜어내고<br/>서비스·메시지·저장소의 연결을 유지했습니다." }
+    ScopeNoteKey@{ shape: notch-rect, label: "범례<br/>실선(파랑): 외부 입력·직접 제어<br/>주황 점선: 작업 요청·완료 메시지<br/>녹색 점선: 파일·DB 접근" }
+  end
+
+  subgraph Store["파일·모델·<br/>레시피·결과의<br/>공유 저장 영역"]
+
+    db@{ shape: cyl, label: "DB<br/>측정 모델 · 레시피<br/>분석 결과 · 시스템 옵션" }
+    storage@{ shape: docs, label: "파일 스토리지<br/>수집 원본 · 측정 이미지<br/>분석/모델 파일" }
+  end
+  subgraph Services["서비스 실행"]
+
+    loader@{ shape: subproc, label: "Loader<br/>설비에 FTP 접근<br/>측정 파일·이미지 수집" }
+    storer@{ shape: subproc, label: "Storer<br/>설비별 파싱 · 측정 모델 구성<br/>Lot·Wafer·측정값·이미지 연계<br/>DB 등록 후 레시피·전송 조건 확인" }
+    analyzer@{ shape: subproc, label: "Analyzer<br/>레시피·이미지 조회<br/>Python 프로세스 실행·결과 등록<br/>병렬 실행 · Spec/관리 한계값 판정<br/>테스트 요청 처리 · 분석 완료 통지" }
+    transmitter@{ shape: subproc, label: "Transmitter<br/>전송 조건에 따른 파일 변환<br/>원본·결과 파일 전송<br/>수동 전송 완료 통지" }
+    delete@{ shape: subproc, label: "AutoDelete<br/>보관 정책·일정에 따른<br/>DB 데이터·관련 파일 정리" }
+  end
+  subgraph Requests["사용자 요청"]
+
+    client@{ shape: display, label: "MMS / SSP 클라이언트<br/>조회 · Map/Chart/Image 연동<br/>레시피 관리·테스트 · 수동 전송<br/>요청 완료 수신" }
+    mqc@{ shape: h-cyl, label: "RabbitMQ<br/>테스트·전송<br/>요청 / 완료" }
+  end
+  transmitter -.->|"전송 데이터·파일 조회"| db
+  delete -.-> storage
+  mqc -.->|"수동 전송 · 완료"| transmitter
+  delete -.->|"보관 정책에 따른 정리"| db
+  loader -.->|"수집 파일·이미지 읽기 / 저장"| storage
+  client -.-> mqc
+  storer -.->|"파싱 입력·측정 모델·레시피"| db
+  client -.->|"조회·설정"| db
+  analyzer -.->|"레시피·이미지 조회 / 결과 저장"| db
+  mqc -.-> analyzer
+  style Requests fill:#F5F7F9,stroke:#b4c8d8
+  style client fill:#e9e6f5,stroke:#796da0,color:#19354c
+  style mqc fill:#fcebd7,stroke:#b78750,color:#19354c
+  style Services fill:#F5F7F9,stroke:#b4c8d8
+  style loader fill:#e4eff9,stroke:#547493,color:#19354c
+  style storer fill:#e4eff9,stroke:#547493,color:#19354c
+  style analyzer fill:#e4eff9,stroke:#547493,color:#19354c
+  style transmitter fill:#e4eff9,stroke:#547493,color:#19354c
+  style delete fill:#e4eff9,stroke:#547493,color:#19354c
+  style Store fill:#F5F7F9,stroke:#b4c8d8
+  style db fill:#e3f2ea,stroke:#54886e,color:#19354c
+  style storage fill:#e3f2ea,stroke:#54886e,color:#19354c
+  style ScopeNote fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  class ScopeNote portfolioNote
+
+  %% 배치 전용 연결 (실제 의존 관계 아님)
+  storer ~~~ analyzer
+  analyzer ~~~ transmitter
+  delete ~~~ loader
+
+
+  linkStyle 0,1,3,4,6,7,8 stroke:#43816c,stroke-width:1.7px
+  linkStyle 2,5,9 stroke:#b56a2b,stroke-width:1.7px
+  style Overview fill:transparent,stroke:transparent,color:transparent
+  ScopeNote ~~~ ScopeNoteKey
+  class ScopeNoteKey portfolioLegend
+  style ScopeNoteKey fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left
+
+  Overview ~~~ client

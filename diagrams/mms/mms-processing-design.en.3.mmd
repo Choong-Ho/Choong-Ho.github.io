@@ -1,0 +1,73 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 18
+---
+flowchart LR
+  %% @layout notes-left
+  subgraph DiagramBody[" "]
+    direction TB
+    subgraph RetentionStore[" "]
+      direction TB
+      db@{ shape: cyl, label: "DB" }
+      files@{ shape: docs, label: "File storage" }
+
+      StoreCaption["DB and file storage<br/>Data/files past the retention period"]
+      style StoreCaption fill:transparent,stroke:transparent,color:#243c52
+  %% Layout only (not a technical dependency)
+      db ~~~ StoreCaption
+      files ~~~ StoreCaption
+    end
+    ManagerActor@{ shape: rect, label: "ManagerActor · Class<br/>Refresh cleanup settings<br/>Replace the execution schedule" }
+    Quartz@{ shape: rounded, label: "Quartz schedule<br/>Trigger deletion on schedule" }
+    DBDeleteActor@{ shape: rect, label: "DBDeleteActor · Class<br/>Query expired records<br/>Delete DB data and related files" }
+    style ManagerActor fill:#E4EFF9,stroke:#547493,color:#19354c
+    style Quartz fill:#FCEBD7,stroke:#547493,color:#19354c
+    style DBDeleteActor fill:#E3F2EA,stroke:#547493,color:#19354c
+    style db fill:#E3F2EA,stroke:#547493,color:#19354c
+    style files fill:#E3F2EA,stroke:#547493,color:#19354c
+    style RetentionStore fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+    ManagerActor -->|"Register schedule"| Quartz
+    Quartz -->|"Trigger deletion"| DBDeleteActor
+    DBDeleteActor -.->|"Delete data"| db
+    DBDeleteActor -.->|"Clean related files"| files
+  end
+  style DiagramBody fill:transparent,stroke:transparent,color:transparent
+  subgraph DiagramNotes[" "]
+    direction TB
+    RetentionNote@{ shape: notch-rect, label: "Design notes<br/>Retention periods and deletion schedules are configurable;<br/>configuration and scheduling are separate from data and file<br/>deletion.<br/>────────<br/>Core schedule, request, and completion relationships are shown.<br/>Detailed Actor messages, paths, and operational settings are<br/>omitted." }
+    RetentionNoteKey@{ shape: notch-rect, label: "Legend<br/>Aggregation: diamond end holds the reference<br/>Requests and completion: messages passed between Actors<br/>Function or data usage: arrow points to referenced<br/>resource" }
+
+    style RetentionNote fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+  end
+  style DiagramNotes fill:transparent,stroke:transparent,color:transparent
+  DiagramBody ~~~ DiagramNotes
+
+  class RetentionNote portfolioNote
+  class RetentionNoteKey portfolioLegend
+  style RetentionNoteKey fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left

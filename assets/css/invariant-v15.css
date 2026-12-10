@@ -1,0 +1,77 @@
+
+/* v15 | regression corrections without changing the temporal-gradient meaning */
+
+/* Only non-interactive headings focused by the hash navigator lose the
+   unintended box. Links, controls, and genuine keyboard focus rings remain. */
+.navigation-target[tabindex="-1"]:is(:focus,:focus-visible) {
+  outline:none !important;
+  box-shadow:none !important;
+}
+
+/* From 751px onward experience must be three columns with a HORIZONTAL
+   history thread. Earlier <=850px legacy styles left width:4px/bottom:0,
+   producing the short fragment seen in tablet portrait. */
+@media (min-width:751px) {
+  #projects .projects::before {
+    content:"";
+    position:absolute;
+    top:8px;
+    bottom:auto;
+    left:8%;
+    right:8%;
+    width:auto;
+    height:2px;
+    background:linear-gradient(90deg,#AF7448 0%,#CB9C68 49%,#B2A38C 100%);
+    pointer-events:none;
+  }
+}
+
+/* Node-to-card stems are the same piece on every card and in ALL states.
+   No accidental hover/keyboard state widths, colors or movement. */
+@media (min-width:751px) {
+  #projects .project-link::after,
+  #projects .project-link:is(:hover,:active,:focus,:focus-visible)::after {
+    content:"";
+    top:-23px;
+    bottom:auto;
+    left:50%;
+    right:auto;
+    width:2px;
+    height:23px;
+    background:#B9AA96 !important;
+    transform:translateX(-50%);
+    transition:none;
+  }
+  /* Keep node centers aligned with their stems; retain the intentional
+     hover changes to the round nodes themselves. */
+  #projects .project-link::before {left:50%;transform:translateX(-50%);}
+  #projects .project-link:hover::before {transform:translateX(-50%) scale(1.1);}
+}
+@media (max-width:750px) {
+  /* Mobile timeline is vertical, and its horizontal short joins must still
+     look identical in default/hover/click/focus states. */
+  #projects .project-link::after,
+  #projects .project-link:is(:hover,:active,:focus,:focus-visible)::after {
+    background:#B9AA96 !important;
+    transition:none;
+  }
+}
+
+/* The brand expresses hero vs. another selected section ONLY through ++.
+   No nav dot or underline is attached to the brand. The original hover and
+   keyboard-focus interaction remains visually authoritative. */
+.site-nav .brand-symbol[data-context-active="true"]:not(:hover):not(:focus-visible) .brand-operator {
+  color:#F5F0E7 !important;
+}
+@media (hover:none), (pointer:coarse) {
+  .site-nav .brand-symbol[data-context-active="true"] .brand-operator {
+    color:#F5F0E7 !important;
+  }
+}
+
+/* Accent follows the actual footer heading color, not a second hardcoded
+   independent palette. Korean '책임' / English 'responsibility' both emphasized. */
+.footer-copy .responsibility-word {
+  color:var(--iv-responsibility-accent,#ECCBA3);
+  font-weight:800;
+}

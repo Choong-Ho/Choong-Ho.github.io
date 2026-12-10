@@ -1,0 +1,62 @@
+---
+config:
+  layout: elk
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 24
+    rankSpacing: 42
+---
+classDiagram
+direction BT
+namespace `Workflow Execution and UI State` {
+  class ChatbotFlow
+  class LLMFlow
+}
+namespace `API Communication and Extension` {
+  class Transport
+  class Api
+}
+class ChatbotFlow["Chatbot Flow"]
+class LLMFlow["LLM Flow"] {
+  Select scenario by configured ID property
+  STT result and API request/response
+  Shared Intent handling
+}
+class Transport["Shared transport Base"] {
+  <<Abstract>>
+  HttpClient · shared request / response handling
+  Conventional requests : GetAsync() / SendAsync()
+  Streaming : ResponseHeadersRead
+  CancellationToken · cancellation / timeout
+  Cancellation, timeout, errors, cleanup
+}
+class Api["API-specific implementation"] {
+  Endpoint · GET / POST
+  Response parser and result construction
+}
+ChatbotFlow <|-- LLMFlow
+Transport <|-- Api : Define API-specific behavior
+LLMFlow ..> Transport : Use shared request / response handling
+note for LLMFlow "Preserve existing Flow and XML configuration<br/>for familiar transaction development"
+note for Transport "Separate shared call, cancellation and error<br/>handling from API-specific variations<br/>────────<br/>Separate shared communication from API details.<br/>Both response paths use the Base contract."
+style ChatbotFlow fill:#dfebf5,stroke:#547493
+style Transport fill:#dfebf5,stroke:#547493
+style LLMFlow fill:#e4f2e9,stroke:#54886e
+style Api fill:#e4f2e9,stroke:#54886e

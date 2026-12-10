@@ -1,0 +1,157 @@
+/* v29 — single ownership of presentation-only composition.
+   Baseline image informs composition, not content. Do not copy older HTML data.
+   The figures have matching SVG font metrics and matching physical SVG scale.
+   Actual visible bounds are QA checked independently from element bounding rects. */
+:root{--ornament-width:clamp(660px,calc(65vw + 75px),790px);--ornament-alpha:.69;--footer-art-softedge:72px}
+html,body{min-width:320px}
+.site-nav .topnav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;min-width:0}
+.site-nav .topnav .navlinks{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px 24px;align-content:center;min-width:0;opacity:1}
+.site-nav .navlinks a{flex:0 0 auto;white-space:nowrap}
+@media(max-width:750px){
+  .site-nav .topnav{grid-template-columns:minmax(0,1fr);height:auto;min-height:0;gap:10px;padding:12px 0}
+  .site-nav .topnav .navlinks{grid-column:1;grid-row:2;justify-content:space-between;gap:8px clamp(10px,3vw,24px)}
+  .site-nav .navlinks a{font-size:clamp(10px,2.7vw,12px);line-height:1.55}
+  /* A grid item stretches to the full row by default. The home link must
+     follow the ++SCH glyph width, not turn the blank masthead into a link. */
+  .site-nav .brand-symbol{justify-self:start;width:max-content;max-width:100%}
+}
+/* Hero: the illustration does not determine height and is never a stacked grid row. */
+#top.hero{position:relative;isolation:isolate;overflow:hidden}
+#top .hero-inner{position:relative;z-index:3;display:flex;align-items:center;min-height:0;padding:clamp(66px,6.8vw,100px) 0 clamp(74px,7vw,105px)}
+#top .hero-content{position:relative;z-index:3}
+#top>.container{position:relative;z-index:3}
+#top .joint-scene{position:absolute;inset:0;z-index:0;display:block!important;overflow:hidden;pointer-events:none;opacity:var(--ornament-alpha)!important;transform:none!important;mask:none!important;-webkit-mask:none!important}
+#top .joint-scene>svg.signal-illustration{position:absolute;display:block;left:min(50%, max(calc(45vw - 250px), calc(100% - var(--ornament-width))));top:-36px;width:var(--ornament-width)!important;height:calc(var(--ornament-width)*700/920)!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;object-fit:contain!important;transform:none!important;filter:none!important}
+#top .joint-scene svg g[font-family="monospace"]{fill-opacity:.68}
+#top.hero::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(90deg,#1C2725 0%,rgba(28,39,37,.98) 31%,rgba(28,39,37,.67) 57%,rgba(28,39,37,.24) 100%)}
+@media(min-width:751px) and (max-width:1100px){
+ #top .hero-inner{padding-block:clamp(65px,7vw,90px)}
+ #top .joint-scene>svg.signal-illustration{top:-70px}
+ #top.hero::after{background:linear-gradient(90deg,rgba(28,39,37,.99),rgba(28,39,37,.85) 44%,rgba(28,39,37,.34) 100%)}
+}
+@media(max-width:900px){:root{--ornament-alpha:.62}#top .joint-scene>svg.signal-illustration{top:-70px}}
+@media(max-width:750px){
+ #top .hero-inner{display:flex;min-height:0!important;align-items:flex-start;padding-top:clamp(58px,9vw,77px);padding-bottom:clamp(70px,11vw,86px)}
+ #top .joint-scene{inset:0!important;width:100%;height:100%;opacity:var(--ornament-alpha)!important}
+ #top .joint-scene>svg.signal-illustration{top:-70px;width:var(--ornament-width)!important;height:calc(var(--ornament-width)*700/920)!important;transform:none!important}
+ #top.hero::after{background:linear-gradient(90deg,rgba(28,39,37,.94) 0%,rgba(28,39,37,.83) 46%,rgba(28,39,37,.56) 100%)}
+}
+/* Footer's decorative drawing is physically clipped INSIDE content boundary.
+   Footer meta and border live OUTSIDE this structure, including mobile wraps. */
+#contact.footer{position:relative;isolation:isolate;overflow:visible}
+#contact .footer-art-boundary{position:relative;isolation:isolate;overflow:hidden}
+#contact .joint-coda{position:absolute!important;inset:0!important;z-index:0!important;display:block!important;width:100%!important;height:100%!important;overflow:hidden!important;opacity:var(--ornament-alpha)!important;pointer-events:none!important;transform:none!important;mask-image:linear-gradient(to bottom,black 0%,black 72%,transparent 100%)!important;-webkit-mask-image:linear-gradient(to bottom,black 0%,black 72%,transparent 100%)!important}
+#contact .joint-coda>svg.signal-illustration{position:absolute!important;left:clamp(-150px,calc(76vw - 794px),calc(50vw - 300px))!important;top:-30px!important;width:calc(var(--ornament-width)*900/920)!important;height:calc(var(--ornament-width)*580/920)!important;min-height:0!important;min-width:0!important;max-width:none!important;max-height:none!important;display:block!important;transform:none!important;filter:none!important}
+#contact .joint-coda .coda-phases{opacity:1!important;fill-opacity:.68!important}
+#contact .joint-coda .coda-phases text{font-family:monospace!important;font-size:12px!important;font-style:normal!important;font-weight:400!important;letter-spacing:2px!important;paint-order:normal!important;stroke:none!important}
+#contact .footer-main{position:relative;z-index:2;min-height:0;height:auto;padding-top:clamp(40px,3.2vw,55px);padding-bottom:clamp(40px,3.2vw,55px)}
+#contact .footer-layout{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);align-items:center;gap:clamp(28px,3.4vw,55px)}
+#contact .footer-copy{min-width:0;width:100%;max-width:none;justify-self:start;align-self:center;margin:0}
+#contact .footer-copy h2{font-size:clamp(26px,3vw,36px);line-height:1.38}
+#contact .footer-layout .footer-contact{min-width:0;width:100%;max-width:360px;align-self:center;justify-self:end;margin:0}
+#contact .footer-end{position:relative;z-index:2}
+@media(min-width:1440px){#contact .joint-coda>svg.signal-illustration{left:calc(50% - 420px)!important}}
+@media(min-width:901px) and (max-width:1040px){
+ #contact .footer-layout{grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:24px}
+ #contact .footer-layout .footer-contact{max-width:320px}
+ #contact .joint-coda>svg.signal-illustration{left:clamp(-150px,calc(76vw - 794px),calc(50vw - 300px))!important}
+}
+/* v33 — content-driven WrapPanel behavior, not device class or artwork geometry.
+   Row fits only if BOTH independent content minimums + the gutter fit. Otherwise wraps. */
+#contact .footer-layout{
+  display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;
+  column-gap:clamp(24px,3vw,48px);row-gap:clamp(26px,4vw,38px);
+}
+#contact .footer-copy{
+  flex:1 1 320px;min-width:min(320px,100%);max-width:none;
+  align-self:center;justify-self:auto;
+}
+/* English needs a little more text width to prevent a hanging one-word line. */
+html[lang="en"] #contact .footer-copy{
+  flex-basis:350px;min-width:min(350px,100%);
+}
+#contact .footer-layout .footer-contact{
+  flex:1 1 clamp(310px,42%,360px);
+  min-width:min(310px,100%);max-width:360px;
+  align-self:center;justify-self:auto;
+}
+/* Center the two modules only in the available-width range where wrapping
+   can occur. Container query is based on the footer CONTENT width, not a device.
+   The independent flex item minimums still decide if the row fits. */
+@container footer-area (max-width:684px){
+ #contact .footer-layout{justify-content:center}
+ #contact .footer-copy{max-width:540px;margin-inline:auto}
+ #contact .footer-layout .footer-contact{margin-inline:auto}
+}
+/* Artwork never forces a grid row, invisible click region or minimum footer height.
+   Similar to the hero, a non-interactive scrim protects readable content while
+   leaving a portion of the illustration visible where space permits. */
+
+/* A 19px→28px container padding change around 700px must not make a
+   narrower viewport appear to have MORE usable space than the next pixel. */
+@media(min-width:691px) and (max-width:700px){
+ #contact .footer-main{padding-inline:28px}
+}
+@media(max-width:900px){
+
+
+}
+@media(max-width:700px){
+
+
+ #contact .footer-main{padding-top:clamp(36px,8vw,48px);padding-bottom:clamp(35px,7vw,48px)}
+
+}
+/* One continuous decorative position expression across the entire viewport
+   range; it never participates in flex sizing or changes the wrap threshold.
+   At portrait-tablet widths the detail sits LEFT of the contact card. */
+/* Older engines receive a consistent fallback opacity instead of abrupt steps.
+   Newer engines can interpolate the decoration continuously with CSS width. */
+#contact .joint-coda{opacity:.46!important}
+@supports (opacity:clamp(.27,calc(.27 + (100vw - 320px) / 2700px),.69)){
+ #contact .joint-coda{opacity:clamp(.27,calc(.27 + (100vw - 320px) / 2700px),.69)!important}
+}
+#contact .joint-coda>svg.signal-illustration{
+ left:calc(50% - 405px)!important;
+ top:clamp(-30px,calc(75px - 12vw),30px)!important;
+}
+@media(prefers-reduced-motion:reduce){#top .joint-scene,#contact .joint-coda{transition:none!important}}
+#about,#projects,#finance,#mirero,#douzone,#additional-experience,#architecture,#skills,#contact{scroll-margin-top:0}
+
+/* v34 — coordinate the two footer MODULES, not their internal text.
+   KO/EN use the SAME width budget. Contact card never flex-grows/shrinks
+   merely because the language's left-hand text is shorter/longer. */
+#contact .footer-layout{
+  justify-content:center;
+}
+#contact .footer-layout .footer-copy,
+html[lang="en"] #contact .footer-layout .footer-copy{
+  flex:1 1 350px;
+  min-width:min(350px,100%);
+  max-width:none;
+  margin-inline:auto;
+  text-align:left;
+}
+#contact .footer-layout .footer-contact{
+  box-sizing:border-box;
+  flex:0 0 min(360px,100%);
+  width:min(360px,100%);
+  min-width:0;
+  max-width:360px;
+  min-height:clamp(274px,calc(634px - 100cqi),306px);
+  margin-inline:auto;
+  text-align:left;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+}
+/* Shortest content widths have longer EN copy; reserve the same module height
+   in both locales so toggling language cannot shove the inquiry card downward. */
+@container footer-area (max-width:733px){
+  /* Equal-width centered MODULES; internal text remains left aligned. */
+  #contact .footer-layout .footer-copy,
+  html[lang="en"] #contact .footer-layout .footer-copy{
+    max-width:360px;
+    min-height:clamp(232px,calc(597px - 100cqi),260px);
+  }
+}

@@ -1,0 +1,90 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 26
+---
+classDiagram
+direction TB
+namespace `Response Models and Supported Types` {
+  class Converter
+  class ITemplate
+  class Model
+}
+namespace `Shared Consultation MVVM` {
+  class VM
+  class LLM
+  class AICC
+  class Collection
+}
+namespace `WPF Presentation` {
+  class ItemsControl
+  class DataTemplate
+}
+class ITemplate {
+  <<Interface>>
+}
+class Model["Supported consultation model"] {
+  Implemented and registered by the client
+}
+class Converter["Polymorphic JSON Processing"] {
+  TemplateType → registered model
+  Exclude unsupported identifiers
+}
+class VM["Consultation ViewModel"] {
+  <<Abstract>>
+  Shared consultation flow and state
+  Manage response-model collection
+  Service-specific extension point
+}
+class LLM["LLM consultation ViewModel"]
+class AICC["KT AICC consultation ViewModel"] {
+  Inherit shared foundation
+  Override one designated method
+}
+class Collection["Response-Model Collection"] {
+  ObservableCollection#60;ITemplate#62;
+  Heterogeneous models
+  through a shared contract
+}
+class ItemsControl {
+  ItemsSource binding
+  Reflect collection changes in the UI
+}
+class DataTemplate["DataTemplate Resources"] {
+  DataType = concrete model type
+  Model-specific UI
+}
+Converter <.. VM : Deserialize response models
+Model <.. DataTemplate : Match the concrete model type through DataType
+VM <|-- LLM
+DataTemplate <-- ItemsControl : Select matching template
+Model ..|> ITemplate : Implement shared contract
+Collection <-- VM : Add models and update state
+VM <|-- AICC
+ITemplate <.. Collection : Declared element type
+Model <.. Converter : Instantiate allowed models only
+ItemsControl ..> Collection : ItemsSource binding
+style ITemplate fill:#dfebf5,stroke:#547493
+style VM fill:#dfebf5,stroke:#547493
+style Model fill:#e3f2ea,stroke:#54886e
+style LLM fill:#e3f2ea,stroke:#54886e
+style AICC fill:#e3f2ea,stroke:#54886e
+note for VM "The abstract ViewModel reuses<br/>shared flow and state handling.<br/>Derived overrides implement<br/>service-specific<br/>behavior for LLM and KT AICC."
+note for DataTemplate "Register a supported model and<br/>DataTemplate for a new UI type.<br/>No additional view-type if / else<br/>or switch branches are needed."

@@ -1,0 +1,62 @@
+---
+config:
+  layout: elk
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 24
+    rankSpacing: 42
+---
+classDiagram
+direction BT
+namespace `업무 실행과 화면 상태` {
+  class ChatbotFlow
+  class LLMFlow
+}
+namespace `API 통신과 구현 분리` {
+  class Transport
+  class Api
+}
+class ChatbotFlow["챗봇 Flow"]
+class LLMFlow["LLM Flow"] {
+  시나리오 ID를 속성으로 관리 · 요청 정보 선택
+  STT 결과 및 API 요청·응답 연계
+  공통 Intent 처리
+}
+class Transport["공통 통신 Base"] {
+  <<Abstract>>
+  HttpClient · 요청 / 응답 공통 처리
+  일반 요청 : GetAsync() / SendAsync()
+  스트리밍 : ResponseHeadersRead
+  CancellationToken · 취소 / 타임아웃
+  취소 · 타임아웃 · 예외 · 리소스 정리
+}
+class Api["API별 구현"] {
+  Endpoint · GET / POST
+  응답 파서 · 결과 구성
+}
+ChatbotFlow <|-- LLMFlow
+Transport <|-- Api : API별 차이 정의
+LLMFlow ..> Transport : 공통 호출·응답 처리 사용
+note for LLMFlow "기존 Flow와 XML 설정 방식을 유지하여<br/>업무 개발자가 익숙한 방법으로 확장"
+note for Transport "공통 호출·취소·예외 처리와<br/>API별 규격의 변경 지점을 분리<br/>────────<br/>공통 통신 제어와 API별 규격을 분리하고,<br/>일반·스트리밍 호출을 Base로 연결합니다."
+style ChatbotFlow fill:#dfebf5,stroke:#547493
+style Transport fill:#dfebf5,stroke:#547493
+style LLMFlow fill:#e4f2e9,stroke:#54886e
+style Api fill:#e4f2e9,stroke:#54886e

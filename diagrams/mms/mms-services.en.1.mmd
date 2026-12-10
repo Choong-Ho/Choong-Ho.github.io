@@ -1,0 +1,115 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .cluster-label div, .cluster-label span, .cluster-label p { font-size: 14px !important; line-height: 1.15 !important; }
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 22
+    rankSpacing: 100
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 66
+---
+flowchart TB
+  %% @layout notes-left
+  subgraph Overview[" "]
+    direction LR
+    n1@{ shape: notch-rect, label: "Design notes<br/>Extend without interrupting collection<br/>Separate MOS and File Listener roles and route jobs by message type<br/>to add inputs alongside existing collection.<br/>────────<br/>Use PoC Findings to Separate Responsibilities<br/>The PoC exposed cluster partition/rejoin issues during network interruptions;<br/>RabbitMQ handles job delivery.<br/>Akka.Cluster Role Leaders control one active receiver per role." }
+    n1Key@{ shape: notch-rect, label: "Legend<br/>Solid blue: external input / direct control<br/>Orange dashed: job requests / completion<br/>Green dashed: file / DB access" }
+  end
+
+  subgraph Input["Equipment and file inputs"]
+    direction LR
+    mos@{ shape: rounded, label: "Equipment / operations<br/>MOS events<br/>Measurement files and images" }
+    file@{ shape: docs, label: "File-based inputs<br/>Inspection and review data<br/>Files received in shared storage" }
+  end
+  subgraph Listener["Listener · Seed / Akka.Cluster<br/>— receiving leader per role"]
+    direction LR
+    lm@{ shape: subproc, label: "Listener.MOS<br/>Receive and translate events<br/>Request equipment collection" }
+    lf@{ shape: subproc, label: "Listener.File<br/>Leader monitors and moves files<br/>Request file collection" }
+  end
+  subgraph Loader["Loader: collection by input path"]
+    direction LR
+    mqm@{ shape: h-cyl, label: "RabbitMQ<br/>Equipment job" }
+    mqf@{ shape: h-cyl, label: "RabbitMQ<br/>File job" }
+    loader@{ shape: subproc, label: "Loader<br/>Access equipment via FTP<br/>Collect files and images" }
+    loaderf@{ shape: subproc, label: "Loader.File<br/>Collect file-based inputs<br/>Prepare storage job data" }
+  end
+  subgraph Storer["Shared persistence"]
+    direction TB
+    mqs@{ shape: h-cyl, label: "RabbitMQ<br/>Storage job" }
+    storer@{ shape: subproc, label: "Storer<br/>Parse files; build models<br/>Link lots, wafers, values, images<br/>Save; check recipes and transfers" }
+  end
+  subgraph Processing["Analysis / transmission"]
+    direction LR
+    mqa@{ shape: h-cyl, label: "RabbitMQ<br/>Analysis job" }
+    analyzer@{ shape: subproc, label: "Analyzer<br/>Load recipes and images<br/>Run Python; register results<br/>Parallel runs; spec/control checks<br/>Handle tests; report completion" }
+    transmitter@{ shape: subproc, label: "Transmitter<br/>Convert files when required<br/>Transfer originals or results<br/>Report manual completion" }
+    external@{ shape: cloud, label: "External transfer destination" }
+  end
+  transmitter -->|"FTP transfer"| external
+  storer -.->|"Saved; recipe available"| mqa
+  mos --> lm
+  storer -.->|"Automatic transfer job"| transmitter
+  loader -->|"Collect equipment files and images over FTP"| mos
+  mqf -.-> loaderf
+  mqm -.-> loader
+  loaderf -.-> mqs
+  loader -.-> mqs
+  mqa -.-> analyzer
+  lf -.-> mqf
+  file --> lf
+  mqs -.-> storer
+  lm -.-> mqm
+  style Input fill:#F5F7F9,stroke:#b4c8d8
+  style mos fill:#e9e6f5,stroke:#796da0,color:#19354c
+  style file fill:#e9e6f5,stroke:#796da0,color:#19354c
+  style Listener fill:#F5F7F9,stroke:#b4c8d8
+  style lm fill:#e4eff9,stroke:#547493,color:#19354c
+  style lf fill:#e4eff9,stroke:#547493,color:#19354c
+  style Loader fill:#F5F7F9,stroke:#b4c8d8
+  style mqm fill:#fcebd7,stroke:#b78750,color:#19354c
+  style mqf fill:#fcebd7,stroke:#b78750,color:#19354c
+  style loader fill:#e4eff9,stroke:#547493,color:#19354c
+  style loaderf fill:#e4eff9,stroke:#547493,color:#19354c
+  style Storer fill:#F5F7F9,stroke:#b4c8d8
+  style mqs fill:#fcebd7,stroke:#b78750,color:#19354c
+  style storer fill:#e4eff9,stroke:#547493,color:#19354c
+  style Processing fill:#F5F7F9,stroke:#b4c8d8
+  style mqa fill:#fcebd7,stroke:#b78750,color:#19354c
+  style analyzer fill:#e4eff9,stroke:#547493,color:#19354c
+  style transmitter fill:#e4eff9,stroke:#547493,color:#19354c
+  style external fill:#e9e6f5,stroke:#796da0,color:#19354c
+  style n1 fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  class n1 portfolioNote
+
+  %% Layout only (not a technical dependency)
+
+  linkStyle 0,2,4,11 stroke:#365a78,stroke-width:1.7px
+  linkStyle 1,3,5,6,7,8,9,10,12,13 stroke:#b56a2b,stroke-width:1.7px
+  style Overview fill:transparent,stroke:transparent,color:transparent
+  n1 ~~~ n1Key
+  class n1Key portfolioLegend
+  style n1Key fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left
+
+  Overview ~~~ mos

@@ -1,0 +1,75 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 30
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 18
+---
+flowchart TB
+  DesignNote@{ shape: notch-rect, label: "설계 설명<br/>공통 의도는 Flow에서 처리하고, 업무별 Intent·Entity 반영은<br/>ViewModel에서 처리합니다." }
+
+  subgraph Communication["API 통신과 구현 분리"]
+    direction TB
+    Api@{ shape: subproc, label: "API별 구현<br/>공통 통신 Base 사용" }
+  end
+  subgraph Workflow["업무 실행과 화면 상태"]
+    direction TB
+    Scenario@{ shape: doc, label: "JSON 시나리오<br/>설정 데이터 · 고유 시나리오 ID<br/>화면 정보 · Intent · Entity" }
+    Flow["LLM Flow<br/>시나리오 ID로 요청 정보 선택<br/>STT 결과 · LLM 요청과 응답 연계<br/>공통 Intent 처리"]
+    STT@{ shape: rounded, label: "기존 녹취 경로<br/>STT 결과" }
+    AI@{ shape: subproc, label: "AI Human 실행 객체<br/>Singleton<br/>응답 발화 청크를 순서대로 실행" }
+    Msg@{ shape: subproc, label: "MVVMLight · Messenger<br/>결과 메시지 전달 · 수신 등록" }
+    VM["업무 ViewModel<br/>업무별 Intent · Entity 처리<br/>입력 컨트롤 · 후속 거래 반영"]
+    Other["등록된 Flow<br/>공통 의도 처리"]
+  end
+  Flow -->|"결과 메시지 전달"| Msg
+  Flow -.->|"설정된 ID로 조회"| Scenario
+  STT --> Flow
+  Msg --> Other
+  Msg -->|"등록된 수신 대상에 전달"| VM
+  Flow -->|"실시간 발화 청크 전달"| AI
+  Flow -->|"공통 호출·응답 처리 사용"| Api
+  classDef logic fill:#e4eff9,stroke:#547493,color:#19354c
+  classDef data fill:#fcebd7,stroke:#b78750,color:#243c52
+  classDef receiver fill:#e3f2ea,stroke:#54886e,color:#19354c
+  class Flow,Api,Msg logic
+  class Scenario,STT data
+  class AI,VM,Other receiver
+  style Workflow fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style Communication fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style DesignNote fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  %% 배치 전용 연결 (실제 의존 관계 아님)
+
+  class DesignNote portfolioNote
+
+  linkStyle 1 stroke:#a66e30,stroke-width:2px
+  linkStyle 0,3,4,5 stroke:#43816c,stroke-width:1.8px
+
+
+  Api ~~~ Msg
+
+  DesignNote ~~~ STT

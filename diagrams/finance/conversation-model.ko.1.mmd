@@ -1,0 +1,90 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 26
+---
+classDiagram
+direction TB
+namespace `응답 모델과 지원 범위` {
+  class Converter
+  class ITemplate
+  class Model
+}
+namespace `공통 상담 MVVM` {
+  class VM
+  class LLM
+  class AICC
+  class Collection
+}
+namespace `WPF 화면 표현` {
+  class ItemsControl
+  class DataTemplate
+}
+class ITemplate {
+  <<Interface>>
+}
+class Model["지원 상담 모델"] {
+  클라이언트에 구현 · 등록된 모델
+}
+class Converter["다형성 JSON 처리"] {
+  TemplateType → 등록된 모델 선택
+  미지원 식별자 처리 대상 제외
+}
+class VM["상담 ViewModel"] {
+  <<Abstract>>
+  공통 상담 처리 · 상태 관리
+  응답 모델 컬렉션 관리
+  서비스별 처리 확장 지점
+}
+class LLM["LLM 상담 ViewModel"]
+class AICC["KT AICC 상담 ViewModel"] {
+  공통 기반 상속
+  확장 지점의 메서드 하나 재정의
+}
+class Collection["응답 모델 컬렉션"] {
+  ObservableCollection#60;ITemplate#62;
+  서로 다른 실제 모델 타입을
+  공통 계약으로 관리
+}
+class ItemsControl {
+  ItemsSource 바인딩
+  컬렉션 변경을 UI에 반영
+}
+class DataTemplate["DataTemplate 리소스"] {
+  DataType = 실제 모델 타입
+  모델별 화면 구성
+}
+Converter <.. VM : 응답을 모델로 변환
+Model <.. DataTemplate : DataType으로 실제 모델 타입에 대응
+VM <|-- LLM
+DataTemplate <-- ItemsControl : 템플릿 자동 선택
+Model ..|> ITemplate : 공통 계약 구현
+Collection <-- VM : 모델 추가·상태 반영
+VM <|-- AICC
+ITemplate <.. Collection : 요소의 선언 타입
+Model <.. Converter : 허용 모델만 생성
+ItemsControl ..> Collection : ItemsSource 바인딩
+style ITemplate fill:#dfebf5,stroke:#547493
+style VM fill:#dfebf5,stroke:#547493
+style Model fill:#e3f2ea,stroke:#54886e
+style LLM fill:#e3f2ea,stroke:#54886e
+style AICC fill:#e3f2ea,stroke:#54886e
+note for VM "공통 처리·상태 관리는<br/>추상 ViewModel에서 재사용하고,<br/>LLM·KT AICC의 서비스별 차이는<br/>확장 지점에서 구현합니다."
+note for DataTemplate "새 UI 유형은 지원 모델과<br/>DataTemplate을 등록해 확장합니다.<br/>화면 유형별 if / else·switch 분기를<br/>추가하지 않습니다."

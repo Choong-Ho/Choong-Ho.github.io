@@ -1,0 +1,54 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 32
+---
+classDiagram
+direction BT
+class ManagerActor["ManagerActor"]
+class ManagerActor {
+  -Analyzers : IActorRef
+  -CheckActors : IActorRef
+  자동 분석 요청 수신
+}
+class TestManagerActor["TestManagerActor"]
+class TestManagerActor {
+  -Analyzers : IActorRef
+  테스트 요청 수신·완료 통지
+}
+class AnalysisActor["AnalysisActor"]
+class AnalysisActor {
+  레시피의 Python 프로세스 실행
+}
+class CheckSpecActor["CheckSpecActor"]
+class CheckSpecActor {
+  Spec·관리 한계값과 결과 비교
+}
+ManagerActor o-- CheckSpecActor : CheckActors
+TestManagerActor o-- AnalysisActor : Analyzers
+ManagerActor o-- AnalysisActor : Analyzers
+style ManagerActor fill:#E4EFF9,stroke:#547493,color:#19354c
+style TestManagerActor fill:#E4EFF9,stroke:#547493,color:#19354c
+style AnalysisActor fill:#E3F2EA,stroke:#547493,color:#19354c
+style CheckSpecActor fill:#E3F2EA,stroke:#547493,color:#19354c
+note for AnalysisActor "요청별 Actor Pool<br/>동일한 분석 구현을 각 하위 Pool에서<br/>사용합니다.<br/>설정한 Pool 크기만큼 Python 분석을<br/>실행합니다.<br/>자동·테스트 요청을 구분하면서 공통 분석 실행을<br/>사용하고,<br/>자동 분석에는 판정 흐름을 연결했습니다."

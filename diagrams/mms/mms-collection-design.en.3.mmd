@@ -1,0 +1,58 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    g.node[id="note2"] > rect, g.node[id="note2"] .label-container { fill: #F7E8EE !important; stroke: #9C657B !important; }
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 32
+---
+classDiagram
+  %% @layout notes-left
+direction BT
+class DsManagerActor["DsManagerActor"]
+class DsManagerActor {
+  +ParsingActor : IActorRef
+  +Dequeuer : IMessageDequeuer
+  Persist model and job data after parsing
+}
+class ParsingMsrActor["ParsingMsrActor"]
+class ParsingMsrActor {
+  Parse files and build measurement model
+}
+class MsrReader["MsrReader"]
+class MsrReader {
+  Read MSR format
+}
+class KlaReader["KlaReader"]
+class KlaReader {
+  Read KLA format
+}
+DsManagerActor o-- ParsingMsrActor : Child Actor · ParsingActor / IActorRef
+ParsingMsrActor ..> DsManagerActor : Parsing completed
+ParsingMsrActor ..> MsrReader
+ParsingMsrActor ..> KlaReader
+style DsManagerActor fill:#E4EFF9,stroke:#547493,color:#19354c
+style ParsingMsrActor fill:#E4EFF9,stroke:#547493,color:#19354c
+style MsrReader fill:#E3F2EA,stroke:#547493,color:#19354c
+style KlaReader fill:#E3F2EA,stroke:#547493,color:#19354c
+note for DsManagerActor "Separate parsing from persistence<br/>Equipment-specific Readers parse files<br/>into shared measurement models.<br/>A separate Actor handles storage and downstream jobs."
+note "Design notes<br/>Selected members and actual ownership, inheritance, and implementation<br/>relationships. Full settings, helper methods, and message fields are<br/>omitted."
+note "Legend<br/>Aggregation: diamond end holds the reference<br/>Class inheritance: derived class to base class<br/>Interface implementation: implementation to interface<br/>Requests and completion: messages passed between Actors<br/>Function or data usage: arrow points to referenced resource"

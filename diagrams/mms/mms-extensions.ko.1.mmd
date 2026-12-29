@@ -1,0 +1,49 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 18
+---
+flowchart TB
+  Legend@{ shape: notch-rect, label: "설계 설명<br/>교체 시 서비스 코드의 변경을 줄이는 기준 고유 구현의<br/>네임스페이스·클래스명을 유지하도록 규칙을 두었습니다.<br/>고유 기능이 필요한 서비스에서 공통 계약을 유지하며 프로젝트·버전<br/>변경에 대응하는 기준입니다.<br/>라이브러리 구성 규칙 · 실행 프로세스 구성도가 아님" }
+
+  exec@{ shape: subproc, label: "서비스 실행 프로젝트<br/>────────<br/>실행 프로젝트는 유지하고 고유 라이브러리 변경 범위 최소화" }
+  common@{ shape: lin-rect, label: "공통 라이브러리 · [Service].Reference<br/>인터페이스·추상 기반·공통 기능<br/>프로젝트별 구현이 따라야 할 계약" }
+  specific@{ shape: lin-rect, label: "프로젝트 고유 라이브러리 · [Service].[Project]<br/>공통 계약을 상속·구현한 기능<br/>외부 시스템·고객별 처리 방식" }
+  exec -.->|"공통 계약 참조"| common
+  exec -.->|"고유 구현 참조"| specific
+  specific -.->|"공통 기반 참조"| common
+  style exec fill:#E4EFF9,stroke:#b4c8d8,color:#243c52
+  style common fill:#DFEAF5,stroke:#b4c8d8,color:#243c52
+  style specific fill:#E3F2EA,stroke:#b4c8d8,color:#243c52
+  style Legend fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  class Legend portfolioNote
+
+  %% 배치 전용 연결 (실제 의존 관계 아님)
+
+  Legend ~~~ exec

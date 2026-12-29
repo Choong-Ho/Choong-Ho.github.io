@@ -1,0 +1,73 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 18
+---
+flowchart LR
+  %% @layout notes-left
+  subgraph DiagramBody[" "]
+    direction TB
+    subgraph RetentionStore[" "]
+      direction TB
+      db@{ shape: cyl, label: "DB" }
+      files@{ shape: docs, label: "파일 저장소" }
+
+      StoreCaption["DB·파일 저장소<br/>보관 기간을 지난 데이터·파일"]
+      style StoreCaption fill:transparent,stroke:transparent,color:#243c52
+  %% 배치 전용 연결 (실제 의존 관계 아님)
+      db ~~~ StoreCaption
+      files ~~~ StoreCaption
+    end
+    ManagerActor@{ shape: rect, label: "ManagerActor · 클래스<br/>삭제 설정 갱신<br/>기존 일정 정리·새 일정 구성" }
+    Quartz@{ shape: rounded, label: "Quartz 일정<br/>설정된 주기에 삭제 실행" }
+    DBDeleteActor@{ shape: rect, label: "DBDeleteActor · 클래스<br/>삭제 대상 데이터 조회<br/>DB 삭제·관련 파일 정리" }
+    style ManagerActor fill:#E4EFF9,stroke:#547493,color:#19354c
+    style Quartz fill:#FCEBD7,stroke:#547493,color:#19354c
+    style DBDeleteActor fill:#E3F2EA,stroke:#547493,color:#19354c
+    style db fill:#E3F2EA,stroke:#547493,color:#19354c
+    style files fill:#E3F2EA,stroke:#547493,color:#19354c
+    style RetentionStore fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+    ManagerActor -->|"일정 등록"| Quartz
+    Quartz -->|"삭제 실행"| DBDeleteActor
+    DBDeleteActor -.->|"데이터 정리"| db
+    DBDeleteActor -.->|"관련 파일 정리"| files
+  end
+  style DiagramBody fill:transparent,stroke:transparent,color:transparent
+  subgraph DiagramNotes[" "]
+    direction TB
+    RetentionNote@{ shape: notch-rect, label: "설계 설명<br/>보관 기간과 삭제 일정을 설정으로 관리하고, 설정·일정 관리와<br/>데이터·파일 삭제를 분리했습니다.<br/>────────<br/>설정·스케줄과 요청·완료의 핵심 연결을 표시했습니다. 세부 Actor<br/>메시지·파일 경로·운영 설정은 생략했습니다." }
+    RetentionNoteKey@{ shape: notch-rect, label: "범례<br/>멤버 보유: 마름모 쪽 객체가 대상을 보유<br/>처리 요청·완료: Actor 사이에 전달하는 메시지<br/>기능·데이터 사용: 실제 사용하는 대상에 연결" }
+
+    style RetentionNote fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+  end
+  style DiagramNotes fill:transparent,stroke:transparent,color:transparent
+  DiagramBody ~~~ DiagramNotes
+
+  class RetentionNote portfolioNote
+  class RetentionNoteKey portfolioLegend
+  style RetentionNoteKey fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left

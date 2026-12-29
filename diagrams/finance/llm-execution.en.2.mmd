@@ -1,0 +1,75 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 30
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 18
+---
+flowchart TB
+  DesignNote@{ shape: notch-rect, label: "Design notes<br/>Flow handles shared intents; the ViewModel handles<br/>transaction-specific intents and entity updates." }
+
+  subgraph Communication["API Communication and Extension"]
+    direction TB
+    Api@{ shape: subproc, label: "API-specific implementation<br/>Uses shared transport Base" }
+  end
+  subgraph Workflow["Workflow Execution and UI State"]
+    direction TB
+    Scenario@{ shape: doc, label: "JSON Scenario<br/>Configuration · unique scenario ID<br/>Screen information · intents · entities" }
+    Flow["LLM Flow<br/>Select scenario by configured ID<br/>Coordinate STT, LLM requests and responses<br/>Handle shared intents"]
+    STT@{ shape: rounded, label: "Existing recording path<br/>STT result" }
+    AI@{ shape: subproc, label: "AI Human Execution Object<br/>Singleton<br/>Play response speech chunks in sequence" }
+    Msg@{ shape: subproc, label: "MVVMLight · Messenger<br/>Publish results · register recipients" }
+    VM["Transaction ViewModel<br/>Handle transaction-specific intents and entities<br/>Update input controls and subsequent steps"]
+    Other["Registered Flow<br/>Shared intent handling"]
+  end
+  Flow -->|"Publish result message"| Msg
+  Flow -.->|"Resolve configured ID"| Scenario
+  STT --> Flow
+  Msg --> Other
+  Msg -->|"Deliver to registered recipient"| VM
+  Flow -->|"Submit speech chunks in sequence"| AI
+  Flow -->|"Use shared request / response handling"| Api
+  classDef logic fill:#e4eff9,stroke:#547493,color:#19354c
+  classDef data fill:#fcebd7,stroke:#b78750,color:#243c52
+  classDef receiver fill:#e3f2ea,stroke:#54886e,color:#19354c
+  class Flow,Api,Msg logic
+  class Scenario,STT data
+  class AI,VM,Other receiver
+  style Workflow fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style Communication fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style DesignNote fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  %% Layout only (not a technical dependency)
+
+  class DesignNote portfolioNote
+
+  linkStyle 1 stroke:#a66e30,stroke-width:2px
+  linkStyle 0,3,4,5 stroke:#43816c,stroke-width:1.8px
+
+
+  Api ~~~ Msg
+
+  DesignNote ~~~ STT

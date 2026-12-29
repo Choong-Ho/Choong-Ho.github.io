@@ -1,1 +1,0 @@
-# Choong-Ho.github.io

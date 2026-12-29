@@ -1,0 +1,47 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 32
+---
+classDiagram
+direction BT
+class TransmitActor["TransmitActor"]
+class TransmitActor {
+  자동 전송 요청 수신
+  파일 확인·전송 처리
+}
+class ManualTransmitActor["ManualTransmitActor"]
+class ManualTransmitActor {
+  수동 요청 수신·전송
+  요청 완료 메시지 발행
+}
+class ConversionActor["ConversionActor"]
+class ConversionActor {
+  결과 조회·변환 파일 생성
+}
+ManualTransmitActor ..> ConversionActor : 변환 요청
+TransmitActor ..> ConversionActor : 필요 시 변환 요청
+style TransmitActor fill:#E4EFF9,stroke:#547493,color:#19354c
+style ManualTransmitActor fill:#E4EFF9,stroke:#547493,color:#19354c
+style ConversionActor fill:#E3F2EA,stroke:#547493,color:#19354c
+note for ConversionActor "요청 처리와 파일 생성의 분리<br/>자동·수동 전송은 각자의 요청 흐름으로 처리하고,<br/>결과 파일을 만드는 변환 기능은 함께 사용합니다.<br/>전송 조건에 따라 원본 또는 변환 결과를<br/>전송하며,<br/>파일 확인·실패 처리·임시 파일 정리를<br/>이어갑니다."

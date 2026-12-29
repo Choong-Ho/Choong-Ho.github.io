@@ -1,0 +1,129 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: NETWORK_SIMPLEX
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 44
+---
+flowchart TB
+  subgraph Overview[" "]
+    direction LR
+    Legend@{ shape: notch-rect, label: "설계 설명<br/>주요 의존과 대표 계약을 표시했습니다. 개별 화면·보조<br/>라이브러리·모든 Repository·외부 패키지 버전은 생략했습니다." }
+    LegendKey@{ shape: notch-rect, label: "범례<br/>점선 화살표: 참조하는 어셈블리 → 참조 대상<br/>인터페이스 구현: 구현 클래스 → 인터페이스<br/>Factory: 생성 계약 사용" }
+  end
+
+  subgraph client["MMS.Client의 화면 구성과 사용자 동작"]
+    direction TB
+    App@{ shape: display, label: "App<br/>화면·리소스 구성" }
+    modules@{ shape: rect, label: "조회·분석·도구 모듈<br/>계측 조회 · Wafer/Die Map<br/>이미지·차트 · 다운로드·편집" }
+  end
+  subgraph hosts["서비스 실행 어셈블리"]
+    direction TB
+    service@{ shape: subproc, label: "수집·저장·분석 서비스<br/>Listener · Loader · Storer · Analyzer<br/>공통 서비스 기반과 역할별 라이브러리 사용" }
+  end
+  subgraph ui["UI · 시각화 기반"]
+    direction TB
+    mvvm@{ shape: lin-rect, label: "Asset.MVVM<br/>ReactiveUI·Rx.NET 기반 ViewModel<br/>App 리소스에서 창 서비스 생성" }
+    controls@{ shape: lin-rect, label: "Asset.Controls<br/>공통 컨트롤 · DialogWindow" }
+    wafer@{ shape: lin-rect, label: "Asset.WaferMap<br/>그리기·좌표 변환·입력 처리 분리" }
+  end
+  subgraph access["데이터 접근 계약과 Oracle 구현"]
+    direction TB
+    subgraph DataAssembly["Asset.DataAccess"]
+      direction TB
+      da["«Interface» IUnitOfWork<br/>+Connection : IDbConnection<br/>+EquipConfigRepository<br/>+JobIdRepository<br/>연결·Repository 계약<br/>공통 모델로 DB 접근"]
+      factory["UnitOfWorkFactoryLocator<br/>+Factory : Func#60;IUnitOfWork#62;"]
+    end
+    subgraph OracleAssembly["Asset.DataAccess.Oracle"]
+      direction TB
+      oracle["UnitOfWork<br/>Oracle 연결·저장 · Repository 제공<br/>Factory 초기화 경로로 구현 제공"]
+    end
+  end
+  subgraph shared["서비스의 공통<br/>처리 기반"]
+    direction TB
+    queue@{ shape: lin-rect, label: "QueueManager<br/>발행·수신 규약<br/>기존 API 유지 · RabbitMQ 구현<br/>재전달 한도 · Dead Letter 처리" }
+    msg@{ shape: doc, label: "Message<br/>타입별 작업 메시지" }
+    file@{ shape: lin-rect, label: "Asset.FileAPI<br/>FTP · 파일 · 디렉터리 처리" }
+    parser@{ shape: lin-rect, label: "설비별 Parser<br/>입력 형식별 파싱 · 모델 구성" }
+  end
+  model@{ shape: lin-rect, label: "Asset.DataModel<br/>Lot · Wafer · 측정값·이미지 · 기준정보<br/>화면·서비스·라이브러리가 공유하는 모델" }
+  service -.-> DataAssembly
+  wafer -.->|"WaferMap의 데이터 모델 사용"| model
+  parser -.->|"파서의 공통 모델 사용"| model
+  da -.-> model
+  service -.-> file
+  service -.-> queue
+  service -.-> OracleAssembly
+  client -.-> controls
+  msg -.->|"메시지의 공통 모델 사용"| model
+  service -.-> msg
+  OracleAssembly -.->|"어셈블리 참조"| DataAssembly
+  oracle -.->|"인터페이스 구현"| da
+  factory -.->|Factory| da
+  client -.-> mvvm
+  client -.-> DataAssembly
+  client -.-> wafer
+  style App fill:#e4eff9,stroke:#547493,color:#19354c
+  style modules fill:#e4eff9,stroke:#547493,color:#19354c
+  style service fill:#e4eff9,stroke:#547493,color:#19354c
+  style mvvm fill:#e4eff9,stroke:#547493,color:#19354c
+  style controls fill:#e4eff9,stroke:#547493,color:#19354c
+  style wafer fill:#e4eff9,stroke:#547493,color:#19354c
+  style DataAssembly fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style OracleAssembly fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style factory fill:#e4eff9,stroke:#547493,color:#19354c
+  style da fill:#e4eff9,stroke:#547493,color:#19354c
+  style oracle fill:#E3F2EA,stroke:#547493,color:#19354c
+  style queue fill:#e4eff9,stroke:#547493,color:#19354c
+  style msg fill:#e4eff9,stroke:#547493,color:#19354c
+  style file fill:#e4eff9,stroke:#547493,color:#19354c
+  style parser fill:#e4eff9,stroke:#547493,color:#19354c
+  style model fill:#E3F2EA,stroke:#547493,color:#19354c
+  style client fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style hosts fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style ui fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style access fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style shared fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style Legend fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  class Legend portfolioNote
+
+  %% 배치 전용 연결 (실제 의존 관계 아님)
+  mvvm ~~~ controls
+  controls ~~~ wafer
+  queue ~~~ msg
+  msg ~~~ file
+  file ~~~ parser
+
+  style Overview fill:transparent,stroke:transparent,color:transparent
+  Legend ~~~ LegendKey
+  class LegendKey portfolioLegend
+  style LegendKey fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left
+
+  Overview ~~~ client

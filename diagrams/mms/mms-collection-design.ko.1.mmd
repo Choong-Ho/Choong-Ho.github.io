@@ -1,0 +1,57 @@
+---
+config:
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  layout: dagre
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 32
+---
+classDiagram
+direction TB
+class Base["BaseListener#60;TConnectOption#62;"]
+class Base {
+  <<Abstract>>
+  +Received : event Action#60;object, ITranslatedMessage#62;
+  +Translator : IEquipMessageTranslator#60;ITranslatedMessage#62;
+  +Start() void
+  +Stop() void
+}
+class Contract["IEquipMessageTranslator#60;TTranslatedMessage#62;"]
+class Contract {
+  <<Interface>>
+  +Translate(object, object) TTranslatedMessage
+}
+class MosListener["MosListener"]
+class MosListener {
+  RV 연결·수신 구현
+}
+class RvMessageTranslator["RvMessageTranslator"]
+class RvMessageTranslator {
+  외부 입력을 내부 메시지로 변환
+}
+MosListener --|> Base
+RvMessageTranslator ..|> Contract
+Contract --o Base : Translator · 입력 변환 객체
+RvMessageTranslator <.. MosListener : 변환 구현 사용
+style Base fill:#DFEAF5,stroke:#547493,color:#19354c
+style Contract fill:#E9E6F5,stroke:#547493,color:#19354c
+style MosListener fill:#E3F2EA,stroke:#547493,color:#19354c
+style RvMessageTranslator fill:#E3F2EA,stroke:#547493,color:#19354c
+note for MosListener "공통 수신 흐름과 외부 형식의 경계<br/>연결·수신 동작은 공통 기반에서 다루고,<br/>외부 시스템별 통신과 메시지 해석을 분리했습니다.<br/>수신한 내부 메시지를 작업 요청으로 바꾸는 변환도<br/>별도 계약으로 나눠 후속 발행과 연결했습니다."

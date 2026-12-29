@@ -1,0 +1,129 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: NETWORK_SIMPLEX
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 44
+---
+flowchart TB
+  subgraph Overview[" "]
+    direction LR
+    Legend@{ shape: notch-rect, label: "Design notes<br/>Representative dependencies and contracts are shown. Individual<br/>screens, helper libraries, full repositories, and package<br/>versions are omitted." }
+    LegendKey@{ shape: notch-rect, label: "Legend<br/>Dashed arrows: referencing assembly → dependency<br/>Interface implementation: class → interface<br/>Factory: creation contract usage" }
+  end
+
+  subgraph client["MMS.Client: screens and user actions"]
+    direction TB
+    App@{ shape: display, label: "App<br/>Screens and resources" }
+    modules@{ shape: rect, label: "Views and tools<br/>Metrology; Wafer/Die Maps<br/>Images, charts, download, editing" }
+  end
+  subgraph hosts["Service host assemblies"]
+    direction TB
+    service@{ shape: subproc, label: "Collection, storage, analysis<br/>Listener · Loader · Storer · Analyzer<br/>Shared service foundation and role-specific libraries" }
+  end
+  subgraph ui["UI and visualization"]
+    direction TB
+    mvvm@{ shape: lin-rect, label: "Asset.MVVM<br/>ReactiveUI / Rx.NET ViewModels<br/>Window services from App resources" }
+    controls@{ shape: lin-rect, label: "Asset.Controls<br/>Shared controls and DialogWindow" }
+    wafer@{ shape: lin-rect, label: "Asset.WaferMap<br/>Drawing, coordinates, input handling" }
+  end
+  subgraph access["Data-access contracts and Oracle implementation"]
+    direction TB
+    subgraph DataAssembly["Asset.DataAccess"]
+      direction TB
+      da["«Interface» IUnitOfWork<br/>+Connection : IDbConnection<br/>+EquipConfigRepository<br/>+JobIdRepository<br/>Connection / repository contract<br/>Access database through shared models"]
+      factory["UnitOfWorkFactoryLocator<br/>+Factory : Func#60;IUnitOfWork#62;"]
+    end
+    subgraph OracleAssembly["Asset.DataAccess.Oracle"]
+      direction TB
+      oracle["UnitOfWork<br/>Oracle connections / storage / repositories<br/>Implementation through factory initialization"]
+    end
+  end
+  subgraph shared["Shared service<br/>processing"]
+    direction TB
+    queue@{ shape: lin-rect, label: "QueueManager<br/>Publish/consume APIs<br/>RabbitMQ behind the existing API<br/>Redelivery limits and dead-letter handling" }
+    msg@{ shape: doc, label: "Message<br/>Typed job messages" }
+    file@{ shape: lin-rect, label: "Asset.FileAPI<br/>FTP, files, directories" }
+    parser@{ shape: lin-rect, label: "Equipment-specific parsers<br/>Parse formats and construct models" }
+  end
+  model@{ shape: lin-rect, label: "Asset.DataModel<br/>Lots, wafers, measurements, images, master data<br/>Shared by views, services, and libraries" }
+  service -.-> DataAssembly
+  wafer -.->|"WaferMap model dependency"| model
+  parser -.->|"Parser models"| model
+  da -.-> model
+  service -.-> file
+  service -.-> queue
+  service -.-> OracleAssembly
+  client -.-> controls
+  msg -.->|"Message models"| model
+  service -.-> msg
+  OracleAssembly -.->|"Assembly reference"| DataAssembly
+  oracle -.->|"Interface implementation"| da
+  factory -.->|Factory| da
+  client -.-> mvvm
+  client -.-> DataAssembly
+  client -.-> wafer
+  style App fill:#e4eff9,stroke:#547493,color:#19354c
+  style modules fill:#e4eff9,stroke:#547493,color:#19354c
+  style service fill:#e4eff9,stroke:#547493,color:#19354c
+  style mvvm fill:#e4eff9,stroke:#547493,color:#19354c
+  style controls fill:#e4eff9,stroke:#547493,color:#19354c
+  style wafer fill:#e4eff9,stroke:#547493,color:#19354c
+  style DataAssembly fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style OracleAssembly fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style factory fill:#e4eff9,stroke:#547493,color:#19354c
+  style da fill:#e4eff9,stroke:#547493,color:#19354c
+  style oracle fill:#E3F2EA,stroke:#547493,color:#19354c
+  style queue fill:#e4eff9,stroke:#547493,color:#19354c
+  style msg fill:#e4eff9,stroke:#547493,color:#19354c
+  style file fill:#e4eff9,stroke:#547493,color:#19354c
+  style parser fill:#e4eff9,stroke:#547493,color:#19354c
+  style model fill:#E3F2EA,stroke:#547493,color:#19354c
+  style client fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style hosts fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style ui fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style access fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style shared fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style Legend fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  class Legend portfolioNote
+
+  %% Layout only (not a technical dependency)
+  mvvm ~~~ controls
+  controls ~~~ wafer
+  queue ~~~ msg
+  msg ~~~ file
+  file ~~~ parser
+
+  style Overview fill:transparent,stroke:transparent,color:transparent
+  Legend ~~~ LegendKey
+  class LegendKey portfolioLegend
+  style LegendKey fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left
+
+  Overview ~~~ client

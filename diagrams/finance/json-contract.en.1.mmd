@@ -1,0 +1,59 @@
+---
+config:
+  layout: elk
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 26
+---
+classDiagram
+direction TB
+namespace `Converter Scope` {
+  class DefaultContractResolver
+  class Resolver
+}
+namespace `Model Selection and Object Creation` {
+  class JsonConverter
+  class Converter
+}
+class DefaultContractResolver
+class Resolver["Targeted ContractResolver"] {
+  CreateContract(Type)
+  CreateProperty(MemberInfo, ...)
+  Individual object : assign Converter
+  Collection element / dictionary value : ItemConverter
+}
+class JsonConverter {
+  <<Abstract>>
+}
+class Converter["Polymorphic converter"] {
+  ReadJson()
+  JObject.Load()
+  Populate()
+  Generic base contract · discriminator mapping
+  Deserialize registered models only
+}
+Resolver --> Converter : Assign Converter / ItemConverter
+JsonConverter <|-- Converter
+DefaultContractResolver <|-- Resolver
+style Resolver fill:#e4eff9,stroke:#547493
+style Converter fill:#e4eff9,stroke:#547493
+note for Resolver "Type Inspection · Identify target type<br/>Array : element type<br/>IEnumerable&lt;T&gt; : T<br/>IDictionary&lt;TKey,TValue&gt; : TValue<br/>────────<br/>Separate collection conversion from element conversion to avoid<br/>passing StartArray to an incorrectly<br/>scoped element converter."
+note for Converter "Supported Model Registration · Resolve allowed identifier and model<br/>where T : ITemplate<br/>params T[] : supported model instances<br/>TemplateType ↔ concrete model mapping<br/>────────<br/>Constructor Factory Cache · Create model instance<br/>ConcurrentDictionary&lt;Type, Func&lt;object&gt;&gt;<br/>Expression.New / Lambda / Compile<br/>Reuse compiled constructor delegates<br/>Avoid unnecessary external-state capture<br/>────────<br/>Replace repeated Activator.CreateInstance paths<br/>with compiled constructor delegates.<br/>Separate factory construction from repeated instantiation."

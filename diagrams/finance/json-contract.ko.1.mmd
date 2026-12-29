@@ -1,0 +1,59 @@
+---
+config:
+  layout: elk
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  class:
+    hideEmptyMembersBox: true
+    nodeSpacing: 18
+    rankSpacing: 26
+---
+classDiagram
+direction TB
+namespace `컨버터 적용 위치` {
+  class DefaultContractResolver
+  class Resolver
+}
+namespace `모델 선택과 객체 생성` {
+  class JsonConverter
+  class Converter
+}
+class DefaultContractResolver
+class Resolver["대상 지정 ContractResolver"] {
+  CreateContract(Type)
+  CreateProperty(MemberInfo, ...)
+  단일 객체 : Converter 지정
+  컬렉션 요소 · 딕셔너리 값 : ItemConverter 지정
+}
+class JsonConverter {
+  <<Abstract>>
+}
+class Converter["다형성 변환기"] {
+  ReadJson()
+  JObject.Load()
+  Populate()
+  제네릭 기본 계약 · 타입 식별자 매핑
+  등록된 모델로만 역직렬화
+}
+Resolver --> Converter : Converter / ItemConverter 지정
+JsonConverter <|-- Converter
+DefaultContractResolver <|-- Resolver
+style Resolver fill:#e4eff9,stroke:#547493
+style Converter fill:#e4eff9,stroke:#547493
+note for Resolver "타입 판별 · 변환할 타입 판별<br/>배열 : 요소 타입<br/>IEnumerable&lt;T&gt; : T<br/>IDictionary&lt;TKey,TValue&gt; : TValue<br/>────────<br/>컬렉션 전체 변환과 요소 변환을 구분해,<br/>요소 컨버터가 StartArray를 잘못 받는<br/>적용 범위 충돌을 피합니다."
+note for Converter "지원 모델 등록 · 허용 식별자·모델 조회<br/>where T : ITemplate<br/>params T[] : 지원 모델 인스턴스<br/>TemplateType ↔ 구현 모델 매핑<br/>────────<br/>생성자 팩토리 캐시 · 모델 인스턴스 생성<br/>ConcurrentDictionary&lt;Type, Func&lt;object&gt;&gt;<br/>Expression.New / Lambda / Compile<br/>컴파일된 생성 델리게이트 재사용<br/>외부 상태가 필요 없는 비캡처 경로<br/>────────<br/>반복 Activator.CreateInstance 경로를<br/>컴파일한 생성자 델리게이트로 대체하고,<br/>팩토리 구성과 반복 인스턴스 생성을 분리합니다."

@@ -1,0 +1,49 @@
+---
+config:
+  layout: dagre
+  themeCSS: |
+    .portfolioNote .label, .portfolioNote .label div, .portfolioNote .label p, .portfolioNote .label span,
+    .portfolioLegend .label, .portfolioLegend .label div, .portfolioLegend .label p, .portfolioLegend .label span,
+    g.node[id^="note"] .label, g.node[id^="note"] .label div, g.node[id^="note"] .label p, g.node[id^="note"] .label span {
+      text-align: left !important; word-break: keep-all !important; overflow-wrap: normal !important;
+    }
+    .edgeLabel .labelBkg, .edgeLabel rect { fill: #FFF !important; opacity: 1 !important; }
+    .edgeLabel p { background-color: #FFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 18
+    rankSpacing: 32
+    htmlLabels: false
+    wrappingWidth: 580
+    subGraphTitleMargin:
+      top: 8
+      bottom: 18
+---
+flowchart TB
+  Legend@{ shape: notch-rect, label: "Design notes<br/>Limit service changes when replacing implementations The rule<br/>keeps the implementation namespace and class name consistent.<br/>For services that need project-specific functions, it preserves<br/>shared contracts across project and version changes.<br/>Library composition rule · not a process topology" }
+
+  exec@{ shape: subproc, label: "Service executable project<br/>────────<br/>Keep host project; localize change to project-specific library" }
+  common@{ shape: lin-rect, label: "Shared library · [Service].Reference<br/>Interfaces, abstract bases, shared functions<br/>Contracts for project implementations" }
+  specific@{ shape: lin-rect, label: "Project-specific library · [Service].[Project]<br/>Extends or implements shared contracts<br/>External system and customer behavior" }
+  exec -.->|"Reference common contract"| common
+  exec -.->|"Reference project implementation"| specific
+  specific -.->|"Reference shared foundation"| common
+  style exec fill:#E4EFF9,stroke:#b4c8d8,color:#243c52
+  style common fill:#DFEAF5,stroke:#b4c8d8,color:#243c52
+  style specific fill:#E3F2EA,stroke:#b4c8d8,color:#243c52
+  style Legend fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+
+  class Legend portfolioNote
+
+  %% Layout only (not a technical dependency)
+
+  Legend ~~~ exec

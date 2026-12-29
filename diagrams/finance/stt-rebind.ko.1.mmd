@@ -1,0 +1,34 @@
+---
+config:
+  sequence:
+    noteAlign: left
+  themeCSS: "g.portfolioNote .label, g.portfolioNote .label div, g.portfolioNote .label span, g.portfolioNote .label p, g.node[id^=\"note\"] .label, g.node[id^=\"note\"] .label div, g.node[id^=\"note\"] .label span, g.node[id^=\"note\"] .label p { text-align: left !important; color: #243C52 !important; word-break: keep-all !important; overflow-wrap: normal !important; } rect.note { clip-path: polygon(12px 0,100% 0,100% 100%,0 100%,0 12px); }"
+  themeVariables:
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+---
+sequenceDiagram
+  participant V as 업무 화면
+  participant M as STTManager
+  participant S as STTSelector
+  participant O as 기존 STT
+  participant N as 신규 STT
+  autonumber
+  V->>M: ChangeSTTService(type)
+  M->>S: ChangeSTT(type)
+  S->>S: Interlocked.Exchange(_currentSTT, stt)
+  alt 이전 참조와 다를 때
+    S-->>M: STTChanged(type)
+    M->>S: GetCurrentSTT()
+    S-->>M: 선택된 ISpeechToText 반환
+    M->>M: Interlocked.Exchange(_currentSTT, selected)
+    Note over M,S: 현재 구현체 참조 교체<br/>Interlocked.Exchange로<br/>이전 참조를 받고<br/>새 ISpeechToText를<br/>현재 참조로 설정합니다.<br/>원자적 참조 교체 ·<br/>전환 전체의 원자성을 뜻하지 않음
+    M->>O: 기존 이벤트 구독 해제
+    M->>N: 신규 이벤트 구독
+    M->>M: 선택 기능 delegate 재지정
+    Note over M,N: 선택 기능의 delegate 재지정<br/>Barge-in·침묵 타이머·서비스 제어의 지원 인터페이스를 확인하고,<br/>지원 기능은 해당 동작에, 미지원 기능은 no-op delegate에 연결합니다.
+    M-->>V: TypeChanged(type) · 전환 완료 통지
+  end
+  N-->>M: 이후 신규 STT의 인식 결과·상태 이벤트 수신
+  M-->>V: 업무 이벤트 전달

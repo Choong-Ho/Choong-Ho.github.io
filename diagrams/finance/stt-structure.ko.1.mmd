@@ -1,0 +1,112 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: NETWORK_SIMPLEX
+    cycleBreakingStrategy: MODEL_ORDER
+    considerModelOrder: NODES_AND_EDGES
+  themeCSS: |
+    g.portfolioNote .label,
+    g.portfolioNote .label div,
+    g.portfolioNote .label span,
+    g.portfolioNote .label p,
+    g.node[id^="note"] .label,
+    g.node[id^="note"] .label div,
+    g.node[id^="note"] .label span,
+    g.node[id^="note"] .label p {
+      text-align: left !important;
+      color: #243C52 !important;
+      word-break: keep-all !important;
+      overflow-wrap: normal !important;
+      }
+    .edgeLabel .labelBkg, .edgeLabel rect {
+      fill: #FFFFFF !important;
+      background-color: #FFFFFF !important;
+      opacity: 1 !important;
+    }
+    .edgeLabel p { background-color: #FFFFFF !important; }
+    g.cluster > rect { stroke: #B4C8D8; }
+
+  themeVariables:
+    edgeLabelBackground: "#FFFFFF"
+    clusterBkg: "#F5F7F9"
+    clusterBorder: "#B4C8D8"
+    noteBkgColor: "#fff4d4"
+    noteBorderColor: "#b99b50"
+    noteTextColor: "#243c52"
+  flowchart:
+    curve: linear
+    nodeSpacing: 20
+    rankSpacing: 34
+    htmlLabels: false
+    wrappingWidth: 470
+    subGraphTitleMargin:
+      top: 8
+      bottom: 44
+---
+flowchart TB
+  %% @layout notes-left
+  %% @layout compact-stt-event
+  RebindNote@{ shape: notch-rect, label: "설계 설명<br/>구현체 선택뿐 아니라 이벤트 구독과 선택 기능의 호출 대상까지<br/>함께 바꾸도록 설계했습니다." }
+  RebindNoteKey@{ shape: notch-rect, label: "범례<br/>파랑 — 객체·계약 사용<br/>주황 — 선택·이벤트·동작 전달<br/>보라 — 인터페이스 구현·지원<br/>녹색 — SDK·라이브러리 의존" }
+  Rec@{ shape: subproc, label: "기존 프로젝트의 녹취" }
+  View@{ shape: display, label: "업무 화면 · AI 발화 제어<br/>인식 시작·중지 요청<br/>인식 텍스트·발화 상태 활용" }
+  subgraph Manager["STT.Manager<br/>공통 API와 연결 관리"]
+    direction LR
+    M["STTManager<br/>클래스 · 공통 API · 이벤트 허브<br/>전환 시 이벤트·기능 재연결"]
+    S["STTSelector<br/>클래스 · 구현체 등록·현재 선택<br/>선택 변경 이벤트 통지"]
+  end
+  subgraph Providers["공급사별 구현"]
+    direction TB
+    Old["RecSee<br/>기존 STT 구현체 · 클래스<br/>기존 녹취·통신 라이브러리"]
+    New["ReturnZero<br/>신규 STT 구현체 · 클래스<br/>신규 SDK · 녹취 Action 연계"]
+  end
+  subgraph Libraries["외부 라이브러리·SDK"]
+    direction LR
+    DLL@{ shape: lin-rect, label: "기존 외부 라이브러리" }
+    SDK@{ shape: lin-rect, label: "신규 STT SDK" }
+  end
+  subgraph Contracts["공통 인식 계약 · 선택 기능"]
+    direction LR
+    C["STT · ISpeechToText<br/>인터페이스<br/>인식·연결 제어<br/>텍스트·VAD·침묵·상태 이벤트"]
+    O["STT.Option<br/>공급사가 지원하는 기능만 연결<br/>ISTTBargeIn · Barge-in<br/>ISTTSilenceTimer · 침묵 타이머<br/>ISTTService · 서비스 제어"]
+  end
+
+  View -->|"인식 API"| M
+  M -.->|"공통 이벤트"| View
+  M -->|ChangeSTT| S
+  S -.->|STTChanged| M
+  S -.->|"등록된 구현체 중 선택"| Old
+  S -.->|"등록된 구현체 중 선택"| New
+  Rec -->|"시작·종료 Action 전달"| New
+  M -->|"현재 구현체를 공통 규약으로 호출"| C
+  M -.->|"지원 확인·delegate 연결"| O
+  Old -.->|"구현"| C
+  New -.->|"구현"| C
+  Old -.->|"침묵 타이머 지원"| O
+  New -.->|"세 선택 기능 지원"| O
+  Old -->|"호출·결과 변환"| DLL
+  New -->|"호출·결과 변환"| SDK
+
+  classDef cls fill:#e4eff9,stroke:#547493,color:#19354c
+  classDef contract fill:#e9e6f5,stroke:#796da0,color:#19354c
+  classDef provider fill:#e3f2ea,stroke:#54886e,color:#19354c
+  classDef external fill:#fcebd7,stroke:#b78750,color:#19354c
+  class M,S cls
+  class C,O contract
+  class Old,New provider
+  class DLL,SDK,Rec external
+  style Contracts fill:#F5F7F9,stroke:#b4c8d8
+  style Libraries fill:#F5F7F9,stroke:#b4c8d8
+  style Manager fill:#F5F7F9,stroke:#b4c8d8
+  style Providers fill:#F5F7F9,stroke:#b4c8d8,color:#243c52
+  style RebindNote fill:#fff4d4,stroke:#b99b50,color:#243c52,text-align:left
+  class RebindNote portfolioNote
+
+  linkStyle 0,7 stroke:#365a78,stroke-width:1.8px
+  linkStyle 1,2,3,4,5,6,8 stroke:#a56930,stroke-width:1.8px
+  linkStyle 9,10,11,12 stroke:#796da0,stroke-width:1.8px
+  linkStyle 13,14 stroke:#43816c,stroke-width:1.8px
+  class RebindNoteKey portfolioLegend
+  style RebindNoteKey fill:#F7E8EE,stroke:#9C657B,color:#243C52,text-align:left
